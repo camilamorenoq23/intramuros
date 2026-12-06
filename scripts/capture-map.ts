@@ -3,6 +3,8 @@
 // Uso (con el servidor de la app corriendo, por ejemplo `npm run dev`):
 //   node scripts/capture-map.ts [dirección] [carpeta] [estados]
 //   [estados] (opcional): lista separada por comas, por ejemplo "lugar/plaza-vea,fantasma".
+//   Un estado que empieza con # es una dirección completa (otra pantalla), por ejemplo
+//   "#maqueta-preguntas/escalera".
 //   por defecto: http://localhost:5173 y referencia/maqueta
 //
 // Controla Edge con su "protocolo de depuración" (el mismo que usan las
@@ -30,7 +32,7 @@ const VIEWS: [string, string][] = [
   ['perspectiva-av-peru', 'perspectiva/av-peru'],
 ]
 // Si se pasan estados por la línea de comandos, se capturan esos en lugar de la lista.
-const custom = process.argv[4]?.split(',').map((state): [string, string] => [state.replaceAll('/', '-'), state])
+const custom = process.argv[4]?.split(',').map((state): [string, string] => [state.replace(/^#/, '').replaceAll('/', '-'), state])
 const SHOTS = custom ?? VIEWS
 const SIZES = [
   { width: 390, height: 844, mobile: true },
@@ -84,7 +86,7 @@ try {
       await send('Page.navigate', { url: 'about:blank' })
       // Borra lo guardado (perspectiva y capas) para que cada vista empiece igual.
       await send('Storage.clearDataForOrigin', { origin: new URL(BASE).origin, storageTypes: 'local_storage' })
-      await send('Page.navigate', { url: `${BASE}/#explorar/${state}` })
+      await send('Page.navigate', { url: state.startsWith('#') ? `${BASE}/${state}` : `${BASE}/#explorar/${state}` })
       await wait(2500) // tiempo para que cargue, dibuje y termine las animaciones
       const shot = await send('Page.captureScreenshot', { format: 'png' })
       const file = join(OUT, `${name}-${size.width}.png`)

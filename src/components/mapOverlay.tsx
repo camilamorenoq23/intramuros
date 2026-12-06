@@ -44,6 +44,8 @@ export interface OverlayOptions {
   selectedLandmarkId?: string
   /** Esquina seleccionada: ningún texto se pone encima de ella. */
   selectedCorner?: Pt
+  /** Si viene, solo se escriben los nombres de estas calles (preguntas ya respondidas). */
+  onlyNames?: ReadonlySet<string>
 }
 
 export interface EdgeChip {
@@ -272,6 +274,7 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
       return key(y) - key(x)
     })
     for (const [streetId, own] of labelOrder) {
+      if (o.onlyNames && !o.onlyNames.has(streetId)) continue
       const text = streetName.get(streetId) ?? streetId
       const textLen = textWidth(text, streetFont, letterSpacing)
       const pad = streetFont * 0.6

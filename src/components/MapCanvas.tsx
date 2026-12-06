@@ -59,6 +59,8 @@ interface MapCanvasProps {
   onCompass: () => void
   /** Esconde la brújula (cuando el panel de abajo sube hasta ella). */
   compassHidden?: boolean
+  /** Si viene, solo se escriben los nombres de estas calles. */
+  onlyNames?: ReadonlySet<string>
 }
 
 const TAP_MOVE = 8 // px que el dedo puede moverse y seguir contando como "toque"
@@ -91,8 +93,9 @@ function MapCanvas(props: MapCanvasProps) {
         names: layers.names, arrows: layers.arrows, places: layers.places,
         selectedLandmarkId: selection?.kind === 'landmark' ? selection.id : undefined,
         selectedCorner: selection?.kind === 'corner' ? model.corners.find((c) => c.id === selection.id)?.at : undefined,
+        onlyNames: props.onlyNames,
       }),
-    [model, view, streets, reserved, free, ghost, revealed, layers.names, layers.arrows, layers.places, selection],
+    [model, view, streets, reserved, free, ghost, revealed, layers.names, layers.arrows, layers.places, selection, props.onlyNames],
   )
   const contextText = useMemo(() => (layers.context ? contextLabels(model, view) : null), [model, view, layers.context])
 
