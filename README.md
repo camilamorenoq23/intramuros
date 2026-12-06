@@ -8,10 +8,11 @@ Web responsive para memorizar el Centro Histórico de Trujillo (dentro del óval
 - `npm test`: corre las pruebas.
 - `npm run build`: genera la versión para publicar.
 - `npm run osm:compare`: compara los datos del mapa con OpenStreetMap (necesita `referencia/osm/overpass.json`, que no se publica).
-- `npm run osm:geometry`: vuelve a generar las coordenadas reales (`src/data/intersections.ts`, `entries.ts` y `geometry.ts`) desde los datos de OpenStreetMap descargados.
+- `npm run osm:geometry`: vuelve a generar las coordenadas reales (`src/data/intersections.ts`, `entries.ts` y `geometry.ts`) desde los datos de OpenStreetMap descargados (incluye plazas, pasto, caminos y calzadas dobles si existe `referencia/osm/areas.json`; consulta en `scripts/osm-query-areas.overpassql`).
+- `npm run capture:mockup`: con la app corriendo (`npm run dev`), guarda capturas de la maqueta del mapa a 390 y 1280 px en `referencia/maqueta/` (usa Microsoft Edge).
 
 ## Créditos
 
 - Datos de verificación: © OpenStreetMap contributors (ODbL).
-- Las coordenadas reales (latitud/longitud de cada esquina, forma de la Av. España y de la Plazuela El Recreo) provienen de OpenStreetMap: © OpenStreetMap contributors, bajo la licencia ODbL (https://www.openstreetmap.org/copyright).
+- Las coordenadas reales (latitud/longitud de cada esquina, forma de la Av. España y sus dos calzadas, plazas, parques, pasto, caminos y calzadas de Gamarra) provienen de OpenStreetMap: © OpenStreetMap contributors, bajo la licencia ODbL (https://www.openstreetmap.org/copyright).
 

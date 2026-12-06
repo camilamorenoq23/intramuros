@@ -1,0 +1,85 @@
+// Capturas de la maqueta del mapa (Fase 2, Paso A) con Microsoft Edge sin ventana.
+//
+// Uso (con el servidor de la app corriendo, por ejemplo `npm run dev`):
+//   node scripts/capture-mockup.ts [dirección] [carpeta]
+//   por defecto: http://localhost:5173 y referencia/maqueta
+//
+// Controla Edge con su "protocolo de depuración" (el mismo que usan las
+// herramientas de desarrollador) para pedir un tamaño de pantalla EXACTO:
+// 390 px (celular) y 1280 px (escritorio), con densidad 2x para que se lea nítido.
+// No necesita librerías: Node ya trae WebSocket.
+
+import { spawn } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+const BASE = process.argv[2] ?? 'http://localhost:5173'
+const OUT = resolve(process.argv[3] ?? 'referencia/maqueta')
+const PORT = 9333
+const VIEWS = ['completo', 'plaza', 'recreo', 'gamarra']
+const SIZES = [
+  { width: 390, height: 844, mobile: true },
+  { width: 1280, height: 800, mobile: false },
+]
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+mkdirSync(OUT, { recursive: true })
+const profile = mkdtempSync(join(tmpdir(), 'intramuros-edge-'))
+const edge = spawn(EDGE, [
+  '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
+  `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, 'about:blank',
+])
+
+try {
+  // Espera a que Edge abra su puerto de depuración y toma la pestaña.
+  let wsUrl = ''
+  for (let i = 0; i < 50 && !wsUrl; i++) {
+    try {
+      const tabs = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()) as { type: string; webSocketDebuggerUrl: string }[]
+      wsUrl = tabs.find((t) => t.type === 'page')?.webSocketDebuggerUrl ?? ''
+    } catch {
+      await wait(200)
+    }
+  }
+  if (!wsUrl) throw new Error('Edge no respondió')
+
+  const ws = new WebSocket(wsUrl)
+  await new Promise((r) => ws.addEventListener('open', r, { once: true }))
+  let nextId = 1
+  const pending = new Map<number, (result: Record<string, unknown>) => void>()
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(String(ev.data))
+    if (msg.id && pending.has(msg.id)) {
+      pending.get(msg.id)!(msg.result ?? {})
+      pending.delete(msg.id)
+    }
+  })
+  const send = (method: string, params: Record<string, unknown> = {}) =>
+    new Promise<Record<string, unknown>>((r) => {
+      const id = nextId++
+      pending.set(id, r)
+      ws.send(JSON.stringify({ id, method, params }))
+    })
+
+  for (const size of SIZES) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: size.width, height: size.height, deviceScaleFactor: 2, mobile: size.mobile,
+    })
+    for (const view of VIEWS) {
+      await send('Page.navigate', { url: 'about:blank' })
+      await send('Page.navigate', { url: `${BASE}/#maqueta/${view}` })
+      await wait(2500) // tiempo para que cargue y dibuje
+      const shot = await send('Page.captureScreenshot', { format: 'png' })
+      const file = join(OUT, `${view}-${size.width}.png`)
+      writeFileSync(file, Buffer.from(String(shot.data), 'base64'))
+      console.log(`✅ ${file}`)
+    }
+  }
+  ws.close()
+} finally {
+  edge.kill()
+  await wait(500)
+  rmSync(profile, { recursive: true, force: true })
+}

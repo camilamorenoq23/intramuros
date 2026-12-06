@@ -132,6 +132,44 @@ export interface EntryPoint {
   source: Source
 }
 
+/**
+ * Tipo de área con forma propia (Fase 2, para dibujar).
+ * - square: plaza o plazuela (piso de plaza)
+ * - park: parque o jardín público
+ * - grass: parche de pasto dentro de una plaza o parque
+ * - median: jardín en la berma central de la Av. España
+ * - monument: base de un monumento
+ * - fountain: pileta
+ */
+export type AreaKind = 'square' | 'park' | 'grass' | 'median' | 'monument' | 'fountain'
+
+/** Área con su forma real (polígono cerrado: primer punto = último). */
+export interface MapArea {
+  id: string
+  name?: string
+  kind: AreaKind
+  /** Elemento de OpenStreetMap del que sale, por ejemplo "way/28764769". */
+  osmId: string
+  points: LatLon[]
+  source: Source
+}
+
+/**
+ * Línea con su forma real.
+ * - footway: camino peatonal dentro de una plaza o parque
+ * - carriageway: una calzada de una calle con dos calzadas separadas
+ *   (sus puntos van EN EL SENTIDO DEL TRÁNSITO)
+ */
+export interface MapLine {
+  id: string
+  kind: 'footway' | 'carriageway'
+  /** Calle a la que pertenece (solo calzadas). */
+  streetId?: string
+  osmId: string
+  points: LatLon[]
+  source: Source
+}
+
 export interface MapMeta {
   imageFile: string
   imageWidth: number

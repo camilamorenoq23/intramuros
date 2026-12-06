@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "osm:compare": "node scripts/osm-compare.ts",
     "osm:geometry": "node scripts/osm-geometry.ts",
+    "capture:mockup": "node scripts/capture-mockup.ts",
     "preview": "vite preview"
   },
   "dependencies": {

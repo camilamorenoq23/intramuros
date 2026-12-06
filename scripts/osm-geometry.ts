@@ -7,7 +7,8 @@
 // Reescribe:
 //   - src/data/intersections.ts: agrega lat/lon a cada esquina (conserva x, y).
 //   - src/data/entries.ts: agrega outerLat/outerLon (un punto real de la avenida).
-//   - src/data/geometry.ts: forma real de la Av. España y de la Plazuela El Recreo.
+//   - src/data/geometry.ts: forma real de la Av. España y de la Plazuela El Recreo;
+//     y (Fase 2) plazas, pasto, monumentos, caminos y calzadas dobles (necesita areas.json).
 // Si una esquina no se encuentra en OSM, NO se inventa: se reporta y el script falla.
 // Datos de OSM: © OpenStreetMap contributors (ODbL).
 
@@ -15,7 +16,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { entries, intersections } from '../src/data/index.ts'
 import type { EntryPoint, Intersection } from '../src/data/index.ts'
 import {
-  OSM_DIR, clustersByStreet, dist, imageToGeo, insidePolygon, osmNodes, pos, ringNodeIds,
+  OSM_DIR, clustersByStreet, dist, imageToGeo, insidePolygon, osmNodes, osmWays, pos, ringNodeIds,
   streetNodeSets, toXY, waysByEntry, waysByStreet, type XY,
 } from './osm-lib.ts'
 
@@ -144,6 +145,151 @@ if (existsSync(plazuelaFile)) {
   if (way) plazuela = way.geometry.map((g: { lat: number; lon: number }) => ({ lat: round6(g.lat), lon: round6(g.lon) }))
 }
 
+// ── 3b. Fase 2: áreas, caminos y calzadas dobles ─────────────────
+// Necesita referencia/osm/areas.json (scripts/osm-query-areas.overpassql).
+type LL = { lat: number; lon: number }
+type AreaOut = { id: string; name?: string; kind: string; osmId: string; points: LL[] }
+type LineOut = { id: string; kind: string; streetId?: string; osmId: string; points: LL[] }
+const areasOut: AreaOut[] = []
+const footwaysOut: LineOut[] = []
+const carriagewaysOut: LineOut[] = []
+
+const pointInPoly = (p: XY, poly: XY[]) => {
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [a, b] = [poly[i], poly[j]]
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside
+  }
+  return inside
+}
+const llToXY = (p: LL) => toXY({ id: 0, ...p })
+const share = (pts: XY[], poly: XY[]) => pts.filter((p) => pointInPoly(p, poly)).length / pts.length
+const centroid = (pts: XY[]) => ({
+  x: pts.reduce((s, p) => s + p.x, 0) / pts.length,
+  y: pts.reduce((s, p) => s + p.y, 0) / pts.length,
+})
+const roundLL = (p: LL) => ({ lat: round6(p.lat), lon: round6(p.lon) })
+const slug = (s: string) => normalizeName(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+function normalizeName(s: string) {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+}
+
+// Calzadas de la Av. España: las dos vueltas, ordenadas en el sentido del tránsito.
+const outer = loops.find((l) => l !== inner)!
+const ringWays = waysByStreet.get('av-espana') ?? []
+/** ¿El tránsito va de a hacia b? (busca el par en el orden de alguna vía de un solo sentido). */
+const flowsForward = (a: number, b: number) =>
+  ringWays.some((w) => w.nodes.some((id, i) => id === a && w.nodes[i + 1] === b))
+function trafficLoop(loop: number[]): number[] {
+  const votes = loop.slice(0, -1).reduce((s, id, i) => s + (flowsForward(id, loop[i + 1]) ? 1 : -1), 0)
+  return votes >= 0 ? loop : [...loop].reverse()
+}
+function simplifiedLoop(loop: number[], tolerance: number): LL[] {
+  const ids = [...loop, loop[0]]
+  const pts = ids.map((id, i) => ({ ...pos.get(id)!, i }))
+  const half = Math.floor(pts.length / 2)
+  const kept = [
+    ...simplify(pts.slice(0, half + 1), tolerance).slice(0, -1),
+    ...simplify(pts.slice(half), tolerance),
+  ] as (XY & { i: number })[]
+  return kept.map((p) => avgLatLon([ids[p.i]]))
+}
+const innerPoly = inner.map((id) => pos.get(id)!)
+const outerPoly = outer.map((id) => pos.get(id)!)
+for (const [name, loop] of [['interior', inner], ['exterior', outer]] as const) {
+  carriagewaysOut.push({
+    id: `av-espana-${name}`, kind: 'carriageway', streetId: 'av-espana',
+    osmId: `ways/av-espana-${name}`, points: simplifiedLoop(trafficLoop(loop), 1.5),
+  })
+}
+// Separación entre las dos calzadas (para el reporte).
+const gaps = innerPoly.map((p) => Math.min(...outerPoly.map((q) => dist(p, q))))
+console.log(`ℹ️  Av. España: separación entre calzadas ${Math.min(...gaps).toFixed(0)}–${Math.max(...gaps).toFixed(0)} m (mediana ${[...gaps].sort((a, b) => a - b)[gaps.length >> 1].toFixed(0)} m)`)
+
+// Calzadas de Gamarra entre la Av. España y Zepita (O4): vías de Gamarra casi enteras en esa cuadra.
+{
+  const ends = ['espana-gamarra-derecha', 'gamarra-zepita'].map((id) => {
+    const n = located.find((x) => x.id === id)!
+    return toXY({ id: 0, lat: n.lat, lon: n.lon })
+  })
+  const corridor = (p: XY) => distToSeg(p, ends[0], ends[1]) < 25
+  // Tramos en orden de tránsito (las de un solo sentido ya lo están; oneway=-1 se invierte).
+  let pieces = (waysByStreet.get('gamarra') ?? [])
+    .filter((w) => w.nodes.map((id) => pos.get(id)!).filter(corridor).length / w.nodes.length >= 0.8)
+    .map((w) => ({ osm: [w.id], ids: w.tags.oneway === '-1' ? [...w.nodes].reverse() : [...w.nodes] }))
+  // Une los tramos seguidos (uno termina donde empieza el otro): cada calzada queda en una sola línea.
+  for (let merged = true; merged; ) {
+    merged = false
+    for (const a of pieces) {
+      const b = pieces.find((p) => p !== a && p.ids[0] === a.ids.at(-1))
+      if (!b) continue
+      a.ids.push(...b.ids.slice(1))
+      a.osm.push(...b.osm)
+      pieces = pieces.filter((p) => p !== b)
+      merged = true
+      break
+    }
+  }
+  pieces.forEach((p, i) => carriagewaysOut.push({
+    id: `gamarra-${i + 1}`, kind: 'carriageway', streetId: 'gamarra',
+    osmId: p.osm.map((id) => `way/${id}`).join(' + '),
+    points: p.ids.map((id) => avgLatLon([id])),
+  }))
+}
+function distToSeg(p: XY, a: XY, b: XY) {
+  const [dx, dy] = [b.x - a.x, b.y - a.y]
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+}
+
+const areasFile = new URL('areas.json', OSM_DIR)
+if (existsSync(areasFile)) {
+  type El = { type: string; id: number; tags?: Record<string, string>; geometry?: LL[] }
+  const els: El[] = JSON.parse(readFileSync(areasFile, 'utf8')).elements
+  const ways = els.filter((e) => e.type === 'way' && e.geometry && e.geometry.length > 2)
+  const xyOf = (e: El) => e.geometry!.map(llToXY)
+  const closed = (pts: LL[]) => (pts[0].lat === pts.at(-1)!.lat && pts[0].lon === pts.at(-1)!.lon ? pts : [...pts, pts[0]])
+
+  // 1) Plazas y parques públicos con nombre, dentro del óvalo.
+  const containers: { area: AreaOut; poly: XY[] }[] = []
+  for (const e of ways) {
+    const t = e.tags ?? {}
+    const kind = t.place === 'square' ? 'square' : t.leisure === 'park' ? 'park' : null
+    if (!kind || !t.name || share(xyOf(e), innerPoly) < 0.8) continue
+    const area = { id: slug(t.name), name: t.name, kind, osmId: `way/${e.id}`, points: closed(e.geometry!).map(roundLL) }
+    areasOut.push(area)
+    containers.push({ area, poly: xyOf(e) })
+  }
+  // 2) Pasto, piletas y monumentos dentro de esas plazas.
+  for (const e of ways) {
+    const t = e.tags ?? {}
+    const kind = t.landuse === 'grass' ? 'grass' : t.amenity === 'fountain' ? 'fountain' : t.historic === 'monument' ? 'monument' : null
+    if (!kind) continue
+    const host = containers.find((c) => pointInPoly(centroid(xyOf(e)), c.poly))
+    if (!host) continue
+    const n = areasOut.filter((a) => a.id.startsWith(`${host.area.id}-${kind}`)).length + 1
+    areasOut.push({ id: `${host.area.id}-${kind}-${n}`, name: t.name, kind, osmId: `way/${e.id}`, points: closed(e.geometry!).map(roundLL) })
+  }
+  // 3) Jardines de la berma central de la Av. España: entre la calzada interior y la exterior.
+  for (const e of ways) {
+    const t = e.tags ?? {}
+    if (!(t.leisure === 'park' || t.leisure === 'garden' || t.landuse === 'grass') || t.name) continue
+    const c = centroid(xyOf(e))
+    if (pointInPoly(c, innerPoly) || !pointInPoly(c, outerPoly)) continue
+    const n = areasOut.filter((a) => a.kind === 'median').length + 1
+    areasOut.push({ id: `berma-av-espana-${n}`, kind: 'median', osmId: `way/${e.id}`, points: closed(e.geometry!).map(roundLL) })
+  }
+  // 4) Caminos peatonales dentro de las plazas (sin cruces peatonales ni veredas).
+  for (const w of osmWays) {
+    if (w.tags.highway !== 'footway' || w.tags.footway) continue
+    const pts = w.nodes.map((id) => pos.get(id)!)
+    const host = containers.find((c) => share(pts, c.poly) >= 0.8)
+    if (!host) continue
+    const n = footwaysOut.filter((f) => f.id.startsWith(host.area.id)).length + 1
+    footwaysOut.push({ id: `${host.area.id}-camino-${n}`, kind: 'footway', osmId: `way/${w.id}`, points: w.nodes.map((id) => avgLatLon([id])) })
+  }
+}
+
 // ── 4. Entradas: un punto real ~150 m afuera del anillo ──────────
 const byId = new Map(located.map((n) => [n.id, n]))
 const entriesOut: (EntryPoint & { outerLat: number; outerLon: number })[] = []
@@ -201,7 +347,8 @@ writeFileSync(new URL('entries.ts', DATA_DIR), [
 
 const fmt = (pts: { lat: number; lon: number }[]) =>
   pts.map((p) => `  { lat: ${p.lat}, lon: ${p.lon} },`).join('\n')
-writeFileSync(new URL('geometry.ts', DATA_DIR), `import type { LatLon } from './types.ts'
+const flat = (pts: { lat: number; lon: number }[]) => pts.map((p) => `${p.lat}, ${p.lon}`).join(', ')
+writeFileSync(new URL('geometry.ts', DATA_DIR), `import type { LatLon, MapArea, MapLine } from './types.ts'
 
 // Formas reales tomadas de OpenStreetMap (© OpenStreetMap contributors, ODbL).
 // Archivo generado por scripts/osm-geometry.ts (npm run osm:geometry): no editar a mano.
@@ -215,6 +362,32 @@ ${fmt(ringShape)}
 export const plazuelaElRecreoShape: LatLon[] = [
 ${plazuela ? fmt(plazuela) : ''}
 ]
+
+// ── Fase 2: formas para dibujar el mapa ──────────────────────────
+// Puntos en una sola línea para que el archivo sea corto: [lat, lon, lat, lon, ...].
+const pts = (flat: number[]): LatLon[] =>
+  flat.flatMap((v, i) => (i % 2 === 0 ? [{ lat: v, lon: flat[i + 1] }] : []))
+
+/** Plazas, parques, pasto, piletas, monumentos y jardines de la berma (fuente OSM). */
+export const mapAreas: MapArea[] = [
+${areasOut.map((a) => `  { id: ${q(a.id)},${a.name ? ` name: ${q(a.name.replace(/'/g, "\\'"))},` : ''} kind: ${q(a.kind)}, osmId: ${q(a.osmId)}, source: 'osm', points: pts([${flat(a.points)}]) },`).join('\n')}
+]
+
+/** Caminos peatonales dentro de las plazas (fuente OSM). */
+export const footways: MapLine[] = [
+${footwaysOut.map((f) => `  { id: ${q(f.id)}, kind: 'footway', osmId: ${q(f.osmId)}, source: 'osm', points: pts([${flat(f.points)}]) },`).join('\n')}
+]
+
+/**
+ * Calles con dos calzadas separadas (fuente OSM): la Av. España (interior y
+ * exterior, simplificadas) y Gamarra entre la Av. España y Zepita.
+ * Los puntos van en el sentido del tránsito.
+ */
+export const carriageways: MapLine[] = [
+${carriagewaysOut.map((c) => `  { id: ${q(c.id)}, kind: 'carriageway', streetId: ${q(c.streetId!)}, osmId: ${q(c.osmId)}, source: 'osm', points: pts([${flat(c.points)}]) },`).join('\n')}
+]
 `)
 
 console.log(`✅ ${located.length} esquinas con lat/lon · anillo: ${ringShape.length} puntos (de ${innerIds.length}) · plazuela: ${plazuela?.length ?? 0} puntos · ${entriesOut.length} entradas`)
+console.log(`✅ Fase 2: ${areasOut.length} áreas (${[...new Set(areasOut.map((a) => a.kind))].map((k) => `${areasOut.filter((a) => a.kind === k).length} ${k}`).join(', ')}) · ${footwaysOut.length} caminos · ${carriagewaysOut.length} calzadas`)
+for (const a of areasOut.filter((x) => x.kind === 'square' || x.kind === 'park')) console.log(`   · ${a.name} (${a.kind}, ${a.osmId})`)
