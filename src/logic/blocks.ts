@@ -108,7 +108,8 @@ function signedArea(points: Point[]): number {
   return sum / 2
 }
 
-function pointInPolygon(p: Point, polygon: Point[]): boolean {
+/** ¿El punto está dentro del polígono? (cuenta cuántas veces una línea horizontal cruza el borde). */
+export function pointInPolygon(p: Point, polygon: Point[]): boolean {
   let inside = false
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
     const [a, b] = [polygon[i], polygon[j]]

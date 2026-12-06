@@ -6,8 +6,11 @@ import {
   plazuelaElRecreoShape,
   ringShape,
   segments,
+  streets,
 } from '../data/index.ts'
-import { blockAt, findBlocks, landmarkLatLon } from './blocks.ts'
+import { blockAt, findBlocks, landmarkLatLon, pointInPolygon } from './blocks.ts'
+import { describeBlock, orderBlockStreets } from './describe.ts'
+import { buildRealLayout } from './layout.ts'
 import { createLocalProjection, distanceMeters } from './projection.ts'
 
 // Pruebas de la geometría real (coordenadas de OpenStreetMap).
@@ -15,12 +18,16 @@ import { createLocalProjection, distanceMeters } from './projection.ts'
 const nodeById = new Map(intersections.map((n) => [n.id, n]))
 
 // Cuadras reales fuera del rango 40–200 m, revisadas una por una (medidas con OSM).
-// No son errores de datos: todas están en el borde del óvalo, donde las calles
-// llegan a la Av. España muy cerca de otro cruce, o el anillo no tiene cruces en un tramo largo.
+// Aceptadas como excepciones al cerrar la Fase 1. No son errores de datos: todas
+// están en el borde del óvalo, donde las calles llegan a la Av. España muy cerca
+// de otro cruce, o el anillo no tiene cruces en un tramo largo.
 const SHORT_OR_LONG_SEGMENTS: Record<string, string> = {
   'colon-1': '17 m: Colón llega a la Av. España casi junto a su cruce con Zepita (O3).',
   'colon-8': '27 m: Colón llega a la Av. España casi junto a su cruce con Grau (O2).',
-  'av-espana-26': '25 m: A. Ugarte y Ayacucho llegan al anillo casi juntas (O1).',
+  'av-espana-27': '25 m: A. Ugarte y Ayacucho llegan al anillo casi juntas (O1).',
+  'bolognesi-1': '22 m: Bolognesi nace en la Av. España justo antes de cruzar Grau (O10).',
+  'grau-7': '17 m: Grau termina en la Av. España justo después de cruzar Bolognesi (O10).',
+  'av-espana-25': '26 m: Bolognesi y Grau llegan al anillo casi juntas (O10).',
   'av-espana-5': '336 m: tramo del anillo entre San Martín y Bolognesi sin calles que lo crucen.',
   'av-espana-21': '207 m: tramo del anillo entre Junín y Gamarra, apenas sobre el límite.',
 }
@@ -84,15 +91,74 @@ describe('coordenadas reales', () => {
 
 describe('manzanas', () => {
   const blocks = findBlocks(intersections, segments)
+  // La Plazuela El Recreo está SOBRE Pizarro (no dentro de una manzana): tiene su propia prueba.
+  const inBlocks = landmarks.filter((l) => l.id !== 'plazuela-el-recreo')
+  /** La manzana cuyas calles son exactamente las de la descripción del lugar. */
+  const describedBlock = (streetIds: string[]) =>
+    blocks.filter((b) => b.streetIds.join() === [...streetIds].sort().join())
 
-  it('cada lugar está en una manzana rodeada por sus calles', () => {
+  it('la descripción de cada lugar está escrita en el orden estándar', () => {
     for (const l of landmarks) {
-      // La Plazuela está SOBRE Pizarro (no dentro de una manzana): se ubica por su forma.
-      if (l.id === 'plazuela-el-recreo') continue
+      expect(l.streets, `${l.id}: ${describeBlock(l.streets, streets)}`).toEqual(
+        orderBlockStreets(l.streets, streets),
+      )
+    }
+  })
+
+  it('el ícono de cada lugar (esquema) cae dentro de la manzana de su descripción', () => {
+    for (const l of inBlocks) {
       const block = blockAt(l, blocks, intersections)
       expect(block, `${l.id} no cae en ninguna manzana`).not.toBeNull()
-      expect(block!.streetIds, l.id).toEqual([...l.streets].sort())
+      expect(describeBlock(block!.streetIds, streets), l.id).toBe(describeBlock(l.streets, streets))
     }
+  })
+
+  it('el punto real de cada lugar cae dentro de la manzana de su descripción', () => {
+    for (const l of inBlocks) {
+      const candidates = describedBlock(l.streets)
+      expect(candidates.length, `${l.id}: no existe la manzana "${describeBlock(l.streets, streets)}"`).toBeGreaterThan(0)
+      const real = landmarkLatLon(l, blocks, intersections)!
+      const asPoint = (p: { lat: number; lon: number }) => ({ x: p.lon, y: p.lat })
+      const inside = candidates.some((b) =>
+        pointInPolygon(asPoint(real), b.cornerIds.map((id) => asPoint(nodeById.get(id)!))),
+      )
+      expect(inside, `${l.id} queda fuera de "${describeBlock(l.streets, streets)}"`).toBe(true)
+    }
+  })
+
+  it('en la vista Real, el punto dibujado de cada lugar también queda dentro de su manzana', () => {
+    // (cuando varios lugares comparten manzana se separan un poco para que se lean)
+    const layout = buildRealLayout({ intersections, segments, landmarks, entries }, ringShape, {
+      'plazuela-el-recreo': plazuelaElRecreoShape,
+    })
+    for (const l of inBlocks) {
+      const drawn = layout.landmark.get(l.id)!
+      const inside = describedBlock(l.streets).some((b) =>
+        pointInPolygon(drawn, b.cornerIds.map((id) => layout.node.get(id)!)),
+      )
+      expect(inside, `${l.id} se dibuja fuera de su manzana`).toBe(true)
+    }
+  })
+
+  it('la Plazuela El Recreo está sobre Pizarro, entre las calles de su descripción', () => {
+    const plazuela = landmarks.find((l) => l.id === 'plazuela-el-recreo')!
+    const center = landmarkLatLon(plazuela, blocks, intersections, plazuelaElRecreoShape)!
+    const proj = createLocalProjection(center)
+    /** Distancia (m) del centro de la plazuela a una cuadra. */
+    const distanceTo = (s: (typeof segments)[number]) => {
+      const [a, b] = [s.from, s.to].map((id) => proj.toMeters(nodeById.get(id)!))
+      const t = Math.max(0, Math.min(1, -(a.x * (b.x - a.x) + a.y * (b.y - a.y)) / ((b.x - a.x) ** 2 + (b.y - a.y) ** 2)))
+      return Math.hypot(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y))
+    }
+    // Pizarro llega a la Av. España por sus dos extremos: se toma el tramo más cercano a la plazuela real.
+    const stretch = segments
+      .filter((s) => s.streetId === 'pizarro' && [s.from, s.to].some((id) => nodeById.get(id)!.streets.includes('av-espana')))
+      .reduce((m, s) => (distanceTo(s) < distanceTo(m) ? s : m))
+    // Su centro real queda a menos de 40 m de ese tramo...
+    expect(distanceTo(stretch)).toBeLessThan(40)
+    // ...y las calles de su descripción son las de las dos esquinas de ese tramo.
+    const ends = [nodeById.get(stretch.from)!, nodeById.get(stretch.to)!]
+    expect([...plazuela.streets].sort()).toEqual([...new Set(ends.flatMap((n) => n.streets))].sort())
   })
 
   it('cada lugar tiene posición real cerca de su ícono en el esquema', () => {

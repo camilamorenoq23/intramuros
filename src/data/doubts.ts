@@ -172,11 +172,11 @@ export const doubts: Doubt[] = [
   {
     id: 'O10',
     kind: 'osm',
-    status: 'pending',
+    status: 'resolved',
     title: 'Esquina Bolognesi / Grau / Av. España',
     detail:
-      'En nuestros datos, Bolognesi, Grau y la Av. España se juntan en una sola esquina. En OSM no hay un punto común a las tres: Bolognesi y Grau se cruzan unos 12 m adentro del óvalo y desde ahí siguen hasta la Av. España. Para la vista Real se usó el cruce Bolognesi × Grau. No se cambió la estructura de los datos.',
+      'Se acepta OSM: la esquina triple se separa. Bolognesi × Grau queda como cruce interior (bolognesi-grau); Bolognesi nace en la Av. España (espana-bolognesi-izquierda) y Grau termina en la Av. España (espana-grau-arriba). Las dos cuadras cortas nuevas usan el sentido de OSM: Bolognesi entra al centro y Grau sale.',
+    reason: 'Es el borde del óvalo, donde el dibujo se aprieta y manda OSM. En OSM las dos calles se cruzan unos 12 m adentro del óvalo y cada una llega por su cuenta a la Av. España.',
     source: 'osm',
-    intersectionIds: ['bolognesi-grau'],
   },
 ]

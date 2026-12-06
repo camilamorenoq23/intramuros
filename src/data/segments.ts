@@ -30,12 +30,14 @@ export const segments: Segment[] = [
   ], 'oneway'),
   ...chain('a-ugarte', ['a-ugarte-bolivar', 'espana-a-ugarte-izquierda'], 'oneway', 'osm', 4),
 
-  // Bolognesi (→): de Grau hacia la Av. España (lado derecho)
+  // Bolognesi (→): de la Av. España (izquierda) hacia la Av. España (derecha).
+  // La primera cuadra (Av. España → Grau, muy corta) es O10, fuente OSM.
+  ...chain('bolognesi', ['espana-bolognesi-izquierda', 'bolognesi-grau'], 'oneway', 'osm'),
   ...chain('bolognesi', [
     'bolognesi-grau', 'bolognesi-ayacucho', 'bolognesi-bolivar', 'bolognesi-pizarro',
     'bolognesi-independencia', 'bolognesi-san-martin', 'bolognesi-zepita',
     'espana-bolognesi-derecha',
-  ], 'oneway'),
+  ], 'oneway', 'mapa', 2),
 
   // D. de Almagro (←): de la Av. España (derecha) hacia la Av. España (izquierda)
   ...chain('d-de-almagro', [
@@ -87,12 +89,14 @@ export const segments: Segment[] = [
   ...chain('estete', ['estete-san-martin', 'espana-estete-derecha'], 'oneway', 'osm', 6),
 
   // ── Verticales ────────────────────────────────────────────────
-  // Grau (↑): de la Av. España (abajo) hacia Bolognesi.
+  // Grau (↑): de la Av. España (abajo) hacia la Av. España (arriba).
   // Las dos primeras cuadras (Av. España → Colón → Junín) son O2, fuente OSM.
+  // La última (Bolognesi → Av. España, muy corta) es O10, fuente OSM.
   ...chain('grau', ['espana-grau-abajo', 'colon-grau', 'junin-grau'], 'oneway', 'osm'),
   ...chain('grau', [
     'junin-grau', 'gamarra-grau', 'orbegoso-grau', 'd-de-almagro-grau', 'bolognesi-grau',
   ], 'oneway', 'mapa', 3),
+  ...chain('grau', ['bolognesi-grau', 'espana-grau-arriba'], 'oneway', 'osm', 7),
 
   // Ayacucho (↓): de la Av. España (arriba) hacia la Av. España (abajo).
   // Empieza en la Av. España sin tocar A. Ugarte (O1, fuente OSM).
@@ -156,6 +160,7 @@ export const segments: Segment[] = [
     'espana-bolivar-abajo', 'espana-ayacucho-abajo', 'espana-estete-izquierda',
     'espana-grau-abajo', 'espana-colon-izquierda', 'espana-junin-izquierda',
     'espana-gamarra-izquierda', 'espana-orbegoso-izquierda', 'espana-d-de-almagro-izquierda',
-    'bolognesi-grau', 'espana-ayacucho-arriba', 'espana-a-ugarte-izquierda',
+    'espana-bolognesi-izquierda', 'espana-grau-arriba', 'espana-ayacucho-arriba',
+    'espana-a-ugarte-izquierda',
   ], 'twoway', 'confirmado-camila'),
 ]

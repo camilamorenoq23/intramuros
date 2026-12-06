@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Doubt, EntryPoint, Landmark, Segment, Street } from '../data/types.ts'
+import { describeBlock } from '../logic/describe.ts'
 import type { MapLayout } from '../logic/layout.ts'
 import { CATEGORY_COLORS } from './categories.ts'
 
@@ -21,6 +22,9 @@ const COLORS = {
   pendingDoubt: '#dc2626',
   osmDifference: '#facc15',
 }
+
+/** Largo mínimo (en unidades del dibujo) de una cuadra para dibujarle flecha. */
+const MIN_ARROW_SEGMENT = 45
 
 interface VerifyMapProps {
   streets: Street[]
@@ -224,8 +228,13 @@ function VerifyMap({
 
       {/* Flechas de sentido en las cuadras de un solo sentido */}
       {/* (la cuadra que lleva el nombre no lleva flecha, para no taparlo) */}
+      {/* (y las cuadras muy cortas tampoco: la flecha taparía las esquinas) */}
       {segments
         .filter((s) => s.flow === 'oneway' && !labelSegmentIds.has(s.id))
+        .filter((s) => {
+          const [a, b] = [node.get(s.from)!, node.get(s.to)!]
+          return Math.hypot(b.x - a.x, b.y - a.y) >= MIN_ARROW_SEGMENT
+        })
         .map((s) => {
           const a = node.get(s.from)!
           const b = node.get(s.to)!
@@ -268,6 +277,8 @@ function VerifyMap({
       {/* Lugares de referencia */}
       {placed.map((l) => (
         <g key={l.id}>
+          {/* Texto emergente con su manzana, por ejemplo "Junín / Colón · Grau / Ayacucho" */}
+          <title>{`${l.name}: ${describeBlock(l.streets, streets)}`}</title>
           <circle
             cx={l.x} cy={l.y} r={16}
             fill={CATEGORY_COLORS[l.category]} stroke="#ffffff" strokeWidth={4}

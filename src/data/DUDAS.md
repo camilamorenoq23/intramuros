@@ -4,7 +4,7 @@ Reglas:
 1. **El mapa de la imagen manda**, salvo cuando Camila confirma la realidad; en ese caso se usa la realidad y se anota la fuente (`confirmado-camila`).
 2. **La imagen es un esquema.** En los bordes del óvalo, donde el dibujo se aprieta, manda OpenStreetMap (fuente `osm`). En el centro, donde la imagen es clara, manda la imagen, salvo confirmación de Camila.
 
-**Estado: queda 1 duda pendiente (O10).**
+**Estado: todas las dudas están resueltas.**
 
 La versión que usa el código está en `doubts.ts` (mismos ids). Si cambias una, cambia la otra.
 
@@ -118,8 +118,8 @@ Se compararon nuestros datos con OpenStreetMap (OSM) usando el **orden de los cr
 - **Por qué:** son detalles para usuarios avanzados.
 - **Fuente:** mapa (decisión del mentor).
 
-### O10 · Esquina Bolognesi / Grau / Av. España — pendiente
-- **Diferencia:** en nuestros datos las tres calles se juntan en una sola esquina (`bolognesi-grau`). En OSM no hay un punto común a las tres: Bolognesi y Grau se cruzan unos 12 m adentro del óvalo y desde ahí siguen hasta la Av. España.
-- **Qué se hizo por ahora:** nada en la estructura. Para la vista Real se usó la posición del cruce Bolognesi × Grau.
-- **Falta decidir:** si se separa en dos esquinas (como en O1) o se deja como una sola.
-- **Fuente:** osm (encontrada al calcular la geometría real).
+### O10 · Esquina Bolognesi / Grau / Av. España — resuelta
+- **Diferencia:** en nuestros datos las tres calles se juntaban en una sola esquina. En OSM no hay un punto común a las tres: Bolognesi y Grau se cruzan unos 12 m adentro del óvalo, y cada una llega por su cuenta a la Av. España.
+- **Decisión:** se acepta OSM y se separa la esquina, igual que en O1. Quedan: el cruce interior Bolognesi × Grau, el punto donde Bolognesi nace en la Av. España y el punto donde Grau termina en la Av. España. Las cuadras cortas nuevas usan el sentido de OSM (Bolognesi entra al centro, Grau sale).
+- **Por qué:** es el borde del óvalo, donde el dibujo se aprieta y manda OSM.
+- **Fuente:** osm.

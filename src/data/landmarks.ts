@@ -2,17 +2,18 @@ import type { Landmark } from './types.ts'
 
 // Lugares de referencia dentro del óvalo.
 // x, y = posición del ÍCONO en la imagen (regla: manda el ícono, no el texto).
-// streets = calles que rodean su manzana. Las que cambiaron por calles nuevas
+// streets = calles que rodean su manzana (calculadas con src/logic/blocks.ts), en el
+// orden de su descripción: "horizontales · verticales" (ver src/logic/describe.ts). Las que cambiaron por calles nuevas
 // de OSM (O2–O5) tienen fuente 'osm'. Las coordenadas reales se calculan en
 // src/logic/blocks.ts (centro de su manzana).
 export const landmarks: Landmark[] = [
   { id: 'colegio-interamericano', name: 'Colegio Interamericano', category: 'school', streets: ['a-ugarte', 'bolognesi', 'independencia', 'san-martin'], x: 1295, y: 586, source: 'mapa' },
   { id: 'iglesia-santo-domingo', name: 'Iglesia Santo Domingo', category: 'church', streets: ['a-ugarte', 'bolognesi', 'pizarro', 'independencia'], x: 1123, y: 739, source: 'mapa' },
   { id: 'serpost', name: 'Serpost', category: 'service', streets: ['a-ugarte', 'bolognesi', 'pizarro', 'independencia'], x: 1203, y: 709, source: 'confirmado-camila' },
-  { id: 'club-libertad', name: 'Club Libertad', category: 'sport', streets: ['san-martin', 'bolognesi', 'av-espana'], x: 1507, y: 679, source: 'mapa' },
+  { id: 'club-libertad', name: 'Club Libertad', category: 'sport', streets: ['bolognesi', 'san-martin', 'av-espana'], x: 1507, y: 679, source: 'mapa' },
   { id: 'hospital-belen', name: 'Hospital Belén', category: 'health', streets: ['bolognesi', 'd-de-almagro', 'ayacucho', 'bolivar'], x: 728, y: 872, source: 'mapa' },
   { id: 'bomberos', name: 'Bomberos', category: 'service', streets: ['bolognesi', 'd-de-almagro', 'zepita', 'av-espana'], x: 1821, y: 858, source: 'mapa' },
-  { id: 'boulevard', name: 'Boulevard', category: 'shop', streets: ['d-de-almagro', 'orbegoso', 'av-espana', 'grau'], x: 251, y: 1095, source: 'mapa' },
+  { id: 'boulevard', name: 'Boulevard', category: 'shop', streets: ['d-de-almagro', 'orbegoso', 'grau', 'av-espana'], x: 251, y: 1095, source: 'mapa' },
   { id: 'fito-pan', name: 'Fito Pan', category: 'shop', streets: ['d-de-almagro', 'orbegoso', 'ayacucho', 'bolivar'], x: 735, y: 1074, source: 'mapa' },
   { id: 'municipalidad', name: 'Municipalidad', category: 'government', streets: ['d-de-almagro', 'orbegoso', 'bolivar', 'pizarro'], x: 925, y: 1063, source: 'mapa' },
   { id: 'plaza-de-armas', name: 'Plaza de Armas', category: 'square', streets: ['d-de-almagro', 'orbegoso', 'pizarro', 'independencia'], x: 1127, y: 1165, source: 'mapa' },
@@ -39,10 +40,10 @@ export const landmarks: Landmark[] = [
   { id: 'teatro-municipal', name: 'Teatro Municipal', category: 'culture', streets: ['junin', 'colon', 'bolivar', 'pizarro'], x: 834, y: 1985, source: 'mapa' },
   { id: 'walon', name: 'Walon', category: 'shop', streets: ['junin', 'colon', 'bolivar', 'pizarro'], x: 949, y: 2051, source: 'mapa' },
   { id: 'museo-del-juguete', name: 'Museo del Juguete', category: 'culture', streets: ['junin', 'colon', 'independencia', 'san-martin'], x: 1274, y: 1946, source: 'mapa' },
-  { id: 'chifa-chung-heng', name: 'Chifa Chung Heng', category: 'shop', streets: ['colon', 'san-martin', 'estete', 'av-espana'], x: 1588, y: 2176, source: 'osm' },
-  { id: 'hidrandina', name: 'Hidrandina', category: 'service', streets: ['colon', 'san-martin', 'estete', 'av-espana'], x: 1490, y: 2201, source: 'confirmado-camila' },
+  { id: 'chifa-chung-heng', name: 'Chifa Chung Heng', category: 'shop', streets: ['colon', 'estete', 'san-martin', 'av-espana'], x: 1588, y: 2176, source: 'osm' },
+  { id: 'hidrandina', name: 'Hidrandina', category: 'service', streets: ['colon', 'estete', 'san-martin', 'av-espana'], x: 1490, y: 2201, source: 'confirmado-camila' },
   { id: 'colegio-marcial-acharan', name: 'Colegio Marcial Acharán', category: 'school', streets: ['colon', 'estete', 'pizarro', 'independencia'], x: 1081, y: 2155, source: 'mapa' },
   { id: 'coliseo-inca', name: 'Coliseo Inca', category: 'sport', streets: ['colon', 'estete', 'pizarro', 'independencia'], x: 1175, y: 2277, source: 'mapa' },
   { id: 'tiendas-boris', name: 'Tiendas Boris', category: 'shop', streets: ['estete', 'ayacucho', 'av-espana'], x: 572, y: 2358, source: 'mapa' },
-  { id: 'plazuela-el-recreo', name: 'Plazuela El Recreo', category: 'square', streets: ['pizarro', 'estete', 'av-espana'], x: 977, y: 2393, source: 'mapa' },
+  { id: 'plazuela-el-recreo', name: 'Plazuela El Recreo', category: 'square', streets: ['estete', 'pizarro', 'av-espana'], x: 977, y: 2393, source: 'mapa' },
 ]

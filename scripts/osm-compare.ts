@@ -211,6 +211,7 @@ for (const id of missingCorners) {
 
 // Esquinas donde se juntan 3 o más calles: en OSM debe haber un punto común a todas.
 report.push('## 3b. Esquinas de 3 o más calles', '')
+if (!intersections.some((x) => x.streets.length >= 3)) report.push('- (ninguna: no hay esquinas de 3 o más calles)')
 for (const n of intersections.filter((x) => x.streets.length >= 3)) {
   const sets = n.streets.map((s) => streetNodeSets.get(s) ?? new Set<number>())
   const shared = [...sets[0]].filter((id) => sets.every((set) => set.has(id)))
