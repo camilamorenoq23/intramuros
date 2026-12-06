@@ -1,13 +1,27 @@
 // Tipos del mapa. Un "tipo" describe qué campos tiene cada dato;
 // TypeScript avisa si a algún dato le falta un campo o tiene un valor inválido.
 //
-// Coordenadas: píxeles de la imagen original referencia/mapa-centro.png
-// (x crece hacia la derecha, y crece hacia abajo). Las palabras "arriba",
-// "abajo", "izquierda" y "derecha" se refieren SIEMPRE a la imagen,
-// no a los puntos cardinales (en la imagen el norte apunta abajo-derecha).
+// Dos sistemas de coordenadas:
+// - x, y: píxeles de la imagen original referencia/mapa-centro.png (el "esquema";
+//   x crece hacia la derecha, y hacia abajo). Las palabras "arriba", "abajo",
+//   "izquierda" y "derecha" se refieren SIEMPRE a la imagen, no a los puntos
+//   cardinales (en la imagen el norte apunta abajo-derecha).
+// - lat, lon: coordenadas reales (latitud y longitud), tomadas de OpenStreetMap
+//   (© OpenStreetMap contributors, ODbL).
 
-/** De dónde sale un dato. */
-export type Source = 'mapa' | 'confirmado-camila'
+/** Punto en coordenadas reales. */
+export interface LatLon {
+  lat: number
+  lon: number
+}
+
+/**
+ * De dónde sale un dato.
+ * - mapa: la imagen de referencia
+ * - confirmado-camila: Camila confirmó la realidad (manda sobre la imagen)
+ * - osm: OpenStreetMap (manda en los bordes del óvalo, donde la imagen se aprieta)
+ */
+export type Source = 'mapa' | 'confirmado-camila' | 'osm'
 
 /** Tipo de vía. */
 export type StreetKind = 'street' | 'avenue' | 'pedestrian'
@@ -16,8 +30,9 @@ export type StreetKind = 'street' | 'avenue' | 'pedestrian'
 export type StreetAxis = 'horizontal' | 'vertical' | 'ring'
 
 /**
- * Sentido de la calle completa, según la flecha de la imagen.
- * - left/right/up/down: un solo sentido (← → ↑ ↓)
+ * Sentido general de la calle, según la flecha de la imagen.
+ * - left/right/up/down: un solo sentido (← → ↑ ↓). Puede tener cuadras de
+ *   doble sentido como excepción, siempre con fuente distinta de "mapa".
  * - twoway: doble sentido
  * - pedestrian: peatonal
  * - mixed: cambia según el tramo (ver sus cuadras en segments.ts)
@@ -45,10 +60,11 @@ export interface Street {
 }
 
 /** Esquina: punto donde se cruzan dos o más calles (nodo del grafo). */
-export interface Intersection {
+export interface Intersection extends LatLon {
   id: string
   /** Ids de las calles que pasan por esta esquina. */
   streets: string[]
+  /** Posición en la imagen (esquema). */
   x: number
   y: number
 }
@@ -107,9 +123,12 @@ export interface EntryPoint {
   side: ImageSide
   /** Calle interior de la que es continuación, si la hay. */
   continuationOf?: string
-  /** Punto exterior aproximado hacia donde se aleja (para dibujarla). */
+  /** Punto exterior aproximado hacia donde se aleja, en la imagen (para dibujarla). */
   outerX: number
   outerY: number
+  /** Punto real de la avenida, unos 150 m afuera del anillo (desde OSM). */
+  outerLat: number
+  outerLon: number
   source: Source
 }
 
@@ -130,6 +149,8 @@ export interface Doubt {
   title: string
   /** Decisión tomada (si está resuelta) o descripción de la diferencia. */
   detail: string
+  /** Por qué se decidió así. */
+  reason?: string
   source?: Source
   /** Elementos del mapa a resaltar. */
   streetIds?: string[]

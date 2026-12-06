@@ -1,16 +1,12 @@
 import type { ReactNode } from 'react'
-import type {
-  Doubt,
-  EntryPoint,
-  Intersection,
-  Landmark,
-  Segment,
-  Street,
-} from '../data/types.ts'
+import type { Doubt, EntryPoint, Landmark, Segment, Street } from '../data/types.ts'
+import type { MapLayout } from '../logic/layout.ts'
 import { CATEGORY_COLORS } from './categories.ts'
 
 // Dibujo en SVG del mapa, generado SOLO desde los datos (no usa la imagen).
-// Sirve para comparar a ojo con la imagen de referencia. Orientación: la de la imagen.
+// Dónde va cada cosa lo dice el "layout":
+// - esquema: posiciones de la imagen (misma orientación que la imagen)
+// - real: posiciones de OpenStreetMap, con el norte arriba
 
 const COLORS = {
   background: '#f5efe4',
@@ -21,17 +17,18 @@ const COLORS = {
   arrow: '#1e293b',
   node: '#64748b',
   entry: '#78716c',
+  square: '#86c98a',
   pendingDoubt: '#dc2626',
   osmDifference: '#facc15',
 }
 
 interface VerifyMapProps {
   streets: Street[]
-  intersections: Intersection[]
   segments: Segment[]
   landmarks: Landmark[]
   entries: EntryPoint[]
   doubts: Doubt[]
+  layout: MapLayout
   /** Ancho del SVG en % del contenedor (100 = cabe justo; más = zoom). */
   widthPercent: number
 }
@@ -49,27 +46,34 @@ function readableAngle(dx: number, dy: number): number {
 
 function VerifyMap({
   streets,
-  intersections,
   segments,
   landmarks,
   entries,
   doubts,
+  layout,
   widthPercent,
 }: VerifyMapProps) {
-  const node = new Map(intersections.map((n) => [n.id, n]))
+  const node = layout.node
   const streetById = new Map(streets.map((s) => [s.id, s]))
+  // Lugares con posición en este layout (en la vista real, los que se pudieron ubicar).
+  const placed = landmarks.flatMap((l) => {
+    const p = layout.landmark.get(l.id)
+    return p ? [{ ...l, x: p.x, y: p.y }] : []
+  })
+  const isRing = (s: Segment) => streetById.get(s.streetId)?.axis === 'ring'
+  // En la vista real, el anillo se dibuja con su forma real (no con líneas rectas entre esquinas).
+  const ringAsPath = layout.ringPath !== undefined
+  const ringD = layout.ringPath?.map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ')
 
   // Límites del dibujo: todo lo que se dibuja, más un margen.
-  const xs = [
-    ...intersections.map((n) => n.x),
-    ...landmarks.map((l) => l.x),
-    ...entries.map((e) => e.outerX),
+  const points = [
+    ...node.values(),
+    ...placed,
+    ...layout.entryOuter.values(),
+    ...(layout.ringPath ?? []),
   ]
-  const ys = [
-    ...intersections.map((n) => n.y),
-    ...landmarks.map((l) => l.y),
-    ...entries.map((e) => e.outerY),
-  ]
+  const xs = points.map((p) => p.x)
+  const ys = points.map((p) => p.y)
   const margin = 90
   const minX = Math.min(...xs) - margin
   const minY = Math.min(...ys) - margin
@@ -79,7 +83,7 @@ function VerifyMap({
   // Una etiqueta por calle (dos para la Av. España). Se elige la cuadra más
   // larga y más lejana a los lugares, para que el nombre no quede tapado.
   const distanceToLandmarks = (x: number, y: number) =>
-    Math.min(...landmarks.map((l) => Math.hypot(l.x - x, l.y + 20 - y)))
+    Math.min(...placed.map((l) => Math.hypot(l.x - x, l.y + 20 - y)))
   const labelSegmentIds = new Set<string>()
   for (const street of streets) {
     const own = segments.filter((s) => s.streetId === street.id)
@@ -132,7 +136,7 @@ function VerifyMap({
       )
     }
     for (const id of d.landmarkIds ?? []) {
-      const l = landmarks.find((x) => x.id === id)
+      const l = placed.find((x) => x.id === id)
       if (!l) continue
       highlights.push(
         <circle
@@ -155,17 +159,21 @@ function VerifyMap({
       {/* Entradas: línea punteada hacia afuera del óvalo */}
       {entries.map((e) => {
         const n = node.get(e.intersectionId)!
+        const outer = layout.entryOuter.get(e.id)!
         return (
           <line
             key={e.id}
-            x1={n.x} y1={n.y} x2={e.outerX} y2={e.outerY}
+            x1={n.x} y1={n.y} x2={outer.x} y2={outer.y}
             stroke={COLORS.entry} strokeWidth={10} strokeDasharray="24 16"
           />
         )
       })}
 
       {/* Bordes y relleno de las calles */}
-      {segments.map((s) => {
+      {ringAsPath && (
+        <path d={ringD} fill="none" stroke={COLORS.ring} strokeWidth={44} strokeLinejoin="round" />
+      )}
+      {segments.filter((s) => !(ringAsPath && isRing(s))).map((s) => {
         const a = node.get(s.from)!
         const b = node.get(s.to)!
         const ring = streetById.get(s.streetId)?.axis === 'ring'
@@ -178,7 +186,10 @@ function VerifyMap({
           />
         )
       })}
-      {segments.map((s) => {
+      {ringAsPath && (
+        <path d={ringD} fill="none" stroke={COLORS.street} strokeWidth={34} strokeLinejoin="round" />
+      )}
+      {segments.filter((s) => !(ringAsPath && isRing(s))).map((s) => {
         const a = node.get(s.from)!
         const b = node.get(s.to)!
         const ring = streetById.get(s.streetId)?.axis === 'ring'
@@ -194,12 +205,21 @@ function VerifyMap({
         )
       })}
 
+      {/* Áreas con forma propia (por ejemplo, la Plazuela El Recreo en la vista real) */}
+      {layout.areas.map((area) => (
+        <polygon
+          key={`area-${area.id}`}
+          points={area.points.map((p) => `${p.x},${p.y}`).join(' ')}
+          fill={COLORS.square} fillOpacity={0.75} stroke="#4d8f52" strokeWidth={4}
+        />
+      ))}
+
       {/* Resaltado de dudas: encima de las calles, debajo de flechas y nombres */}
       <g opacity={0.6}>{highlights}</g>
 
       {/* Esquinas */}
-      {intersections.map((n) => (
-        <circle key={n.id} cx={n.x} cy={n.y} r={6} fill={COLORS.node} />
+      {[...node].map(([id, n]) => (
+        <circle key={id} cx={n.x} cy={n.y} r={6} fill={COLORS.node} />
       ))}
 
       {/* Flechas de sentido en las cuadras de un solo sentido */}
@@ -246,7 +266,7 @@ function VerifyMap({
         })}
 
       {/* Lugares de referencia */}
-      {landmarks.map((l) => (
+      {placed.map((l) => (
         <g key={l.id}>
           <circle
             cx={l.x} cy={l.y} r={16}
@@ -265,8 +285,9 @@ function VerifyMap({
       {/* Nombres de las entradas, a lo largo de su línea y un poco al costado */}
       {entries.map((e) => {
         const n = node.get(e.intersectionId)!
-        const dx = e.outerX - n.x
-        const dy = e.outerY - n.y
+        const outer = layout.entryOuter.get(e.id)!
+        const dx = outer.x - n.x
+        const dy = outer.y - n.y
         const length = Math.hypot(dx, dy)
         const offset = 30 // separación del texto respecto a la línea
         const x = n.x + dx * 0.6 + (-dy / length) * offset
@@ -275,7 +296,7 @@ function VerifyMap({
           <text
             key={`entry-label-${e.id}`}
             x={x} y={y}
-            transform={`rotate(${readableAngle(e.outerX - n.x, e.outerY - n.y)} ${x} ${y})`}
+            transform={`rotate(${readableAngle(dx, dy)} ${x} ${y})`}
             textAnchor="middle" dominantBaseline="central"
             fontSize={26} fontWeight={700} fill={COLORS.entry}
             stroke={COLORS.background} strokeWidth={8} paintOrder="stroke"

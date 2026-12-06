@@ -4,6 +4,9 @@ import type { Doubt } from './types.ts'
 // Verificar las usa para resaltar el mapa). La versión para leer está en
 // DUDAS.md; una prueba revisa que ambas listas tengan los mismos ids.
 //   kind 'duda' + pending → rojo  ·  kind 'osm' + pending → amarillo
+//
+// Criterio (desde la decisión sobre OSM): la imagen es un esquema. En los bordes
+// del óvalo manda OSM; en el centro manda la imagen, salvo confirmación de Camila.
 export const doubts: Doubt[] = [
   {
     id: 'D1',
@@ -11,8 +14,8 @@ export const doubts: Doubt[] = [
     status: 'resolved',
     title: 'Sentido de la Av. España',
     detail: 'Doble sentido en todo el anillo.',
+    reason: 'Así es en la realidad (OSM también la tiene así: dos calzadas, una por sentido).',
     source: 'confirmado-camila',
-    streetIds: ['av-espana'],
   },
   {
     id: 'D2',
@@ -21,8 +24,8 @@ export const doubts: Doubt[] = [
     title: 'Pizarro entre la Av. España y Orbegoso',
     detail:
       'Vehicular, sentido ↓ hacia la Plaza de Armas; en Orbegoso los autos giran por Orbegoso (→). De Orbegoso a Estete es peatonal, y luego la Plazuela El Recreo. La ▲ junto a Av. Larco no es de Pizarro.',
+    reason: 'La realidad corrige al mapa.',
     source: 'confirmado-camila',
-    streetIds: ['pizarro'],
   },
   {
     id: 'D3',
@@ -31,8 +34,8 @@ export const doubts: Doubt[] = [
     title: 'Cruces sobre el Pizarro peatonal',
     detail:
       'Gamarra, Junín, Colón y Estete sí cruzan Pizarro en auto; por el Pizarro peatonal no se avanza en auto a lo largo.',
+    reason: 'Así es en la realidad; importa para el juego del Taxista.',
     source: 'confirmado-camila',
-    intersectionIds: ['gamarra-pizarro', 'junin-pizarro', 'colon-pizarro', 'estete-pizarro'],
   },
   {
     id: 'D4',
@@ -40,17 +43,17 @@ export const doubts: Doubt[] = [
     status: 'resolved',
     title: 'Atahualpa',
     detail: 'Fuera del óvalo. Adentro, ese tramo es Gamarra hasta la Av. España.',
+    reason: 'El rótulo solo invade el óvalo; la calle interior es Gamarra.',
     source: 'mapa',
-    streetIds: ['gamarra'],
   },
   {
     id: 'D5',
     kind: 'duda',
     status: 'resolved',
-    title: 'Gamarra al este de Zepita',
-    detail: 'Gamarra termina en Zepita. El ícono verde sin nombre no se incluye.',
-    source: 'mapa',
-    intersectionIds: ['gamarra-zepita'],
+    title: 'Gamarra al este de Zepita (reemplazada por O4)',
+    detail: 'Decisión original: Gamarra termina en Zepita. Reemplazada por O4: Gamarra sigue hasta la Av. España.',
+    reason: 'OSM y Google Maps muestran que Gamarra continúa.',
+    source: 'confirmado-camila',
   },
   {
     id: 'D6',
@@ -58,18 +61,18 @@ export const doubts: Doubt[] = [
     status: 'resolved',
     title: 'Serpost e Hidrandina (ícono vs. texto)',
     detail:
-      'Manda la posición del ícono. Serpost: esquina Independencia × Bolognesi, manzana A. Ugarte/Bolognesi · Pizarro/Independencia. Hidrandina: manzana Colón/Av. España · San Martín/Av. España.',
+      'Manda la posición del ícono. Serpost: esquina Independencia × Bolognesi, manzana A. Ugarte/Bolognesi · Pizarro/Independencia. Hidrandina: manzana Colón/Av. España · San Martín/Av. España (ahora también limita con Estete, por O5).',
+    reason: 'El ícono marca el lugar; el texto se desplaza para no tapar otras cosas.',
     source: 'confirmado-camila',
-    landmarkIds: ['serpost', 'hidrandina'],
   },
   {
     id: 'D7',
     kind: 'duda',
     status: 'resolved',
-    title: 'Dónde nace la Av. Tupac Amaru',
-    detail: 'Punto de entrada abajo, junto a Av. Perú (esquina de Bolívar con la Av. España).',
-    source: 'mapa',
-    intersectionIds: ['espana-bolivar-abajo'],
+    title: 'Dónde nace la Av. Túpac Amaru (reemplazada por O8)',
+    detail: 'Decisión original: nace junto a Av. Perú. Reemplazada por O8: se quita de las entradas.',
+    reason: 'Según OSM no toca la Av. España.',
+    source: 'osm',
   },
   {
     id: 'D8',
@@ -77,90 +80,103 @@ export const doubts: Doubt[] = [
     status: 'resolved',
     title: 'Otras entradas',
     detail: 'Se agrega Jr. Unión (jirón, continuación de Ayacucho). No se incluyen Av. 28 de Julio ni Av. 9 de Octubre.',
+    reason: 'Solo entran las vías que nacen en el anillo.',
     source: 'mapa',
-    intersectionIds: ['espana-ayacucho-abajo'],
   },
 
-  // ── Diferencias con OpenStreetMap (pendientes de Camila) ──────
-  // Detalle completo en referencia/osm/REPORTE.md (privado).
+  // ── Diferencias con OpenStreetMap (todas resueltas) ───────────
   {
     id: 'O1',
     kind: 'osm',
-    status: 'pending',
+    status: 'resolved',
     title: 'Esquina A. Ugarte · Ayacucho · Av. España',
-    detail:
-      'Nuestros datos: A. Ugarte, Ayacucho y la Av. España se juntan en una sola esquina. OSM: son cruces separados; A. Ugarte llega a la Av. España sin tocar Ayacucho, y Ayacucho empieza en la Av. España.',
-    intersectionIds: ['a-ugarte-ayacucho'],
+    detail: 'Se separa la esquina: A. Ugarte llega a la Av. España por su cuenta y Ayacucho empieza en la Av. España.',
+    reason: 'Es un borde del óvalo, donde la imagen se aprieta: manda OSM.',
+    source: 'osm',
   },
   {
     id: 'O2',
     kind: 'osm',
-    status: 'pending',
+    status: 'resolved',
     title: 'Grau llega hasta Colón',
     detail:
-      'Nuestros datos: Grau termina en Junín, en una esquina con la Av. España. OSM: Junín cruza Grau y después llega a la Av. España, y Grau sigue una cuadra más, hasta Colón.',
-    streetIds: ['grau'],
-    intersectionIds: ['junin-grau', 'espana-colon-izquierda'],
+      'Grau sigue hasta Colón y luego hasta la Av. España. Junín cruza Grau antes de llegar a la Av. España. Sentidos de las cuadras nuevas según OSM: Grau ↑, Junín →, Colón ←.',
+    reason: 'Borde del óvalo: manda OSM.',
+    source: 'osm',
   },
   {
     id: 'O3',
     kind: 'osm',
-    status: 'pending',
+    status: 'resolved',
     title: 'Zepita llega hasta Colón',
-    detail: 'Nuestros datos: Zepita termina en Junín. OSM: Zepita sigue una cuadra más, hasta Colón (junto a la Av. España).',
-    streetIds: ['zepita'],
-    intersectionIds: ['junin-zepita', 'espana-colon-derecha'],
+    detail: 'Zepita sigue hasta Colón. Sentidos según OSM: Zepita ↑ y Colón ←.',
+    reason: 'Borde del óvalo: manda OSM.',
+    source: 'osm',
   },
   {
     id: 'O4',
     kind: 'osm',
-    status: 'pending',
+    status: 'resolved',
     title: 'Gamarra después de Zepita',
     detail:
-      'Nuestros datos (decisión D5): Gamarra termina en Zepita. OSM: Gamarra sigue después de Zepita hasta la Av. España.',
-    intersectionIds: ['gamarra-zepita'],
+      'Gamarra sigue después de Zepita hasta la Av. España. Esa cuadra tiene dos calzadas separadas por un jardín, una por sentido: es de doble sentido. Reemplaza la decisión D5.',
+    reason: 'OSM lo muestra y Camila lo confirmó con Google Maps.',
+    source: 'confirmado-camila',
   },
   {
     id: 'O5',
     kind: 'osm',
-    status: 'pending',
+    status: 'resolved',
     title: 'Estete después de San Martín',
-    detail: 'Nuestros datos: Estete termina en San Martín. OSM: Estete sigue después de San Martín hasta la Av. España.',
-    intersectionIds: ['estete-san-martin'],
+    detail: 'Estete sigue después de San Martín hasta la Av. España. Sentido según OSM: →.',
+    reason: 'Borde del óvalo: manda OSM.',
+    source: 'osm',
   },
   {
     id: 'O6',
     kind: 'osm',
-    status: 'pending',
+    status: 'resolved',
     title: 'Última cuadra de Junín (Zepita → Av. España)',
-    detail:
-      'Nuestros datos: un solo sentido (→). OSM: en esa cuadra hay dos ramales, uno que sale a la Av. España y otro que entra desde ella, así que se puede recorrer en ambos sentidos.',
-    segmentIds: ['junin-7'],
+    detail: 'Es de doble sentido.',
+    reason: 'OSM lo muestra (dos ramales) y Camila lo confirmó con Google Maps.',
+    source: 'confirmado-camila',
   },
   {
     id: 'O7',
     kind: 'osm',
-    status: 'pending',
+    status: 'resolved',
     title: 'Pizarro entre Estete y la Av. España',
-    detail:
-      'Nuestros datos: tramo peatonal de Pizarro (Plazuela El Recreo). OSM: ahí hay caminos peatonales, pero no forman un tramo continuo con el nombre de Pizarro.',
-    segmentIds: ['pizarro-9'],
+    detail: 'Se ignora la diferencia: se mantiene nuestro modelo (Pizarro peatonal + Plazuela El Recreo).',
+    reason: 'En OSM el tramo existe como caminos peatonales de la plazuela, sin el nombre de Pizarro; para memorizar el centro sirve más nuestro modelo.',
+    source: 'mapa',
   },
   {
     id: 'O8',
     kind: 'osm',
-    status: 'pending',
-    title: 'Dónde nace la Av. Túpac Amaru',
-    detail:
-      'Nuestros datos (decisión D7): nace en la Av. España, junto a Av. Perú. OSM: no llega a la Av. España (queda a unos 260 m); nace en la Av. Miraflores.',
-    intersectionIds: ['espana-bolivar-abajo'],
+    status: 'resolved',
+    title: 'Av. Túpac Amaru',
+    detail: 'Se quita de las entradas: quedan 8. Reemplaza la decisión D7.',
+    reason: 'Según OSM no toca la Av. España: nace en la Av. Miraflores.',
+    source: 'osm',
   },
   {
     id: 'O9',
     kind: 'osm',
-    status: 'pending',
+    status: 'resolved',
     title: 'Vías dentro del óvalo que solo están en OSM',
     detail:
-      'OSM tiene vías con nombre que no aparecen en la imagen: Pasaje Armas, Pasaje Modesto Blanco, Pasaje San Agustín, Pasaje Santa Rosa, Plazuela Orbegoso y Quinta Grau. ¿Se agregan o se ignoran?',
+      'Se ignoran por ahora. Idea para un futuro "modo experto": Pasaje Armas, Pasaje Modesto Blanco, Pasaje San Agustín, Pasaje Santa Rosa, Plazuela Orbegoso y Quinta Grau.',
+    reason: 'No aparecen en la imagen; son detalles para usuarios avanzados.',
+    source: 'mapa',
+  },
+  {
+    id: 'O10',
+    kind: 'osm',
+    status: 'pending',
+    title: 'Esquina Bolognesi / Grau / Av. España',
+    detail:
+      'En nuestros datos, Bolognesi, Grau y la Av. España se juntan en una sola esquina. En OSM no hay un punto común a las tres: Bolognesi y Grau se cruzan unos 12 m adentro del óvalo y desde ahí siguen hasta la Av. España. Para la vista Real se usó el cruce Bolognesi × Grau. No se cambió la estructura de los datos.',
+    source: 'osm',
+    intersectionIds: ['bolognesi-grau'],
   },
 ]

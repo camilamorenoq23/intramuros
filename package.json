@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "osm:compare": "node scripts/osm-compare.ts",
+    "osm:geometry": "node scripts/osm-geometry.ts",
     "preview": "vite preview"
   },
   "dependencies": {

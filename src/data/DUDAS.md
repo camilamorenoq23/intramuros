@@ -1,6 +1,10 @@
 # Dudas sobre los datos del mapa
 
-Regla general: **el mapa de la imagen manda**, salvo cuando Camila confirma la realidad; en ese caso se usa la realidad y se anota la fuente (`confirmado-camila`).
+Reglas:
+1. **El mapa de la imagen manda**, salvo cuando Camila confirma la realidad; en ese caso se usa la realidad y se anota la fuente (`confirmado-camila`).
+2. **La imagen es un esquema.** En los bordes del óvalo, donde el dibujo se aprieta, manda OpenStreetMap (fuente `osm`). En el centro, donde la imagen es clara, manda la imagen, salvo confirmación de Camila.
+
+**Estado: queda 1 duda pendiente (O10).**
 
 La versión que usa el código está en `doubts.ts` (mismos ids). Si cambias una, cambia la otra.
 
@@ -30,11 +34,12 @@ La versión que usa el código está en `doubts.ts` (mismos ids). Si cambias una
 - **Por qué:** el rótulo solo invade el óvalo; la calle interior es Gamarra.
 - **Fuente:** mapa (decisión del mentor).
 
-### D5 · Gamarra al este de Zepita — resuelta
+### D5 · Gamarra al este de Zepita — resuelta (reemplazada por O4)
 - **Qué se veía:** un rectángulo verde con una cancha, sin nombre, donde seguiría Gamarra.
-- **Decisión:** Gamarra termina en Zepita. El ícono verde sin nombre no se incluye.
-- **Por qué:** en la imagen no hay calle ahí.
-- **Fuente:** mapa.
+- **Decisión original:** Gamarra termina en Zepita. El ícono verde sin nombre no se incluye.
+- **Reemplazada por O4:** Gamarra sigue hasta la Av. España (cuadra de doble sentido).
+- **Por qué:** OSM y Google Maps muestran que Gamarra continúa.
+- **Fuente:** confirmado-camila.
 
 ### D6 · Serpost e Hidrandina (ícono vs. texto) — resuelta
 - **Qué se veía:** el ícono en una manzana y el texto en la vecina.
@@ -42,11 +47,12 @@ La versión que usa el código está en `doubts.ts` (mismos ids). Si cambias una
 - **Por qué:** el ícono marca el lugar; el texto se desplaza para no tapar otras cosas.
 - **Fuente:** confirmado-camila.
 
-### D7 · Dónde nace la Av. Tupac Amaru — resuelta
+### D7 · Dónde nace la Av. Túpac Amaru — resuelta (reemplazada por O8)
 - **Qué se veía:** sale en diagonal muy cerca de donde nace Av. Perú.
-- **Decisión:** punto de entrada abajo, junto a Av. Perú (esquina de Bolívar con la Av. España).
-- **Por qué:** es lo más cercano a lo que muestra la imagen.
-- **Fuente:** mapa.
+- **Decisión original:** punto de entrada abajo, junto a Av. Perú.
+- **Reemplazada por O8:** se quita de las entradas.
+- **Por qué:** según OSM no toca la Av. España.
+- **Fuente:** osm.
 
 ### D8 · Otras entradas — resuelta
 - **Qué se veía:** Jr. Unión sale del óvalo; Av. 28 de Julio y Av. 9 de Octubre no parecen tocarlo.
@@ -54,53 +60,66 @@ La versión que usa el código está en `doubts.ts` (mismos ids). Si cambias una
 - **Por qué:** solo entran las vías que nacen en el anillo.
 - **Fuente:** mapa (decisión del mentor).
 
-## Diferencias con OpenStreetMap (pendientes de Camila)
+## Diferencias con OpenStreetMap (todas resueltas)
 
-Se compararon nuestros datos con OpenStreetMap (OSM) usando el **orden de los cruces** de cada calle y el sentido de cada cuadra. Detalle completo en `referencia/osm/REPORTE.md` (privado); entre paréntesis, los números de ese reporte que cubre cada diferencia. **Nuestros datos no se cambiaron**: cada punto espera la decisión de Camila. En la pantalla Verificar se ven en amarillo.
+Se compararon nuestros datos con OpenStreetMap (OSM) usando el **orden de los cruces** de cada calle y el sentido de cada cuadra (`npm run osm:compare`; reporte privado en `referencia/osm/REPORTE.md`). Datos de verificación y coordenadas reales: © OpenStreetMap contributors (ODbL).
 
-Datos de verificación: © OpenStreetMap contributors (ODbL).
+### O1 · Esquina A. Ugarte · Ayacucho · Av. España — resuelta
+- **Diferencia:** en nuestros datos era una sola esquina; en OSM son cruces separados.
+- **Decisión:** se separa la esquina. A. Ugarte llega a la Av. España por su cuenta y Ayacucho empieza en la Av. España.
+- **Por qué:** es un borde del óvalo, donde la imagen se aprieta: manda OSM.
+- **Fuente:** osm.
 
-### O1 · Esquina A. Ugarte · Ayacucho · Av. España — diferencia con OSM, pendiente de Camila
-- **Nuestros datos:** A. Ugarte, Ayacucho y la Av. España se juntan en una sola esquina.
-- **OSM:** son cruces separados. A. Ugarte llega a la Av. España sin tocar Ayacucho, y Ayacucho empieza en la Av. España. (reporte #2, #8, #12)
+### O2 · Grau llega hasta Colón — resuelta
+- **Diferencia:** en nuestros datos Grau terminaba en Junín; en OSM sigue hasta Colón.
+- **Decisión:** Grau sigue hasta Colón y luego hasta la Av. España. Junín cruza Grau antes de llegar a la Av. España. Sentidos de las cuadras nuevas según OSM: Grau ↑, Junín →, Colón ←.
+- **Por qué:** borde del óvalo: manda OSM.
+- **Fuente:** osm.
 
-### O2 · Grau llega hasta Colón — diferencia con OSM, pendiente de Camila
-- **Nuestros datos:** Grau termina en Junín, en una esquina con la Av. España.
-- **OSM:** Junín cruza Grau y después llega a la Av. España, y Grau sigue una cuadra más, hasta Colón. (reporte #4, #5, #7, #13)
+### O3 · Zepita llega hasta Colón — resuelta
+- **Diferencia:** en nuestros datos Zepita terminaba en Junín; en OSM sigue hasta Colón.
+- **Decisión:** Zepita sigue hasta Colón. Sentidos según OSM: Zepita ↑, Colón ←.
+- **Por qué:** borde del óvalo: manda OSM.
+- **Fuente:** osm.
 
-### O3 · Zepita llega hasta Colón — diferencia con OSM, pendiente de Camila
-- **Nuestros datos:** Zepita termina en Junín.
-- **OSM:** Zepita sigue una cuadra más, hasta Colón (junto a la Av. España). (reporte #5, #9)
+### O4 · Gamarra después de Zepita — resuelta
+- **Diferencia:** en nuestros datos (D5) Gamarra terminaba en Zepita; en OSM sigue hasta la Av. España.
+- **Decisión:** Gamarra sigue hasta la Av. España. Esa cuadra tiene dos calzadas separadas por un jardín, una por sentido: es de doble sentido. Reemplaza la decisión D5.
+- **Por qué:** OSM lo muestra y Camila lo confirmó con Google Maps.
+- **Fuente:** confirmado-camila.
 
-### O4 · Gamarra después de Zepita — diferencia con OSM, pendiente de Camila
-- **Nuestros datos (decisión D5):** Gamarra termina en Zepita.
-- **OSM:** Gamarra sigue después de Zepita hasta la Av. España. (reporte #3)
+### O5 · Estete después de San Martín — resuelta
+- **Diferencia:** en nuestros datos Estete terminaba en San Martín; en OSM sigue hasta la Av. España.
+- **Decisión:** Estete sigue hasta la Av. España. Sentido según OSM: →.
+- **Por qué:** borde del óvalo: manda OSM.
+- **Fuente:** osm.
 
-### O5 · Estete después de San Martín — diferencia con OSM, pendiente de Camila
-- **Nuestros datos:** Estete termina en San Martín.
-- **OSM:** Estete sigue después de San Martín hasta la Av. España. (reporte #6)
+### O6 · Última cuadra de Junín (Zepita → Av. España) — resuelta
+- **Diferencia:** en nuestros datos era de un solo sentido; en OSM tiene dos ramales.
+- **Decisión:** es de doble sentido.
+- **Por qué:** OSM lo muestra y Camila lo confirmó con Google Maps.
+- **Fuente:** confirmado-camila.
 
-### O6 · Última cuadra de Junín (Zepita → Av. España) — diferencia con OSM, pendiente de Camila
-- **Nuestros datos:** un solo sentido (→).
-- **OSM:** en esa cuadra hay dos ramales, uno que sale a la Av. España y otro que entra desde ella, así que se puede recorrer en ambos sentidos. (reporte #10)
+### O7 · Pizarro entre Estete y la Av. España — resuelta
+- **Diferencia:** en OSM no hay un tramo continuo con el nombre de Pizarro (solo caminos peatonales de la plazuela).
+- **Decisión:** se ignora; se mantiene nuestro modelo (Pizarro peatonal + Plazuela El Recreo).
+- **Por qué:** para memorizar el centro sirve más nuestro modelo.
+- **Fuente:** mapa (decisión del mentor).
 
-### O7 · Pizarro entre Estete y la Av. España — diferencia con OSM, pendiente de Camila
-- **Nuestros datos:** tramo peatonal de Pizarro (Plazuela El Recreo).
-- **OSM:** ahí hay caminos peatonales, pero no forman un tramo continuo con el nombre de Pizarro. (reporte #11)
+### O8 · Av. Túpac Amaru — resuelta
+- **Diferencia:** en OSM no llega a la Av. España; nace en la Av. Miraflores.
+- **Decisión:** se quita de las entradas; quedan 8. Reemplaza la decisión D7.
+- **Por qué:** no toca la Av. España.
+- **Fuente:** osm.
 
-### O8 · Dónde nace la Av. Túpac Amaru — diferencia con OSM, pendiente de Camila
-- **Nuestros datos (decisión D7):** nace en la Av. España, junto a Av. Perú.
-- **OSM:** no llega a la Av. España (queda a unos 260 m); nace en la Av. Miraflores. (reporte #14)
+### O9 · Vías dentro del óvalo que solo están en OSM — resuelta
+- **Diferencia:** OSM tiene Pasaje Armas, Pasaje Modesto Blanco, Pasaje San Agustín, Pasaje Santa Rosa, Plazuela Orbegoso y Quinta Grau, que no están en la imagen.
+- **Decisión:** se ignoran por ahora. Quedan anotados como idea para un futuro **"modo experto"**.
+- **Por qué:** son detalles para usuarios avanzados.
+- **Fuente:** mapa (decisión del mentor).
 
-### O9 · Vías dentro del óvalo que solo están en OSM — diferencia con OSM, pendiente de Camila
-- **OSM** tiene vías con nombre que no aparecen en la imagen: Pasaje Armas, Pasaje Modesto Blanco, Pasaje San Agustín, Pasaje Santa Rosa, Plazuela Orbegoso y Quinta Grau.
-- **Pregunta:** ¿se agregan o se ignoran? (reporte #1)
-
-### Lo que sí coincide con OSM
-- Los 16 nombres de nuestras calles existen en OSM.
-- Orden de cruces idéntico en Bolognesi, D. de Almagro, Orbegoso, Bolívar, Pizarro, Independencia y San Martín.
-- Sentido de 118 de las 126 cuadras. Las otras 8: junin-7 (O6) y pizarro-9 (O7) son diferencias; 6 cuadras que tocan las esquinas de O1 y O2 no se pudieron comparar porque esas esquinas no existen igual en OSM.
-- Pizarro: vehicular ↓ hasta Orbegoso y peatonal de Orbegoso a Estete.
-- Av. España: doble sentido (en OSM, dos calzadas de un sentido cada una).
-- Las 14 calles que llegan a la Av. España son las mismas.
-- Puntos de entrada de Av. Larco, Moche, Mansiche, Vera Enríquez, Miraflores, El Ejército, Perú y Jr. Unión.
+### O10 · Esquina Bolognesi / Grau / Av. España — pendiente
+- **Diferencia:** en nuestros datos las tres calles se juntan en una sola esquina (`bolognesi-grau`). En OSM no hay un punto común a las tres: Bolognesi y Grau se cruzan unos 12 m adentro del óvalo y desde ahí siguen hasta la Av. España.
+- **Qué se hizo por ahora:** nada en la estructura. Para la vista Real se usó la posición del cruce Bolognesi × Grau.
+- **Falta decidir:** si se separa en dos esquinas (como en O1) o se deja como una sola.
+- **Fuente:** osm (encontrada al calcular la geometría real).

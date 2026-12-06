@@ -2,7 +2,9 @@ import type { Landmark } from './types.ts'
 
 // Lugares de referencia dentro del óvalo.
 // x, y = posición del ÍCONO en la imagen (regla: manda el ícono, no el texto).
-// streets = calles que rodean su manzana.
+// streets = calles que rodean su manzana. Las que cambiaron por calles nuevas
+// de OSM (O2–O5) tienen fuente 'osm'. Las coordenadas reales se calculan en
+// src/logic/blocks.ts (centro de su manzana).
 export const landmarks: Landmark[] = [
   { id: 'colegio-interamericano', name: 'Colegio Interamericano', category: 'school', streets: ['a-ugarte', 'bolognesi', 'independencia', 'san-martin'], x: 1295, y: 586, source: 'mapa' },
   { id: 'iglesia-santo-domingo', name: 'Iglesia Santo Domingo', category: 'church', streets: ['a-ugarte', 'bolognesi', 'pizarro', 'independencia'], x: 1123, y: 739, source: 'mapa' },
@@ -22,23 +24,23 @@ export const landmarks: Landmark[] = [
   { id: 'catedral-de-trujillo', name: 'Catedral de Trujillo', category: 'church', streets: ['orbegoso', 'gamarra', 'pizarro', 'independencia'], x: 1179, y: 1332, source: 'mapa' },
   { id: 'sunat', name: 'SUNAT', category: 'government', streets: ['orbegoso', 'gamarra', 'pizarro', 'independencia'], x: 1071, y: 1542, source: 'mapa' },
   { id: 'cineplanet', name: 'Cineplanet', category: 'culture', streets: ['orbegoso', 'gamarra', 'san-martin', 'zepita'], x: 1569, y: 1374, source: 'mapa' },
-  { id: 'plaza-vea', name: 'Plaza Vea', category: 'shop', streets: ['orbegoso', 'junin', 'zepita', 'av-espana'], x: 1790, y: 1530, source: 'mapa' },
-  { id: 'el-virrey', name: 'El Virrey', category: 'shop', streets: ['gamarra', 'grau', 'av-espana'], x: 304, y: 1611, source: 'mapa' },
+  { id: 'plaza-vea', name: 'Plaza Vea', category: 'shop', streets: ['orbegoso', 'gamarra', 'zepita', 'av-espana'], x: 1790, y: 1530, source: 'osm' },
+  { id: 'el-virrey', name: 'El Virrey', category: 'shop', streets: ['gamarra', 'junin', 'grau', 'av-espana'], x: 304, y: 1611, source: 'osm' },
   { id: 'inversiones-lima', name: 'Inversiones Lima', category: 'shop', streets: ['gamarra', 'junin', 'grau', 'ayacucho'], x: 426, y: 1800, source: 'mapa' },
   { id: 'zarzar', name: 'Zarzar', category: 'shop', streets: ['gamarra', 'junin', 'ayacucho', 'bolivar'], x: 753, y: 1681, source: 'mapa' },
   { id: 'portal-f', name: 'Portal F', category: 'shop', streets: ['gamarra', 'junin', 'bolivar', 'pizarro'], x: 943, y: 1730, source: 'mapa' },
   { id: 'iglesia-san-francisco', name: 'Iglesia San Francisco', category: 'church', streets: ['gamarra', 'junin', 'independencia', 'san-martin'], x: 1283, y: 1702, source: 'mapa' },
   { id: 'teatro-san-juan', name: 'Teatro San Juan', category: 'culture', streets: ['gamarra', 'junin', 'independencia', 'san-martin'], x: 1283, y: 1814, source: 'mapa' },
   { id: 'colegio-seminario', name: 'Colegio Seminario', category: 'school', streets: ['gamarra', 'junin', 'san-martin', 'zepita'], x: 1553, y: 1674, source: 'mapa' },
-  { id: 'colegio-raimondi', name: 'Colegio Raimondi', category: 'school', streets: ['orbegoso', 'junin', 'zepita', 'av-espana'], x: 1705, y: 1695, source: 'mapa' },
-  { id: 'iglesia-san-lorenzo', name: 'Iglesia San Lorenzo', category: 'church', streets: ['junin', 'colon', 'ayacucho', 'av-espana'], x: 530, y: 2044, source: 'mapa' },
+  { id: 'colegio-raimondi', name: 'Colegio Raimondi', category: 'school', streets: ['gamarra', 'junin', 'zepita', 'av-espana'], x: 1705, y: 1695, source: 'osm' },
+  { id: 'iglesia-san-lorenzo', name: 'Iglesia San Lorenzo', category: 'church', streets: ['junin', 'colon', 'grau', 'ayacucho'], x: 530, y: 2044, source: 'osm' },
   { id: 'copy-ventas', name: 'Copy Ventas', category: 'shop', streets: ['junin', 'colon', 'ayacucho', 'bolivar'], x: 711, y: 2044, source: 'mapa' },
   { id: 'metro-pizarro', name: 'Metro Pizarro', category: 'shop', streets: ['junin', 'colon', 'bolivar', 'pizarro'], x: 949, y: 1932, source: 'mapa' },
   { id: 'teatro-municipal', name: 'Teatro Municipal', category: 'culture', streets: ['junin', 'colon', 'bolivar', 'pizarro'], x: 834, y: 1985, source: 'mapa' },
   { id: 'walon', name: 'Walon', category: 'shop', streets: ['junin', 'colon', 'bolivar', 'pizarro'], x: 949, y: 2051, source: 'mapa' },
   { id: 'museo-del-juguete', name: 'Museo del Juguete', category: 'culture', streets: ['junin', 'colon', 'independencia', 'san-martin'], x: 1274, y: 1946, source: 'mapa' },
-  { id: 'chifa-chung-heng', name: 'Chifa Chung Heng', category: 'shop', streets: ['colon', 'san-martin', 'av-espana'], x: 1588, y: 2176, source: 'mapa' },
-  { id: 'hidrandina', name: 'Hidrandina', category: 'service', streets: ['colon', 'san-martin', 'av-espana'], x: 1490, y: 2201, source: 'confirmado-camila' },
+  { id: 'chifa-chung-heng', name: 'Chifa Chung Heng', category: 'shop', streets: ['colon', 'san-martin', 'estete', 'av-espana'], x: 1588, y: 2176, source: 'osm' },
+  { id: 'hidrandina', name: 'Hidrandina', category: 'service', streets: ['colon', 'san-martin', 'estete', 'av-espana'], x: 1490, y: 2201, source: 'confirmado-camila' },
   { id: 'colegio-marcial-acharan', name: 'Colegio Marcial Acharán', category: 'school', streets: ['colon', 'estete', 'pizarro', 'independencia'], x: 1081, y: 2155, source: 'mapa' },
   { id: 'coliseo-inca', name: 'Coliseo Inca', category: 'sport', streets: ['colon', 'estete', 'pizarro', 'independencia'], x: 1175, y: 2277, source: 'mapa' },
   { id: 'tiendas-boris', name: 'Tiendas Boris', category: 'shop', streets: ['estete', 'ayacucho', 'av-espana'], x: 572, y: 2358, source: 'mapa' },

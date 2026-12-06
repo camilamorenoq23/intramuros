@@ -24,11 +24,11 @@ function chain(
 
 export const segments: Segment[] = [
   // ── Horizontales ──────────────────────────────────────────────
-  // A. Ugarte (←): de San Martín hacia Ayacucho
+  // A. Ugarte (←): de San Martín hacia la Av. España (no toca Ayacucho: O1, fuente OSM)
   ...chain('a-ugarte', [
-    'a-ugarte-san-martin', 'a-ugarte-independencia', 'a-ugarte-pizarro',
-    'a-ugarte-bolivar', 'a-ugarte-ayacucho',
+    'a-ugarte-san-martin', 'a-ugarte-independencia', 'a-ugarte-pizarro', 'a-ugarte-bolivar',
   ], 'oneway'),
+  ...chain('a-ugarte', ['a-ugarte-bolivar', 'espana-a-ugarte-izquierda'], 'oneway', 'osm', 4),
 
   // Bolognesi (→): de Grau hacia la Av. España (lado derecho)
   ...chain('bolognesi', [
@@ -51,42 +51,57 @@ export const segments: Segment[] = [
     'espana-orbegoso-derecha',
   ], 'oneway'),
 
-  // Gamarra (←): de Zepita (donde termina) hacia la Av. España (izquierda)
+  // Gamarra (←): de la Av. España (derecha) hacia la Av. España (izquierda).
+  // Su primera cuadra (Av. España → Zepita) tiene dos calzadas separadas por un
+  // jardín, una por sentido: es de doble sentido (O4, confirmado por Camila).
+  ...chain('gamarra', ['espana-gamarra-derecha', 'gamarra-zepita'], 'twoway', 'confirmado-camila'),
   ...chain('gamarra', [
     'gamarra-zepita', 'gamarra-san-martin', 'gamarra-independencia', 'gamarra-pizarro',
     'gamarra-bolivar', 'gamarra-ayacucho', 'gamarra-grau', 'espana-gamarra-izquierda',
-  ], 'oneway'),
+  ], 'oneway', 'mapa', 2),
 
-  // Junín (→): de Grau hacia la Av. España (derecha)
+  // Junín (→): de la Av. España (izquierda) hacia la Av. España (derecha).
+  // Primera cuadra (Av. España → Grau): O2, fuente OSM.
+  // Última cuadra (Zepita → Av. España): doble sentido (O6, confirmado por Camila).
+  ...chain('junin', ['espana-junin-izquierda', 'junin-grau'], 'oneway', 'osm'),
   ...chain('junin', [
     'junin-grau', 'junin-ayacucho', 'junin-bolivar', 'junin-pizarro',
-    'junin-independencia', 'junin-san-martin', 'junin-zepita', 'espana-junin-derecha',
-  ], 'oneway'),
+    'junin-independencia', 'junin-san-martin', 'junin-zepita',
+  ], 'oneway', 'mapa', 2),
+  ...chain('junin', ['junin-zepita', 'espana-junin-derecha'], 'twoway', 'confirmado-camila', 8),
 
-  // Colón (←): de la Av. España (derecha) hacia la Av. España (izquierda)
+  // Colón (←): de la Av. España (derecha) hacia la Av. España (izquierda).
+  // Ahora cruza Zepita y Grau (O3 y O2, fuente OSM).
+  ...chain('colon', ['espana-colon-derecha', 'colon-zepita', 'colon-san-martin'], 'oneway', 'osm'),
   ...chain('colon', [
-    'espana-colon-derecha', 'colon-san-martin', 'colon-independencia', 'colon-pizarro',
-    'colon-bolivar', 'colon-ayacucho', 'espana-colon-izquierda',
-  ], 'oneway'),
+    'colon-san-martin', 'colon-independencia', 'colon-pizarro', 'colon-bolivar', 'colon-ayacucho',
+  ], 'oneway', 'mapa', 3),
+  ...chain('colon', ['colon-ayacucho', 'colon-grau', 'espana-colon-izquierda'], 'oneway', 'osm', 7),
 
-  // Estete (→): de la Av. España (izquierda) hacia San Martín
+  // Estete (→): de la Av. España (izquierda) hacia la Av. España (derecha).
+  // La última cuadra (San Martín → Av. España) es O5, fuente OSM.
   ...chain('estete', [
     'espana-estete-izquierda', 'estete-ayacucho', 'estete-bolivar', 'estete-pizarro',
     'estete-independencia', 'estete-san-martin',
   ], 'oneway'),
+  ...chain('estete', ['estete-san-martin', 'espana-estete-derecha'], 'oneway', 'osm', 6),
 
   // ── Verticales ────────────────────────────────────────────────
-  // Grau (↑): de Junín hacia Bolognesi
+  // Grau (↑): de la Av. España (abajo) hacia Bolognesi.
+  // Las dos primeras cuadras (Av. España → Colón → Junín) son O2, fuente OSM.
+  ...chain('grau', ['espana-grau-abajo', 'colon-grau', 'junin-grau'], 'oneway', 'osm'),
   ...chain('grau', [
     'junin-grau', 'gamarra-grau', 'orbegoso-grau', 'd-de-almagro-grau', 'bolognesi-grau',
-  ], 'oneway'),
+  ], 'oneway', 'mapa', 3),
 
-  // Ayacucho (↓): de A. Ugarte hacia la Av. España (abajo)
+  // Ayacucho (↓): de la Av. España (arriba) hacia la Av. España (abajo).
+  // Empieza en la Av. España sin tocar A. Ugarte (O1, fuente OSM).
+  ...chain('ayacucho', ['espana-ayacucho-arriba', 'bolognesi-ayacucho'], 'oneway', 'osm'),
   ...chain('ayacucho', [
-    'a-ugarte-ayacucho', 'bolognesi-ayacucho', 'd-de-almagro-ayacucho', 'orbegoso-ayacucho',
+    'bolognesi-ayacucho', 'd-de-almagro-ayacucho', 'orbegoso-ayacucho',
     'gamarra-ayacucho', 'junin-ayacucho', 'colon-ayacucho', 'estete-ayacucho',
     'espana-ayacucho-abajo',
-  ], 'oneway'),
+  ], 'oneway', 'mapa', 2),
 
   // Bolívar (↑): de la Av. España (abajo) hacia la Av. España (arriba)
   ...chain('bolivar', [
@@ -123,22 +138,24 @@ export const segments: Segment[] = [
     'junin-san-martin', 'colon-san-martin', 'estete-san-martin', 'espana-san-martin-abajo',
   ], 'oneway'),
 
-  // Zepita (↑): de Junín hacia Bolognesi
+  // Zepita (↑): de Colón hacia Bolognesi. La cuadra Colón → Junín es O3, fuente OSM.
+  ...chain('zepita', ['colon-zepita', 'junin-zepita'], 'oneway', 'osm'),
   ...chain('zepita', [
     'junin-zepita', 'gamarra-zepita', 'orbegoso-zepita', 'd-de-almagro-zepita',
     'bolognesi-zepita',
-  ], 'oneway'),
+  ], 'oneway', 'mapa', 2),
 
   // ── Av. España (doble sentido, confirmado por Camila) ─────────
   // Recorrida en sentido horario en la imagen, empezando arriba-izquierda.
   ...chain('av-espana', [
-    'a-ugarte-ayacucho', 'espana-bolivar-arriba', 'espana-pizarro-arriba',
+    'espana-a-ugarte-izquierda', 'espana-bolivar-arriba', 'espana-pizarro-arriba',
     'espana-independencia-arriba', 'espana-san-martin-arriba', 'espana-bolognesi-derecha',
-    'espana-d-de-almagro-derecha', 'espana-orbegoso-derecha', 'espana-junin-derecha',
-    'espana-colon-derecha', 'espana-san-martin-abajo', 'espana-independencia-abajo',
-    'espana-pizarro-abajo', 'espana-bolivar-abajo', 'espana-ayacucho-abajo',
-    'espana-estete-izquierda', 'espana-colon-izquierda', 'junin-grau',
+    'espana-d-de-almagro-derecha', 'espana-orbegoso-derecha', 'espana-gamarra-derecha',
+    'espana-junin-derecha', 'espana-colon-derecha', 'espana-estete-derecha',
+    'espana-san-martin-abajo', 'espana-independencia-abajo', 'espana-pizarro-abajo',
+    'espana-bolivar-abajo', 'espana-ayacucho-abajo', 'espana-estete-izquierda',
+    'espana-grau-abajo', 'espana-colon-izquierda', 'espana-junin-izquierda',
     'espana-gamarra-izquierda', 'espana-orbegoso-izquierda', 'espana-d-de-almagro-izquierda',
-    'bolognesi-grau', 'a-ugarte-ayacucho',
+    'bolognesi-grau', 'espana-ayacucho-arriba', 'espana-a-ugarte-izquierda',
   ], 'twoway', 'confirmado-camila'),
 ]

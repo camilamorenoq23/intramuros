@@ -59,6 +59,11 @@ describe('sentidos', () => {
     )
     for (const street of oneWayStreets) {
       for (const seg of segments.filter((s) => s.streetId === street.id)) {
+        if (seg.flow === 'twoway') {
+          // Excepción permitida solo si está confirmada (no sale de la imagen).
+          expect(seg.source, `${seg.id} es de doble sentido sin confirmación`).not.toBe('mapa')
+          continue
+        }
         expect(seg.flow, seg.id).toBe('oneway')
         const dir = imageDirection(nodeById.get(seg.from)!, nodeById.get(seg.to)!)
         expect(dir, `${seg.id} debería ir hacia ${street.direction}`).toBe(street.direction)

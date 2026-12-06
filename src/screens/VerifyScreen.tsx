@@ -1,25 +1,49 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '../components/categories.ts'
+import Compass from '../components/Compass.tsx'
 import VerifyMap from '../components/VerifyMap.tsx'
 import {
   doubts,
   entries,
   intersections,
   landmarks,
+  mapMeta,
+  plazuelaElRecreoShape,
+  ringShape,
   segments,
   streets,
   type Doubt,
   type LandmarkCategory,
+  type Source,
 } from '../data/index.ts'
+import { buildRealLayout, buildSchemaLayout, type MapLayout } from '../logic/layout.ts'
 
 // Pantalla "Verificar": dibuja el mapa desde los datos para compararlo con la
-// imagen de referencia, y lista las dudas.
+// imagen de referencia (vista Esquema) o con la realidad (vista Real), y lista las dudas.
 
 const ZOOM_LEVELS = [100, 150, 200, 300, 400]
 
-const SOURCE_LABELS: Record<string, string> = {
+const SOURCE_LABELS: Record<Source, string> = {
   mapa: 'mapa',
   'confirmado-camila': 'confirmado por Camila',
+  osm: 'OpenStreetMap',
+}
+
+// Las dos vistas se calculan una sola vez (los datos no cambian mientras la app corre).
+type ViewMode = 'schema' | 'real'
+const mapData = { intersections, segments, landmarks, entries }
+const LAYOUTS: Record<ViewMode, MapLayout> = {
+  schema: buildSchemaLayout(mapData, mapMeta.northAngleDeg),
+  real: buildRealLayout(mapData, ringShape, { 'plazuela-el-recreo': plazuelaElRecreoShape }),
+}
+const VIEW_LABELS: Record<ViewMode, string> = {
+  schema: 'Esquema (imagen)',
+  real: 'Real (OSM)',
+}
+const VIEW_HELP: Record<ViewMode, string> = {
+  schema:
+    'Este mapa se dibuja solo con los datos (no usa la imagen). Compáralo con la imagen de referencia: misma orientación que la imagen.',
+  real: 'Mismas calles, pero cada esquina en su posición real según OpenStreetMap. El norte está arriba.',
 }
 
 interface VerifyScreenProps {
@@ -28,6 +52,8 @@ interface VerifyScreenProps {
 
 function VerifyScreen({ onBack }: VerifyScreenProps) {
   const [zoomIndex, setZoomIndex] = useState(0)
+  const [view, setView] = useState<ViewMode>('schema')
+  const layout = LAYOUTS[view]
   const scrollRef = useRef<HTMLDivElement>(null)
   // Centro visible antes de cambiar el zoom, para conservarlo después.
   const centerRef = useRef<{ fx: number; fy: number } | null>(null)
@@ -69,10 +95,24 @@ function VerifyScreen({ onBack }: VerifyScreenProps) {
       </header>
 
       <section className="mx-auto max-w-4xl px-4 pt-4">
-        <p className="text-sm text-stone-600">
-          Este mapa se dibuja solo con los datos (no usa la imagen). Compáralo con
-          la imagen de referencia: misma orientación que la imagen.
-        </p>
+        {/* Selector de vista: dos botones que funcionan como interruptor */}
+        <div role="radiogroup" aria-label="Vista del mapa" className="inline-flex rounded-lg bg-stone-200 p-1">
+          {(Object.keys(VIEW_LABELS) as ViewMode[]).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              role="radio"
+              aria-checked={view === mode}
+              onClick={() => setView(mode)}
+              className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
+                view === mode ? 'bg-white text-amber-900 shadow' : 'text-stone-600'
+              }`}
+            >
+              {VIEW_LABELS[mode]}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-stone-600">{VIEW_HELP[view]}</p>
 
         <div className="relative mt-3">
           <div
@@ -81,14 +121,21 @@ function VerifyScreen({ onBack }: VerifyScreenProps) {
           >
             <VerifyMap
               streets={streets}
-              intersections={intersections}
               segments={segments}
               landmarks={landmarks}
               entries={entries}
               doubts={doubts}
+              layout={layout}
               widthPercent={ZOOM_LEVELS[zoomIndex]}
             />
           </div>
+          <Compass northAngleDeg={layout.northAngleDeg} className="pointer-events-none absolute top-3 left-3" />
+          {view === 'real' && (
+            // Crédito obligatorio de OpenStreetMap (licencia ODbL): siempre visible en esta vista.
+            <p className="pointer-events-none absolute bottom-2 left-2 rounded bg-white/85 px-1.5 py-0.5 text-[11px] text-stone-700">
+              © OpenStreetMap contributors
+            </p>
+          )}
           <div className="absolute right-3 bottom-3 flex flex-col gap-2">
             <button
               type="button"
@@ -161,6 +208,11 @@ function DoubtItem({ doubt }: { doubt: Doubt }) {
         <span className="font-semibold">{doubt.title}</span>
       </div>
       <p className="mt-1 text-sm text-stone-700">{doubt.detail}</p>
+      {doubt.reason && (
+        <p className="mt-1 text-sm text-stone-700">
+          <span className="font-semibold">Por qué:</span> {doubt.reason}
+        </p>
+      )}
       {doubt.source && (
         <p className="mt-1 text-xs text-stone-500">Fuente: {SOURCE_LABELS[doubt.source]}</p>
       )}

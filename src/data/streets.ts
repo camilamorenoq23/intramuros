@@ -2,14 +2,15 @@ import type { Street } from './types.ts'
 
 // Calles dentro del óvalo de la Av. España, más la propia Av. España.
 // Sentidos tal como las flechas de la imagen (← → ↑ ↓ en la imagen).
+// Las excepciones de doble sentido están en segments.ts, con su fuente.
 export const streets: Street[] = [
   // Horizontales, de arriba hacia abajo
   { id: 'a-ugarte', name: 'A. Ugarte', kind: 'street', axis: 'horizontal', order: 1, direction: 'left', source: 'mapa' },
   { id: 'bolognesi', name: 'Bolognesi', kind: 'street', axis: 'horizontal', order: 2, direction: 'right', source: 'mapa' },
   { id: 'd-de-almagro', name: 'D. de Almagro', kind: 'street', axis: 'horizontal', order: 3, direction: 'left', source: 'mapa' },
   { id: 'orbegoso', name: 'Orbegoso', kind: 'street', axis: 'horizontal', order: 4, direction: 'right', source: 'mapa' },
-  { id: 'gamarra', name: 'Gamarra', kind: 'street', axis: 'horizontal', order: 5, direction: 'left', source: 'mapa' },
-  { id: 'junin', name: 'Junín', kind: 'street', axis: 'horizontal', order: 6, direction: 'right', source: 'mapa' },
+  { id: 'gamarra', name: 'Gamarra', kind: 'street', axis: 'horizontal', order: 5, direction: 'left', source: 'mapa', note: 'Excepción: la cuadra Av. España → Zepita es de doble sentido (dos calzadas con un jardín al medio; confirmado por Camila).' },
+  { id: 'junin', name: 'Junín', kind: 'street', axis: 'horizontal', order: 6, direction: 'right', source: 'mapa', note: 'Excepción: la cuadra Zepita → Av. España es de doble sentido (confirmado por Camila).' },
   { id: 'colon', name: 'Colón', kind: 'street', axis: 'horizontal', order: 7, direction: 'left', source: 'mapa' },
   { id: 'estete', name: 'Estete', kind: 'street', axis: 'horizontal', order: 8, direction: 'right', source: 'mapa' },
 
