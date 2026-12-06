@@ -1,4 +1,4 @@
-// Capturas de la maqueta del mapa (Fase 2, Paso A) con Microsoft Edge sin ventana.
+// Capturas de la maqueta del mapa (Fase 2) con Microsoft Edge sin ventana.
 //
 // Uso (con el servidor de la app corriendo, por ejemplo `npm run dev`):
 //   node scripts/capture-mockup.ts [dirección] [carpeta]
@@ -18,7 +18,8 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 const BASE = process.argv[2] ?? 'http://localhost:5173'
 const OUT = resolve(process.argv[3] ?? 'referencia/maqueta')
 const PORT = 9333
-const VIEWS = ['completo', 'plaza', 'recreo', 'gamarra']
+// Las 4 vistas, más el mapa completo con el tránsito encendido y con el panel abierto.
+const VIEWS = ['completo', 'plaza', 'recreo', 'gamarra', 'completo/transito', 'completo/panel']
 const SIZES = [
   { width: 390, height: 844, mobile: true },
   { width: 1280, height: 800, mobile: false },
@@ -72,7 +73,7 @@ try {
       await send('Page.navigate', { url: `${BASE}/#maqueta/${view}` })
       await wait(2500) // tiempo para que cargue y dibuje
       const shot = await send('Page.captureScreenshot', { format: 'png' })
-      const file = join(OUT, `${view}-${size.width}.png`)
+      const file = join(OUT, `${view.replace('/', '-')}-${size.width}.png`)
       writeFileSync(file, Buffer.from(String(shot.data), 'base64'))
       console.log(`✅ ${file}`)
     }

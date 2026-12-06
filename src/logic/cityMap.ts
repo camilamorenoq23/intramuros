@@ -6,6 +6,7 @@ import type {
   LandmarkCategory,
   LatLon,
   MapArea,
+  LandmarkBuilding,
   MapLine,
   Segment,
   SegmentFlow,
@@ -27,7 +28,8 @@ export interface Pt {
 /** Anchos en metros (el hueco entre manzanas, con veredas). */
 export const WIDTHS = {
   street: 12,
-  pedestrian: 12,
+  /** Pizarro peatonal: más ancho que un jirón, para que se note. */
+  pedestrian: 16,
   entry: 16,
   /** Una calzada de una calle con dos calzadas (Av. España, Gamarra). */
   carriageway: 7.5,
@@ -111,8 +113,18 @@ export interface CityMapModel {
   entries: EntryShape[]
   landmarks: LandmarkSpot[]
   labelCandidates: LabelCandidate[]
+  /** Edificios de los lugares, recortados a su manzana. */
+  buildings: { landmarkId: string; points: Pt[] }[]
+  /** Calles de afuera del óvalo (tenues). */
+  contextLines: { rank: 'major' | 'minor'; points: Pt[] }[]
+  /** Referencias grandes de afuera (estadio, coliseo, universidad). */
+  contextAreas: AreaShape[]
+  /** Nombres de plazuelas y parques que no son un "lugar" con ícono. */
+  areaLabels: { id: string; name: string; at: Pt }[]
   /** Todos los puntos relevantes (para encuadrar el mapa completo). */
   extent: Pt[]
+  /** Solo el óvalo (calzada exterior de la Av. España). */
+  ovalExtent: Pt[]
 }
 
 export interface CityMapInput {
@@ -124,6 +136,9 @@ export interface CityMapInput {
   areas: MapArea[]
   footways: MapLine[]
   carriageways: MapLine[]
+  buildings?: LandmarkBuilding[]
+  contextLines?: MapLine[]
+  contextAreas?: MapArea[]
 }
 
 export function buildCityMap(data: CityMapInput): CityMapModel {
@@ -197,6 +212,7 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
   const faces = findBlocks(data.intersections, data.segments)
 
   const blocks: BlockShape[] = []
+  const blockOfFace = new Map<string, BlockShape>()
   faces.forEach((face, i) => {
     // Contorno con un "medio ancho de calle" por tramo.
     const outline: Pt[] = []
@@ -228,7 +244,9 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
     const isSquare = squares.some(
       (sq) => pointInPolygon(center, sq.points) && polygonArea(sq.points) > 0.5 * polygonArea(points),
     )
-    blocks.push({ id: `manzana-${i + 1}`, cornerIds: ids, points, isSquare })
+    const block = { id: `manzana-${i + 1}`, cornerIds: ids, points, isSquare }
+    blocks.push(block)
+    blockOfFace.set(ids.join(), block)
   })
 
   // ── Lugares ────────────────────────────────────────────────────
@@ -240,7 +258,9 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
     const ownArea = squares.find((a) => a.id === l.id)
     let at: Pt | null = null
     if (ownArea) {
-      at = centroid(ownArea.points.slice(0, -1))
+      // En una plaza, el ícono va sobre su pileta o su monumento (si OSM lo tiene).
+      const heart = areas.find((a) => a.id.startsWith(`${l.id}-fountain`) || a.id.startsWith(`${l.id}-monument`))
+      at = centroid((heart ?? ownArea).points.slice(0, -1))
     } else {
       const face = blockAt(l, faces, data.intersections)
       if (face) {
@@ -278,11 +298,30 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
     }
   }
 
-  const extent = [
-    ...node.values(),
-    ...(ringOuter?.points ?? []),
-    ...entries.map((e) => e.to),
-  ]
+  // ── Edificios de los lugares: dentro de su manzana (se recortan al borde) ──
+  const buildings: CityMapModel['buildings'] = []
+  for (const b of data.buildings ?? []) {
+    const l = data.landmarks.find((x) => x.id === b.landmarkId)
+    const face = l && blockAt(l, faces, data.intersections)
+    const block = face && blockOfFace.get(face.cornerIds.join())
+    if (!block) continue
+    const shape = b.points.slice(0, -1).map(toPlan)
+    const points = clipToConvex(shape, block.points)
+    if (points.length >= 3 && polygonArea(points) > 20) buildings.push({ landmarkId: b.landmarkId, points })
+  }
+
+  // ── Contexto exterior y nombres de plazuelas ───────────────────
+  const contextLines = (data.contextLines ?? []).map((c) => ({ rank: c.rank ?? 'minor', points: c.points.map(toPlan) }))
+  const contextAreas: AreaShape[] = (data.contextAreas ?? []).map((a) => ({
+    id: a.id, name: a.name, kind: a.kind, points: a.points.map(toPlan),
+  }))
+  const landmarkIds = new Set(data.landmarks.map((l) => l.id))
+  const areaLabels = areas
+    .filter((a) => (a.kind === 'square' || a.kind === 'park') && a.name && !landmarkIds.has(a.id))
+    .map((a) => ({ id: a.id, name: a.name!, at: centroid(a.points.slice(0, -1)) }))
+
+  const ovalExtent = ringOuter?.points ?? [...node.values()]
+  const extent = [...ovalExtent, ...node.values(), ...entries.map((e) => e.to)]
 
   return {
     blocks,
@@ -295,7 +334,12 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
     entries,
     landmarks,
     labelCandidates,
+    buildings,
+    contextLines,
+    contextAreas,
+    areaLabels,
     extent,
+    ovalExtent,
   }
 }
 
@@ -348,8 +392,19 @@ export function distToSegment(p: Pt, a: Pt, b: Pt): number {
  * convexas o casi convexas). Si no queda nada, devuelve [].
  */
 export function insetPolygon(points: Pt[], distances: number[]): Pt[] {
+  return clipByEdges(points, points, distances)
+}
+
+/** Recorta una forma para que quede dentro de un polígono convexo (por ejemplo, un edificio dentro de su manzana). */
+export function clipToConvex(subject: Pt[], clipper: Pt[]): Pt[] {
+  return clipByEdges(subject, clipper, clipper.map(() => 0))
+}
+
+/** Recorta "subject" con cada lado de "edges", corrido hacia adentro su distancia. */
+function clipByEdges(subject: Pt[], edges: Pt[], distances: number[]): Pt[] {
+  const points = edges
   const sign = signedArea(points) > 0 ? 1 : -1
-  let result = points
+  let result = subject
   for (let i = 0; i < points.length && result.length > 0; i++) {
     const [a, b] = [points[i], points[(i + 1) % points.length]]
     const len = dist(a, b)

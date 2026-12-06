@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
 import type { Street } from '../data/types.ts'
 import type { CityMapModel, LabelCandidate, Pt } from '../logic/cityMap.ts'
-import { dist, polygonArea, WIDTHS } from '../logic/cityMap.ts'
+import { centroid, dist, polygonArea, WIDTHS } from '../logic/cityMap.ts'
 import { readableAngle, toScreen, type MapView } from '../logic/mapView.ts'
-import { CategoryIcon } from './mapIcons.tsx'
+import { glyphFor, ICON_NAVY } from './glyphs.ts'
+import { GlyphIcon } from './mapIcons.tsx'
+import TrafficLayer from './TrafficLayer.tsx'
 
 // Mapa "Explorar" (Fase 2): dibuja el modelo del mapa (en metros) en píxeles,
 // según la cámara (giro + acercamiento). Las líneas y manzanas crecen con el
@@ -14,8 +16,8 @@ import { CategoryIcon } from './mapIcons.tsx'
 const MAP_STYLE = {
   background: '#f4ecdf',
   street: '#fdfaf3',
-  pedestrian: '#ead7b0',
-  pedestrianLine: '#c7a467',
+  pedestrian: '#e2bf82',
+  pedestrianLine: '#b88d4a',
   block: '#a32f2a',
   squareFloor: '#efe4cc',
   grass: '#86b96a',
@@ -27,8 +29,15 @@ const MAP_STYLE = {
   arrow: '#1d1d1f',
   text: '#17171a',
   entryText: '#5d4c3b',
-  icon: '#1f2d4d',
+  icon: ICON_NAVY,
   labelBox: '#ffffff',
+  building: '#c4574e',
+  buildingEdge: '#f0d2cc',
+  areaText: '#3f6b2f',
+  outsideStreet: '#faf6ee',
+  outsideMinor: '#f8f2e7',
+  outsideArea: '#e9dfcc',
+  outsideText: '#a8977f',
 }
 
 const FONT = "'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif"
@@ -47,6 +56,8 @@ interface CityMapProps {
   streets: Street[]
   /** Zonas tapadas por botones o textos encima del mapa: ahí no se ponen nombres ni flechas. */
   reserved?: ScreenRect[]
+  /** Capa de tránsito animado (puntitos que avanzan en el sentido de cada calle). */
+  traffic?: boolean
 }
 
 // ── Espacios ocupados (para que nada se encime) ───────────────────
@@ -139,7 +150,7 @@ function splitName(name: string): string[] {
   return [name.slice(0, cut), name.slice(cut + 1)]
 }
 
-function CityMap({ model, view, streets, reserved = [] }: CityMapProps) {
+function CityMap({ model, view, streets, reserved = [], traffic = false }: CityMapProps) {
   const S = (p: Pt) => toScreen(view, p)
   const px = (meters: number) => meters * view.scale
   const { width, height } = view
@@ -167,6 +178,16 @@ function CityMap({ model, view, streets, reserved = [] }: CityMapProps) {
   // ── 1-4. Formas: fondo, manzanas, áreas, calles ─────────────────
   const shapes: ReactNode[] = []
   const blockStroke = px(WIDTHS.blockCorner * 2)
+  // 0. Contexto exterior, muy tenue: referencias grandes y calles de afuera.
+  for (const a of model.contextAreas) {
+    shapes.push(<path key={`ref-${a.id}`} d={d(a.points.map(S), true)} fill={MAP_STYLE.outsideArea} />)
+  }
+  const minorPaths = model.contextLines.filter((c) => c.rank === 'minor').map((c) => d(c.points.map(S))).join('')
+  const majorPaths = model.contextLines.filter((c) => c.rank === 'major').map((c) => d(c.points.map(S))).join('')
+  shapes.push(
+    <path key="afuera-menores" d={minorPaths} fill="none" stroke={MAP_STYLE.outsideMinor} strokeWidth={Math.max(1, px(7))} strokeLinecap="round" strokeLinejoin="round" />,
+    <path key="afuera-mayores" d={majorPaths} fill="none" stroke={MAP_STYLE.outsideStreet} strokeWidth={Math.max(1.5, px(13))} strokeLinecap="round" strokeLinejoin="round" />,
+  )
   if (model.median) {
     shapes.push(
       <path
@@ -182,6 +203,15 @@ function CityMap({ model, view, streets, reserved = [] }: CityMapProps) {
       <path
         key={b.id} d={d(b.points.map(S), true)}
         fill={color} stroke={color} strokeWidth={blockStroke} strokeLinejoin="round"
+      />,
+    )
+  }
+  // Edificios de los lugares: rojo más claro dentro de su manzana (borde punteado al acercarse).
+  for (const b of model.buildings) {
+    shapes.push(
+      <path
+        key={`edificio-${b.landmarkId}`} d={d(b.points.map(S), true)} fill={MAP_STYLE.building}
+        stroke={zoomedIn ? MAP_STYLE.buildingEdge : 'none'} strokeWidth={1.2} strokeDasharray="4 3"
       />,
     )
   }
@@ -232,15 +262,16 @@ function CityMap({ model, view, streets, reserved = [] }: CityMapProps) {
     shapes.push(
       <path
         key={`calle-${s.segmentId}`} d={d(pts)}
-        stroke={s.pedestrian ? MAP_STYLE.pedestrian : MAP_STYLE.street}
+        stroke={s.pedestrian ? (zoomedIn ? 'url(#adoquin)' : MAP_STYLE.pedestrian) : MAP_STYLE.street}
         strokeWidth={px(s.width)} strokeLinecap={s.pedestrian ? 'butt' : 'round'}
       />,
     )
-    if (s.pedestrian && view.scale > 0.7) {
+    if (s.pedestrian && !zoomedIn) {
+      // De lejos, una línea punteada al medio la distingue de las calles con autos.
       shapes.push(
         <path
           key={`linea-${s.segmentId}`} d={d(pts)} stroke={MAP_STYLE.pedestrianLine}
-          strokeWidth={1} strokeDasharray="5 4"
+          strokeWidth={Math.max(0.8, px(1.6))} strokeDasharray={`${Math.max(2, px(5))} ${Math.max(2, px(4))}`}
         />,
       )
     }
@@ -475,7 +506,7 @@ function CityMap({ model, view, streets, reserved = [] }: CityMapProps) {
   const icons: ReactNode[] = landmarkSpots.map((l) => (
     <g key={`lugar-${l.id}`}>
       <title>{l.name}</title>
-      <CategoryIcon category={l.category} x={l.s.x} y={l.s.y} radius={iconRadius} color={MAP_STYLE.icon} />
+      <GlyphIcon glyph={glyphFor(l.id, l.category)} x={l.s.x} y={l.s.y} radius={iconRadius} />
     </g>
   ))
   const landmarkLabels: ReactNode[] = []
@@ -522,19 +553,77 @@ function CityMap({ model, view, streets, reserved = [] }: CityMapProps) {
     }
   }
 
+  // ── 8. Nombres de plazuelas (al acercarse) y referencias de afuera ──
+  const areaTexts: ReactNode[] = []
+  const placeText = (key: string, text: string, at: Pt, size: number, color: string, italic: boolean) => {
+    const lines = splitName(text)
+    const w = Math.max(...lines.map((t) => textWidth(t, size, 0))) * 0.92
+    const h = lines.length * size * 1.15
+    const box: Box = { cx: at.x, cy: at.y, hw: w / 2, hh: h / 2, angle: 0 }
+    const inside = at.x - w / 2 >= 2 && at.x + w / 2 <= width - 2 && at.y - h / 2 >= 2 && at.y + h / 2 <= height - 2
+    if (!inside || occupied.collides(box)) return
+    occupied.add(box)
+    areaTexts.push(
+      <text
+        key={key} x={at.x} y={at.y - ((lines.length - 1) / 2) * size * 1.15}
+        textAnchor="middle" dominantBaseline="central"
+        fontFamily={FONT} fontSize={size} fontWeight={700} fontStyle={italic ? 'italic' : 'normal'}
+        fill={color} stroke={MAP_STYLE.street} strokeWidth={2.5} paintOrder="stroke"
+      >
+        {lines.map((t, i) => (
+          <tspan key={i} x={at.x} dy={i ? size * 1.15 : 0}>{t}</tspan>
+        ))}
+      </text>,
+    )
+  }
+  if (zoomedIn) {
+    for (const a of model.areaLabels) placeText(`plazuela-${a.id}`, a.name, S(a.at), labelFont, MAP_STYLE.areaText, true)
+  }
+  for (const a of model.contextAreas) {
+    placeText(`ref-nombre-${a.id}`, (a.name ?? '').toUpperCase(), S(centroid(a.points.slice(0, -1))), Math.max(9, streetFont * 0.85), MAP_STYLE.outsideText, false)
+  }
+
+  // Textura de adoquín para Pizarro peatonal (alineada con la calle).
+  const pizarro = model.streets.find((s) => s.pedestrian)
+  const pizarroAngle = pizarro
+    ? (() => {
+        const [a, b] = pizarro.points.map(S)
+        return (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
+      })()
+    : 0
+
+  // Tres capas: el fondo no cambia; la del medio (tránsito) es la única que se
+  // mueve; la de arriba tiene flechas, íconos y nombres. Separadas, el celular
+  // solo redibuja la capa que se mueve.
+  const layer = { position: 'absolute', inset: 0, display: 'block' } as const
   return (
-    <svg
-      width={width} height={height} viewBox={`0 0 ${width} ${height}`}
-      role="img" aria-label="Mapa del Centro Histórico de Trujillo"
-      style={{ display: 'block', background: MAP_STYLE.background }}
-    >
-      <g>{shapes}</g>
-      <g>{arrows}</g>
-      <g>{icons}</g>
-      <g>{landmarkLabels}</g>
-      <g>{entryLabels}</g>
-      <g>{labels}</g>
-    </svg>
+    <div style={{ position: 'relative', width, height }}>
+      <svg
+        width={width} height={height} viewBox={`0 0 ${width} ${height}`}
+        role="img" aria-label="Mapa del Centro Histórico de Trujillo"
+        style={{ ...layer, background: MAP_STYLE.background }}
+      >
+        <defs>
+          <pattern
+            id="adoquin" width={8} height={8} patternUnits="userSpaceOnUse"
+            patternTransform={`rotate(${pizarroAngle.toFixed(1)})`}
+          >
+            <rect width={8} height={8} fill={MAP_STYLE.pedestrian} />
+            <path d="M 0 0.5 H 8 M 0 4.5 H 8 M 0.5 0.5 V 4.5 M 4.5 4.5 V 8.5" stroke="#c99f5d" strokeWidth={0.8} />
+          </pattern>
+        </defs>
+        <g>{shapes}</g>
+      </svg>
+      {traffic && <TrafficLayer model={model} view={view} style={layer} />}
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={layer} aria-hidden="true">
+        <g>{arrows}</g>
+        <g>{areaTexts}</g>
+        <g>{icons}</g>
+        <g>{landmarkLabels}</g>
+        <g>{entryLabels}</g>
+        <g>{labels}</g>
+      </svg>
+    </div>
   )
 }
 

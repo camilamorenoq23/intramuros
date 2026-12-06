@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
   carriageways,
+  contextAreas,
+  contextLines,
   entries,
   footways,
   intersections,
+  landmarkBuildings,
   landmarks,
   mapAreas,
   segments,
   streets,
 } from '../data/index.ts'
 import { findBlocks } from './blocks.ts'
-import { buildCityMap, insetPolygon, polygonArea } from './cityMap.ts'
+import { buildCityMap, centroid, dist, insetPolygon, pointInPolygon, polygonArea } from './cityMap.ts'
 import { fitView, readableAngle, toScreen } from './mapView.ts'
 
 // Pruebas del modelo del dibujo (Fase 2) y de la cámara del mapa.
@@ -18,6 +21,7 @@ import { fitView, readableAngle, toScreen } from './mapView.ts'
 const model = buildCityMap({
   streets, intersections, segments, landmarks, entries,
   areas: mapAreas, footways, carriageways,
+  buildings: landmarkBuildings, contextLines, contextAreas,
 })
 
 describe('Datos de OSM para el dibujo (Fase 2)', () => {
@@ -71,6 +75,38 @@ describe('Modelo del dibujo', () => {
   it('ubica los 39 lugares', () => {
     expect(model.landmarks).toHaveLength(landmarks.length)
   })
+
+  it('el ícono de El Recreo está sobre su pileta', () => {
+    const fountain = model.areas.find((a) => a.id.startsWith('plazuela-el-recreo-fountain'))!
+    const icon = model.landmarks.find((l) => l.id === 'plazuela-el-recreo')!.at
+    expect(dist(icon, centroid(fountain.points.slice(0, -1)))).toBeLessThan(3)
+  })
+})
+
+describe('Paso B: edificios y contexto de afuera', () => {
+  it('cada edificio es de un lugar que existe, viene de OSM y no se repite', () => {
+    const ids = new Set(landmarks.map((l) => l.id))
+    for (const b of landmarkBuildings) {
+      expect(ids.has(b.landmarkId)).toBe(true)
+      expect(b.source).toBe('osm')
+    }
+    expect(new Set(landmarkBuildings.map((b) => b.landmarkId)).size).toBe(landmarkBuildings.length)
+  })
+
+  it('los edificios quedan dentro de su manzana (no pisan la calle)', () => {
+    expect(model.buildings.length).toBeGreaterThan(25)
+    for (const b of model.buildings) {
+      const c = centroid(b.points)
+      expect(model.blocks.some((k) => pointInPolygon(c, k.points))).toBe(true)
+    }
+  })
+
+  it('afuera del óvalo están el Estadio Mansiche, el Coliseo Gran Chimú y la UNT', () => {
+    expect(contextAreas.map((a) => a.id).sort()).toEqual([
+      'coliseo-gran-chimu', 'estadio-mansiche', 'universidad-nacional-de-trujillo',
+    ])
+    expect(contextLines.length).toBeGreaterThan(100)
+  })
 })
 
 describe('Geometría y cámara', () => {
@@ -107,6 +143,17 @@ describe('Geometría y cámara', () => {
       expect(p.x).toBeLessThanOrEqual(380.1)
       expect(p.y).toBeGreaterThanOrEqual(9.9)
       expect(p.y).toBeLessThanOrEqual(740.1)
+    }
+  })
+
+  it('con un panel abajo, el óvalo se encuadra en el espacio que queda libre', () => {
+    const pad = { top: 4, right: 4, bottom: 60, left: 4 }
+    const view = fitView(model.ovalExtent, 135, 390, 750, pad)
+    for (const p of model.ovalExtent.map((q) => toScreen(view, q))) {
+      expect(p.x).toBeGreaterThanOrEqual(3.9)
+      expect(p.x).toBeLessThanOrEqual(386.1)
+      expect(p.y).toBeGreaterThanOrEqual(3.9)
+      expect(p.y).toBeLessThanOrEqual(690.1)
     }
   })
 })

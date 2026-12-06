@@ -140,8 +140,9 @@ export interface EntryPoint {
  * - median: jardín en la berma central de la Av. España
  * - monument: base de un monumento
  * - fountain: pileta
+ * - reference: referencia grande FUERA del óvalo (estadio, coliseo, universidad), solo para orientarse
  */
-export type AreaKind = 'square' | 'park' | 'grass' | 'median' | 'monument' | 'fountain'
+export type AreaKind = 'square' | 'park' | 'grass' | 'median' | 'monument' | 'fountain' | 'reference'
 
 /** Área con su forma real (polígono cerrado: primer punto = último). */
 export interface MapArea {
@@ -152,6 +153,18 @@ export interface MapArea {
   osmId: string
   points: LatLon[]
   source: Source
+  /** Aclaración opcional (por ejemplo, de dónde sale el nombre). */
+  note?: string
+}
+
+/** Forma real del edificio (o terreno) de un lugar, para dibujarlo dentro de su manzana. */
+export interface LandmarkBuilding {
+  landmarkId: string
+  osmId: string
+  /** Nombre con el que figura en OSM. */
+  osmName: string
+  points: LatLon[]
+  source: Source
 }
 
 /**
@@ -159,10 +172,13 @@ export interface MapArea {
  * - footway: camino peatonal dentro de una plaza o parque
  * - carriageway: una calzada de una calle con dos calzadas separadas
  *   (sus puntos van EN EL SENTIDO DEL TRÁNSITO)
+ * - context: calle FUERA del óvalo, solo para orientarse (se dibuja tenue)
  */
 export interface MapLine {
   id: string
-  kind: 'footway' | 'carriageway'
+  kind: 'footway' | 'carriageway' | 'context'
+  /** Solo calles de afuera: principal (avenida) o secundaria. */
+  rank?: 'major' | 'minor'
   /** Calle a la que pertenece (solo calzadas). */
   streetId?: string
   osmId: string

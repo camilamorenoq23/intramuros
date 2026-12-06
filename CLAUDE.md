@@ -26,7 +26,7 @@ No instales librerías fuera de esta lista sin preguntar.
 
 ## Estado actual y reglas de datos
 - Web: https://intramuros.vercel.app (se publica sola con cada push a main). Repo: github.com/camilamorenoq23/intramuros.
-- Fases 0 y 1 listas (commit "Fase 1 cerrada"). AHORA: Fase 2. Paso A (maqueta en `#maqueta`) entregado; esperar OK de Camila antes de seguir.
+- Fases 0 y 1 listas (commit "Fase 1 cerrada"). AHORA: Fase 2. Paso A aprobado y publicado. Paso B (íconos propios, edificios y contexto de OSM, panel inferior, leyenda, tránsito animado; maqueta en `#maqueta`) entregado en commit local SIN push; esperar OK de Camila antes de publicar y seguir.
 - Datos: 16 calles, 78 esquinas (x, y de la imagen + lat/lon de OSM), 141 cuadras, 39 lugares, 8 entradas, 18 dudas resueltas (ver src/data/DUDAS.md). Fase 2 agrega en geometry.ts: plazas, pasto, monumento, pileta, caminos y calzadas dobles (Av. España y Gamarra), todo de OSM.
 - La imagen es un esquema: en el BORDE del óvalo manda OSM; en el CENTRO manda la imagen, salvo que Camila confirme otra cosa.
 - Cada dato tiene `source`: `mapa`, `osm` o `confirmado-camila`. Para ubicar un lugar manda la posición de su ÍCONO en la imagen.

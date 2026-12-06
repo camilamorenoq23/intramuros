@@ -23,23 +23,63 @@ export function toScreen(view: MapView, p: Pt): Pt {
   }
 }
 
-/** Encuadra todos los puntos en la pantalla, con un margen en píxeles. */
-export function fitView(points: Pt[], rotationDeg: number, width: number, height: number, padding: number): MapView {
+/** Márgenes en píxeles: la parte de la pantalla tapada (por ejemplo, por un panel). */
+export interface Padding {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
+const toPadding = (p: number | Padding): Padding =>
+  typeof p === 'number' ? { top: p, right: p, bottom: p, left: p } : p
+
+/** Gira un vector de pantalla de vuelta al plano (giro inverso). */
+function unrotate(v: Pt, rotationDeg: number): Pt {
+  const r = (-rotationDeg * Math.PI) / 180
+  return { x: v.x * Math.cos(r) - v.y * Math.sin(r), y: v.x * Math.sin(r) + v.y * Math.cos(r) }
+}
+
+/**
+ * Mueve el centro de la cámara para que `target` (metros) quede en el centro del
+ * espacio libre (la pantalla menos los márgenes), no en el centro de la pantalla.
+ */
+function centerInFreeArea(target: Pt, view: Omit<MapView, 'center'>, pad: Padding): Pt {
+  const shift = { x: (pad.left - pad.right) / 2, y: (pad.top - pad.bottom) / 2 }
+  const back = unrotate({ x: shift.x / view.scale, y: shift.y / view.scale }, view.rotationDeg)
+  return { x: target.x - back.x, y: target.y - back.y }
+}
+
+/** Encuadra todos los puntos en el espacio libre de la pantalla. */
+export function fitView(points: Pt[], rotationDeg: number, width: number, height: number, padding: number | Padding): MapView {
+  const pad = toPadding(padding)
   const base: MapView = { rotationDeg, center: { x: 0, y: 0 }, scale: 1, width: 0, height: 0 }
   const rotated = points.map((p) => toScreen(base, p))
   const [minX, maxX] = [Math.min(...rotated.map((p) => p.x)), Math.max(...rotated.map((p) => p.x))]
   const [minY, maxY] = [Math.min(...rotated.map((p) => p.y)), Math.max(...rotated.map((p) => p.y))]
-  const scale = Math.min((width - 2 * padding) / (maxX - minX), (height - 2 * padding) / (maxY - minY))
-  // El centro del recuadro girado, devuelto al plano (giro inverso).
-  const r = (-rotationDeg * Math.PI) / 180
-  const [cx, cy] = [(minX + maxX) / 2, (minY + maxY) / 2]
-  const center = { x: cx * Math.cos(r) - cy * Math.sin(r), y: cx * Math.sin(r) + cy * Math.cos(r) }
-  return { rotationDeg, center, scale, width, height }
+  const scale = Math.min(
+    (width - pad.left - pad.right) / (maxX - minX),
+    (height - pad.top - pad.bottom) / (maxY - minY),
+  )
+  // El centro del recuadro girado, devuelto al plano.
+  const middle = unrotate({ x: (minX + maxX) / 2, y: (minY + maxY) / 2 }, rotationDeg)
+  const view = { rotationDeg, scale, width, height }
+  return { ...view, center: centerInFreeArea(middle, view, pad) }
 }
 
-/** Acerca a un punto, mostrando al menos `radius` metros alrededor. */
-export function focusView(center: Pt, radius: number, rotationDeg: number, width: number, height: number): MapView {
-  return { rotationDeg, center, scale: Math.min(width, height) / (2 * radius), width, height }
+/** Acerca a un punto, mostrando al menos `radius` metros alrededor, en el espacio libre. */
+export function focusView(
+  center: Pt,
+  radius: number,
+  rotationDeg: number,
+  width: number,
+  height: number,
+  padding: number | Padding = 0,
+): MapView {
+  const pad = toPadding(padding)
+  const scale = Math.min(width - pad.left - pad.right, height - pad.top - pad.bottom) / (2 * radius)
+  const view = { rotationDeg, scale, width, height }
+  return { ...view, center: centerInFreeArea(center, view, pad) }
 }
 
 /**

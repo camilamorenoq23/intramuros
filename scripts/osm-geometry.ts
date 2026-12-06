@@ -13,7 +13,8 @@
 // Datos de OSM: © OpenStreetMap contributors (ODbL).
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { entries, intersections } from '../src/data/index.ts'
+import { entries, intersections, landmarks, segments } from '../src/data/index.ts'
+import { blockAt, findBlocks } from '../src/logic/blocks.ts'
 import type { EntryPoint, Intersection } from '../src/data/index.ts'
 import {
   OSM_DIR, clustersByStreet, dist, imageToGeo, insidePolygon, osmNodes, osmWays, pos, ringNodeIds,
@@ -290,6 +291,130 @@ if (existsSync(areasFile)) {
   }
 }
 
+// ── 3c. Fase 2 (Paso B): edificios de los lugares y contexto exterior ──
+// Necesita referencia/osm/buildings.json (scripts/osm-query-buildings.overpassql).
+type BuildingOut = { landmarkId: string; osmId: string; osmName: string; points: LL[] }
+const buildingsOut: BuildingOut[] = []
+const contextLinesOut: (LineOut & { rank: 'major' | 'minor' })[] = []
+const contextAreasOut: (AreaOut & { note?: string })[] = []
+const buildingsFile = new URL('buildings.json', OSM_DIR)
+
+/** Nombre del lugar tal como aparece en OSM (sin tildes, en minúsculas). */
+const LANDMARK_OSM_NAMES: Record<string, RegExp> = {
+  'colegio-interamericano': /interamericano/, 'iglesia-santo-domingo': /^iglesia santo domingo/, serpost: /serpost/,
+  'club-libertad': /club libertad/, 'hospital-belen': /^hospital belen/, bomberos: /bomberos/,
+  boulevard: /^boulevard$|centro comercial boulevard/, 'fito-pan': /fito pan/, municipalidad: /^municipalidad/,
+  'hotel-costa-del-sol': /costa del sol/, 'banco-de-la-nacion': /banco de la nacion/,
+  'colegio-santa-rosa': /educativa santa rosa/, 'iglesia-san-agustin': /^iglesia san agustin/,
+  'mercado-central': /mercado central/, 'catedral-de-trujillo': /^catedral de trujillo/, sunat: /^sunat$/,
+  cineplanet: /cineplanet/, 'plaza-vea': /plaza ?vea/, 'el-virrey': /^el virrey$/, 'inversiones-lima': /inversiones lima/,
+  zarzar: /zarzar/, 'portal-f': /portal f/, 'iglesia-san-francisco': /^iglesia san francisco/,
+  'teatro-san-juan': /^teatro san juan/, 'colegio-seminario': /colegio seminario/, 'colegio-raimondi': /raimondi/,
+  'iglesia-san-lorenzo': /iglesia de san lorenzo/, 'copy-ventas': /copy ventas/, 'metro-pizarro': /^metro$/,
+  'teatro-municipal': /^teatro municipal/, walon: /^walon$/, 'museo-del-juguete': /museo del? juguete/,
+  'chifa-chung-heng': /chung/, hidrandina: /hidrandina/, 'colegio-marcial-acharan': /acharan/,
+  'coliseo-inca': /coliseo inca/, 'tiendas-boris': /tiendas boris/,
+}
+
+if (existsSync(buildingsFile)) {
+  type Member = { role: string; geometry?: LL[] }
+  type El = { type: string; id: number; lat?: number; lon?: number; tags?: Record<string, string>; geometry?: LL[]; members?: Member[] }
+  const els: El[] = JSON.parse(readFileSync(buildingsFile, 'utf8')).elements
+  const areaOf = (pts: XY[]) => {
+    let s = 0
+    for (let i = 0; i < pts.length; i++) { const [a, b] = [pts[i], pts[(i + 1) % pts.length]]; s += a.x * b.y - b.x * a.y }
+    return Math.abs(s / 2)
+  }
+  /** Contorno exterior de un elemento (vía cerrada, o relación armando sus partes "outer"). */
+  function outline(e: El): LL[] | null {
+    if (e.type === 'way' && e.geometry && e.geometry.length > 3) return e.geometry
+    if (e.type !== 'relation') return null
+    const parts = (e.members ?? []).filter((m) => m.role === 'outer' && m.geometry?.length).map((m) => [...m.geometry!])
+    if (!parts.length) return null
+    const ring = parts.shift()!
+    const same = (a: LL, b: LL) => a.lat === b.lat && a.lon === b.lon
+    while (parts.length && !same(ring[0], ring.at(-1)!)) {
+      const i = parts.findIndex((p) => same(p[0], ring.at(-1)!) || same(p.at(-1)!, ring.at(-1)!))
+      if (i < 0) break
+      const p = parts.splice(i, 1)[0]
+      ring.push(...(same(p[0], ring.at(-1)!) ? p : p.reverse()).slice(1))
+    }
+    return ring.length > 3 ? ring : null
+  }
+  const closedLL = (pts: LL[]) => (pts[0].lat === pts.at(-1)!.lat && pts[0].lon === pts.at(-1)!.lon ? pts : [...pts, pts[0]])
+  const polys = els.flatMap((e) => {
+    const o = outline(e)
+    return o ? [{ e, ll: o, xy: o.map(llToXY) }] : []
+  })
+  const buildingPolys = polys.filter((p) => p.e.tags?.building)
+
+  // Manzana de cada lugar, en metros (con las esquinas reales).
+  const faces = findBlocks(intersections, segments)
+  const realCorner = new Map(located.map((n) => [n.id, toXY({ id: 0, lat: n.lat, lon: n.lon })]))
+  const distToPoly = (p: XY, poly: XY[]) =>
+    pointInPoly(p, poly) ? 0 : Math.min(...poly.map((a, i) => distToSeg(p, a, poly[(i + 1) % poly.length])))
+
+  for (const l of landmarks) {
+    const pattern = LANDMARK_OSM_NAMES[l.id]
+    const face = pattern && blockAt(l, faces, intersections)
+    if (!pattern || !face) continue
+    const block = face.cornerIds.map((id) => realCorner.get(id)!)
+    const inBlock = (pts: XY[]) => distToPoly(centroid(pts), block) <= 25
+    const named = (e: El) => pattern.test(normalizeName(e.tags?.name ?? ''))
+    // 1) Polígono con el nombre del lugar. 2) Si OSM solo tiene un punto con el nombre: el edificio que lo contiene.
+    let found = polys
+      .filter((p) => named(p.e) && inBlock(p.xy) && areaOf(p.xy) < 15000)
+      .sort((a, b) => areaOf(b.xy) - areaOf(a.xy))[0]
+    if (!found) {
+      for (const node of els.filter((e) => e.type === 'node' && named(e))) {
+        const at = llToXY({ lat: node.lat!, lon: node.lon! })
+        if (distToPoly(at, block) > 25) continue
+        const host = buildingPolys
+          .filter((b) => pointInPoly(at, b.xy) && areaOf(b.xy) < 6000)
+          .sort((a, b) => areaOf(a.xy) - areaOf(b.xy))[0]
+        if (host) {
+          found = { ...host, e: { ...host.e, tags: { ...host.e.tags, name: `${node.tags!.name} (punto dentro de este edificio)` } } }
+          break
+        }
+      }
+    }
+    if (found) {
+      buildingsOut.push({
+        landmarkId: l.id, osmId: `${found.e.type}/${found.e.id}`, osmName: found.e.tags?.name ?? '',
+        points: closedLL(found.ll).map(roundLL),
+      })
+    }
+  }
+
+  // Referencias grandes de afuera.
+  const reference = (id: string, name: string, osmType: string, osmId: number, note?: string) => {
+    const p = polys.find((x) => x.e.type === osmType && x.e.id === osmId)
+    if (p) contextAreasOut.push({ id, name, kind: 'reference', osmId: `${osmType}/${osmId}`, points: closedLL(p.ll).map(roundLL), note })
+    else console.warn(`⚠️  No se encontró ${name} (${osmType}/${osmId}) en OSM`)
+  }
+  reference('estadio-mansiche', 'Estadio Mansiche', 'way', 111220704, 'Forma del "Complejo Mansiche" en OSM (contiene el estadio).')
+  reference('coliseo-gran-chimu', 'Coliseo Gran Chimú', 'way', 111220695)
+  reference('universidad-nacional-de-trujillo', 'Universidad Nacional de Trujillo', 'way', 111289083,
+    'En OSM el campus no tiene nombre; el nombre sale de la imagen de referencia.')
+}
+
+// Calles de afuera del óvalo (tenues): principales y secundarias.
+{
+  const MAJOR = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link'])
+  const MINOR = new Set(['residential', 'unclassified', 'living_street'])
+  for (const w of osmWays) {
+    const rank = MAJOR.has(w.tags.highway) ? 'major' : MINOR.has(w.tags.highway) ? 'minor' : null
+    if (!rank || /espa[ñn]a/i.test(w.tags.name ?? '')) continue
+    const pts = w.nodes.map((id) => pos.get(id)!)
+    if (share(pts, outerPoly) > 0.5) continue // es de adentro
+    const ids = simplify(w.nodes.map((id, i) => ({ ...pos.get(id)!, i })), 2) as (XY & { i: number })[]
+    contextLinesOut.push({
+      id: `afuera-${w.id}`, kind: 'context', rank, osmId: `way/${w.id}`,
+      points: ids.map((p) => avgLatLon([w.nodes[p.i]])),
+    })
+  }
+}
+
 // ── 4. Entradas: un punto real ~150 m afuera del anillo ──────────
 const byId = new Map(located.map((n) => [n.id, n]))
 const entriesOut: (EntryPoint & { outerLat: number; outerLon: number })[] = []
@@ -348,7 +473,7 @@ writeFileSync(new URL('entries.ts', DATA_DIR), [
 const fmt = (pts: { lat: number; lon: number }[]) =>
   pts.map((p) => `  { lat: ${p.lat}, lon: ${p.lon} },`).join('\n')
 const flat = (pts: { lat: number; lon: number }[]) => pts.map((p) => `${p.lat}, ${p.lon}`).join(', ')
-writeFileSync(new URL('geometry.ts', DATA_DIR), `import type { LatLon, MapArea, MapLine } from './types.ts'
+writeFileSync(new URL('geometry.ts', DATA_DIR), `import type { LandmarkBuilding, LatLon, MapArea, MapLine } from './types.ts'
 
 // Formas reales tomadas de OpenStreetMap (© OpenStreetMap contributors, ODbL).
 // Archivo generado por scripts/osm-geometry.ts (npm run osm:geometry): no editar a mano.
@@ -386,8 +511,27 @@ ${footwaysOut.map((f) => `  { id: ${q(f.id)}, kind: 'footway', osmId: ${q(f.osmI
 export const carriageways: MapLine[] = [
 ${carriagewaysOut.map((c) => `  { id: ${q(c.id)}, kind: 'carriageway', streetId: ${q(c.streetId!)}, osmId: ${q(c.osmId)}, source: 'osm', points: pts([${flat(c.points)}]) },`).join('\n')}
 ]
+
+/** Edificio (o terreno) de cada lugar que OSM tiene dibujado (fuente OSM). */
+export const landmarkBuildings: LandmarkBuilding[] = [
+${buildingsOut.map((b) => `  { landmarkId: ${q(b.landmarkId)}, osmId: ${q(b.osmId)}, osmName: ${q(b.osmName.replace(/'/g, "\\'"))}, source: 'osm', points: pts([${flat(b.points)}]) },`).join('\n')}
+]
+
+/** Calles de afuera del óvalo, solo para orientarse (fuente OSM). */
+export const contextLines: MapLine[] = [
+${contextLinesOut.map((c) => `  { id: ${q(c.id)}, kind: 'context', rank: ${q(c.rank)}, osmId: ${q(c.osmId)}, source: 'osm', points: pts([${flat(c.points)}]) },`).join('\n')}
+]
+
+/** Referencias grandes de afuera del óvalo (forma de OSM). */
+export const contextAreas: MapArea[] = [
+${contextAreasOut.map((a) => `  { id: ${q(a.id)}, name: ${q(a.name!)}, kind: 'reference', osmId: ${q(a.osmId)}, source: 'osm',${a.note ? ` note: ${q(a.note)},` : ''} points: pts([${flat(a.points)}]) },`).join('\n')}
+]
 `)
 
 console.log(`✅ ${located.length} esquinas con lat/lon · anillo: ${ringShape.length} puntos (de ${innerIds.length}) · plazuela: ${plazuela?.length ?? 0} puntos · ${entriesOut.length} entradas`)
 console.log(`✅ Fase 2: ${areasOut.length} áreas (${[...new Set(areasOut.map((a) => a.kind))].map((k) => `${areasOut.filter((a) => a.kind === k).length} ${k}`).join(', ')}) · ${footwaysOut.length} caminos · ${carriagewaysOut.length} calzadas`)
 for (const a of areasOut.filter((x) => x.kind === 'square' || x.kind === 'park')) console.log(`   · ${a.name} (${a.kind}, ${a.osmId})`)
+console.log(`✅ Paso B: ${buildingsOut.length} edificios de lugares · ${contextLinesOut.length} calles de afuera · ${contextAreasOut.length} referencias`)
+for (const b of buildingsOut) console.log(`   · ${b.landmarkId} ← "${b.osmName}" (${b.osmId})`)
+const sinEdificio = landmarks.filter((l) => !buildingsOut.some((b) => b.landmarkId === l.id)).map((l) => l.id)
+console.log(`   Sin edificio en OSM: ${sinEdificio.join(', ')}`)

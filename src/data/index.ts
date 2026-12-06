@@ -7,4 +7,13 @@ export { segments } from './segments.ts'
 export { landmarks } from './landmarks.ts'
 export { entries } from './entries.ts'
 export { doubts } from './doubts.ts'
-export { ringShape, plazuelaElRecreoShape, mapAreas, footways, carriageways } from './geometry.ts'
+export {
+  ringShape,
+  plazuelaElRecreoShape,
+  mapAreas,
+  footways,
+  carriageways,
+  landmarkBuildings,
+  contextLines,
+  contextAreas,
+} from './geometry.ts'
