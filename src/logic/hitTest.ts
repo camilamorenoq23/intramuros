@@ -1,5 +1,5 @@
 import type { CityMapModel, Pt } from './cityMap.ts'
-import { dist, distToSegment } from './cityMap.ts'
+import { dist, distToSegment, landmarkVisible } from './cityMap.ts'
 import type { MapTarget } from './explore.ts'
 import { toScreen, type MapView } from './mapView.ts'
 
@@ -16,6 +16,8 @@ export const TOUCH_RADIUS = 22
 export interface HitOptions {
   /** ¿Se ven los íconos? (si la capa está apagada, no se pueden tocar) */
   icons: boolean
+  /** Lugar elegido: se ve (y se toca) aunque el mapa esté alejado. */
+  selectedLandmarkId?: string
 }
 
 export function pickTarget(model: CityMapModel, view: MapView, at: Pt, options: HitOptions): MapTarget | null {
@@ -24,6 +26,8 @@ export function pickTarget(model: CityMapModel, view: MapView, at: Pt, options: 
   if (options.icons) {
     let best: { id: string; d: number } | null = null
     for (const l of model.landmarks) {
+      // Un ícono escondido (mapa alejado) no se puede tocar.
+      if (!landmarkVisible(l, view.scale, options.selectedLandmarkId)) continue
       const d = dist(S(l.at), at)
       if (d <= TOUCH_RADIUS && (!best || d < best.d)) best = { id: l.id, d }
     }

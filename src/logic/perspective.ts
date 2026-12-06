@@ -9,11 +9,11 @@ import { orderedSegments, positionAlong, type ExploreData } from './explore.ts'
 // SUR (como una pantalla con el norte arriba). Girar el mapa "rotationDeg" grados
 // en sentido horario es lo que hace la cámara (ver mapView.ts).
 
-/** "Como mi imagen", "Norte arriba", una entrada ("entry:av-peru") o un giro libre. */
-export type PerspectiveId = 'image' | 'north' | `entry:${string}` | 'free'
+/** "Vista clásica" (la orientación del plano tradicional), "Norte arriba", una entrada ("entry:av-peru") o un giro libre. */
+export type PerspectiveId = 'classic' | 'north' | `entry:${string}` | 'free'
 
-/** Giro de la imagen de referencia: el norte apunta abajo a la derecha. */
-export const IMAGE_ROTATION = 135
+/** "Vista clásica": el plano tradicional del centro, con el norte abajo a la derecha. */
+export const CLASSIC_ROTATION = 135
 
 /** Ángulo en [0, 360). */
 export const normalizeDeg = (deg: number) => ((deg % 360) + 360) % 360
@@ -28,17 +28,23 @@ export function entryRotation(entry: { from: Pt; to: Pt }): number {
   return normalizeDeg(90 - outward)
 }
 
-export function perspectiveRotation(id: PerspectiveId, model: CityMapModel, freeRotation = IMAGE_ROTATION): number {
-  if (id === 'image') return IMAGE_ROTATION
+export function perspectiveRotation(id: PerspectiveId, model: CityMapModel, freeRotation = CLASSIC_ROTATION): number {
+  if (id === 'classic') return CLASSIC_ROTATION
   if (id === 'north') return 0
   if (id === 'free') return normalizeDeg(freeRotation)
   const entry = model.entries.find((e) => e.id === id.slice('entry:'.length))
-  return entry ? entryRotation(entry) : IMAGE_ROTATION
+  return entry ? entryRotation(entry) : CLASSIC_ROTATION
 }
 
-/** Nombre de la perspectiva para mostrar: "Como mi imagen", "Entrada Av. Perú"... */
+/** Hacia dónde apunta el norte en la pantalla, en palabras: "El norte apunta abajo a la derecha". */
+export function northText(rotationDeg: number): string {
+  const sides = ['arriba', 'arriba a la derecha', 'a la derecha', 'abajo a la derecha', 'abajo', 'abajo a la izquierda', 'a la izquierda', 'arriba a la izquierda']
+  return `El norte apunta ${sides[Math.round(normalizeDeg(rotationDeg) / 45) % 8]}`
+}
+
+/** Nombre de la perspectiva para mostrar: "Vista clásica", "Entrada Av. Perú"... */
 export function perspectiveLabel(id: PerspectiveId, entries: { id: string; name: string }[]): string {
-  if (id === 'image') return 'Como mi imagen'
+  if (id === 'classic') return 'Vista clásica'
   if (id === 'north') return 'Norte arriba'
   if (id === 'free') return 'Giro libre'
   const e = entries.find((x) => `entry:${x.id}` === id)
@@ -75,8 +81,15 @@ export interface EntryOrientation {
   entryName: string
   streetId: string
   streetName: string
-  /** ¿Se puede seguir de frente en auto? (sí / solo a pie / no, va en contra) */
-  canDrive: 'yes' | 'walk' | 'no'
+  /**
+   * ¿Se puede seguir de frente en auto?
+   * yes = toda la calle; partial = solo algunas cuadras (ver driveUntil);
+   * walk = es peatonal desde la entrada; no = va en sentido contrario desde la entrada.
+   */
+  canDrive: 'yes' | 'partial' | 'walk' | 'no'
+  /** Si es "partial": la calle que cruzas donde ya no puedes seguir en auto, y por qué. */
+  driveUntil?: string
+  stopReason?: 'contrary' | 'pedestrian'
   /** Calles paralelas a cada lado. */
   leftStreet?: string
   rightStreet?: string
@@ -100,26 +113,36 @@ export function entryOrientation(entryId: string, data: ExploreData, model: City
   // Mirando hacia el centro: del extremo de afuera hacia la esquina de la Av. España.
   const heading = { x: shape.from.x - shape.to.x, y: shape.from.y - shape.to.y }
 
-  // ¿La calle va en el mismo sentido en que entras?
-  const legs = orderedSegments(streetId, data.segments)
-  const first = legs.find((s) => s.from === entry.intersectionId || s.to === entry.intersectionId)
-  const canDrive: EntryOrientation['canDrive'] = !first
-    ? 'no'
-    : first.flow === 'pedestrian'
-      ? 'walk'
-      : first.flow === 'twoway' || first.from === entry.intersectionId
-        ? 'yes'
-        : 'no'
-
   // Recorrido de la calle desde la entrada hacia adentro.
+  const legs = orderedSegments(streetId, data.segments)
   const path = legs.flatMap((s, i) => (i === 0 ? [s.from, s.to] : [s.to])).map((id) => ({ id, at: cornerAt.get(id)! }))
   if (path[0]?.id !== entry.intersectionId) path.reverse()
   const pathPts = path.map((c) => c.at)
-  const firstCrossId = path[1]?.id
   const nameOf = new Map(data.streets.map((s) => [s.id, s.name]))
-  const firstCross = firstCrossId
-    ? data.intersections.find((c) => c.id === firstCrossId)!.streets.filter((id) => id !== streetId).map((id) => nameOf.get(id)).join(' / ')
-    : undefined
+  /** Nombre de la(s) calle(s) que cruzas en una esquina. */
+  const crossName = (cornerId: string) =>
+    data.intersections.find((c) => c.id === cornerId)!.streets.filter((id) => id !== streetId).map((id) => nameOf.get(id)).join(' / ')
+  const firstCross = path[1] ? crossName(path[1].id) : undefined
+
+  // ¿Hasta dónde se puede seguir de frente en auto? Se recorre cuadra por cuadra:
+  // sirve si es de doble sentido o si va en el mismo sentido en que avanzas.
+  let blocks = 0
+  let stopReason: EntryOrientation['stopReason']
+  for (; blocks + 1 < path.length; blocks++) {
+    const [a, b] = [path[blocks].id, path[blocks + 1].id]
+    const seg = legs.find((s) => (s.from === a && s.to === b) || (s.from === b && s.to === a))
+    if (!seg || seg.flow === 'pedestrian') {
+      stopReason = 'pedestrian'
+      break
+    }
+    if (seg.flow === 'oneway' && seg.from !== a) {
+      stopReason = 'contrary'
+      break
+    }
+  }
+  const canDrive: EntryOrientation['canDrive'] =
+    blocks === path.length - 1 ? 'yes' : blocks > 0 ? 'partial' : stopReason === 'pedestrian' ? 'walk' : 'no'
+  const driveUntil = canDrive === 'partial' ? crossName(path[blocks].id) : undefined
 
   // Calles paralelas: las vecinas en el orden de la imagen (misma dirección, orden ±1).
   const neighbors = data.streets.filter((s) => s.axis === street.axis && Math.abs(s.order - street.order) === 1)
@@ -153,13 +176,18 @@ export function entryOrientation(entryId: string, data: ExploreData, model: City
   sentences.push(
     canDrive === 'yes'
       ? `${street.name} va en tu mismo sentido: en auto puedes seguir de frente.`
+      : canDrive === 'partial'
+        ? stopReason === 'pedestrian'
+          ? `En auto puedes seguir de frente hasta ${driveUntil}; desde ahí ${street.name} es peatonal.`
+          : `En auto puedes seguir de frente solo hasta ${driveUntil}; desde ahí ${street.name} va en sentido contrario.`
       : canDrive === 'walk'
         ? `${street.name} es peatonal desde aquí: solo puedes seguir a pie.`
         : `Ojo: ${street.name} va en sentido contrario; en auto no puedes seguir de frente.`,
   )
 
   return {
-    entryId, entryName: entry.name, streetId, streetName: street.name, canDrive,
+    entryId, entryName: entry.name, streetId, streetName: street.name, canDrive, driveUntil,
+    stopReason: canDrive === 'partial' ? stopReason : undefined,
     leftStreet, rightStreet, leftLandmark, rightLandmark, firstCross, sentences,
   }
 }

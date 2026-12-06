@@ -1,7 +1,7 @@
 import type { EntryPoint, Intersection, Landmark, LandmarkCategory, Segment, SegmentFlow, Street } from '../data/types.ts'
 import type { CityMapModel, Pt } from './cityMap.ts'
 import { dist } from './cityMap.ts'
-import { describeBlock, orderBlockStreets } from './describe.ts'
+import { blockSentence, orderBlockStreets } from './describe.ts'
 
 // Lo que muestra el panel de "Explorar" al tocar una calle, un lugar o una esquina.
 // Solo datos y textos: nada visual.
@@ -207,7 +207,7 @@ export function landmarkInfo(landmarkId: string, data: ExploreData, model: CityM
     name: l.name,
     category: l.category,
     streets: orderBlockStreets(l.streets, data.streets).map((id) => ({ id, name: nameOf.get(id) ?? id })),
-    blockText: describeBlock(l.streets, data.streets),
+    blockText: blockSentence(l.streets, data.streets),
     nearestCorner: nearest ? { id: nearest.id, name: cornerName(nearest.id, data) } : null,
   }
 }

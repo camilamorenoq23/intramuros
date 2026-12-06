@@ -57,6 +57,8 @@ interface MapCanvasProps {
   onReveal: (streetId: string) => void
   onDoubleTap: (at: Pt) => void
   onCompass: () => void
+  /** Esconde la brújula (cuando el panel de abajo sube hasta ella). */
+  compassHidden?: boolean
 }
 
 const TAP_MOVE = 8 // px que el dedo puede moverse y seguir contando como "toque"
@@ -234,7 +236,10 @@ function MapCanvas(props: MapCanvasProps) {
           return
         }
       }
-      p.onTap(pickTarget(p.model, live.current, at, { icons: p.layers.places }))
+      p.onTap(pickTarget(p.model, live.current, at, {
+        icons: p.layers.places,
+        selectedLandmarkId: p.selection?.kind === 'landmark' ? p.selection.id : undefined,
+      }))
       return
     }
     if (g.moved) p.onCommit(live.current, { rotated: g.rotated })
@@ -315,8 +320,9 @@ function MapCanvas(props: MapCanvasProps) {
       </div>
       <button
         type="button" data-ui onClick={() => latest.current.onCompass()}
-        className="absolute right-2 top-2 rounded-full drop-shadow"
-        title="Volver a 'Como mi imagen'" aria-label="Brújula: tocar para volver a 'Como mi imagen'"
+        className={`absolute right-2 top-2 rounded-full drop-shadow transition-opacity ${props.compassHidden ? 'pointer-events-none opacity-0' : ''}`}
+        aria-hidden={props.compassHidden || undefined} tabIndex={props.compassHidden ? -1 : undefined}
+        title="Volver a la vista clásica" aria-label="Brújula: volver a la vista clásica"
       >
         <svg viewBox="-30 -30 60 60" className="h-12 w-12">
           <circle r={28} fill="#ffffff" fillOpacity={0.92} stroke="#a8a29e" strokeWidth={1.5} />

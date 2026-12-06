@@ -84,6 +84,21 @@ export interface LandmarkSpot {
   cornerIds: string[]
   /** Forma que se resalta al tocarlo: su manzana o su propia plaza. */
   footprint: Pt[]
+  /** Lugar principal (se ve con el mapa alejado). */
+  major: boolean
+}
+
+/**
+ * Desde este acercamiento (píxeles por metro) se ven TODOS los lugares; más lejos,
+ * solo los principales, para que el óvalo completo no se llene de íconos.
+ * Con el óvalo entero en pantalla la escala va de 0,25 a 0,65; a 0,75 una cuadra
+ * mide unos 80 px y los íconos ya caben sin amontonarse.
+ */
+export const ALL_PLACES_SCALE = 0.75
+
+/** ¿Se dibuja (y se puede tocar) este lugar con este acercamiento? El elegido, siempre. */
+export function landmarkVisible(l: LandmarkSpot, scale: number, selectedId?: string): boolean {
+  return l.major || scale >= ALL_PLACES_SCALE || l.id === selectedId
 }
 
 /** Esquina (cruce) en metros. */
@@ -291,6 +306,7 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
       id: l.id, name: l.name, category: l.category, at,
       cornerIds: face?.cornerIds ?? [],
       footprint: ownArea ? ownArea.points : (block?.points ?? []),
+      major: l.major === true,
     })
   }
 

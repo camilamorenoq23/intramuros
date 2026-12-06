@@ -14,7 +14,7 @@ import type { MapTarget } from '../logic/explore.ts'
 import {
   angleDelta, clampView, fitView, focusView, lerpView, rotateAt, zoomAt, type MapView, type Padding, type ViewLimits,
 } from '../logic/mapView.ts'
-import { normalizeDeg, perspectiveLabel, perspectiveRotation, type PerspectiveId } from '../logic/perspective.ts'
+import { normalizeDeg, northText, perspectiveLabel, perspectiveRotation, type PerspectiveId } from '../logic/perspective.ts'
 import { buildSearchIndex } from '../logic/search.ts'
 import { useSettings } from '../logic/settingsStore.ts'
 
@@ -32,6 +32,14 @@ const searchIndex = buildSearchIndex(data, (c) => CATEGORY_LABELS[c as LandmarkC
 const PEEK = 58 // alto del panel asomado (celular)
 const CARD_WIDTH = 320 // ancho de la tarjeta (compu)
 const FLY_MS = 650 // duración de los viajes y giros animados
+
+/** Dónde termina cada control flotante (px desde arriba del mapa), para saber si el panel lo taparía. */
+const FLOAT = {
+  perspective: 8 + 44, // top-2 + alto del botón
+  compass: 8 + 48, // top-2 + brújula de 48 px
+  rightColumn: 64 + 3 * 44 + 2 * 8, // top-16 + 3 botones + 2 espacios
+  ghostBanner: 60 + 40,
+}
 
 /** Lo que puede venir en la dirección, para abrir el mapa ya en un estado (capturas, enlaces). */
 export interface ExploreInitial {
@@ -172,6 +180,13 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
     return r
   }, [W, H, wide, sheetHeight, ghost])
 
+  // En el celular, el panel de abajo puede subir hasta los botones flotantes.
+  // Un botón que quedaría debajo del panel se esconde (con un fundido) en vez de
+  // tapar su texto. "bottom" = dónde termina el botón, medido desde arriba.
+  const sheetTop = H - sheetHeight
+  const hiddenUnderSheet = (bottom: number) => !wide && bottom + 8 > sheetTop
+  const hideClass = (bottom: number) => (hiddenUnderSheet(bottom) ? 'pointer-events-none opacity-0' : '')
+
   const overview = (rotationDeg: number, sheetIndex = 0) => overviewView(wide, W, H, rotationDeg, sheetIndex)
   const limits = useMemo(() => (size ? viewLimits(W, H) : null), [size, W, H])
   const viewFor = (target: MapTarget, rotationDeg: number) => targetView(target, rotationDeg, wide, W, H)
@@ -262,7 +277,7 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
   return (
     <main className="flex h-dvh flex-col bg-[#f4ecdf]">
       <header className="relative z-40 flex items-center gap-2 border-b border-stone-300 bg-white px-2 py-1.5">
-        <button type="button" onClick={onBack} aria-label="Volver a la portada" className="flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold text-amber-900 hover:bg-amber-100">
+        <button type="button" onClick={onBack} aria-label="Volver a la portada" title="Volver a la portada" className="flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold text-amber-900 hover:bg-amber-100">
           ←
         </button>
         <h1 className="hidden shrink-0 text-sm font-bold text-stone-800 sm:block">Explorar</h1>
@@ -282,7 +297,8 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
               const live = canvas.current?.getLive() ?? view
               flyTo(clampView(zoomAt(live, at, 2), limits!))
             }}
-            onCompass={() => choosePerspective('image')}
+            onCompass={() => choosePerspective('classic')}
+            compassHidden={hiddenUnderSheet(FLOAT.compass)}
           />
         )}
 
@@ -290,7 +306,8 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
         <button
           type="button" data-ui onClick={() => setMenu(menu === 'perspective' ? null : 'perspective')}
           aria-haspopup="menu" aria-expanded={menu === 'perspective'}
-          className="absolute top-2 z-20 flex min-h-[44px] max-w-[220px] items-center gap-2 rounded-full border border-stone-300 bg-white px-3.5 text-sm font-semibold text-stone-800 shadow"
+          aria-hidden={hiddenUnderSheet(FLOAT.perspective) || undefined} tabIndex={hiddenUnderSheet(FLOAT.perspective) ? -1 : undefined}
+          className={`absolute top-2 z-20 flex min-h-[44px] max-w-[220px] items-center gap-2 rounded-full border border-stone-300 bg-white px-3.5 text-sm font-semibold text-stone-800 shadow transition-opacity ${hideClass(FLOAT.perspective)}`}
           style={{ left: wide ? CARD_WIDTH + 28 : 8 }}
         >
           <span aria-hidden="true">🧭</span>
@@ -304,7 +321,11 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
         )}
 
         {/* Botones de la derecha, debajo de la brújula */}
-        <div className="absolute right-2 top-16 z-20 flex flex-col gap-2">
+        <div
+          className={`absolute right-2 top-16 z-20 flex flex-col gap-2 transition-opacity ${hideClass(FLOAT.rightColumn)}`}
+          aria-hidden={hiddenUnderSheet(FLOAT.rightColumn) || undefined}
+          inert={hiddenUnderSheet(FLOAT.rightColumn)}
+        >
           <RoundButton label="Capas" active={menu === 'layers'} onClick={() => setMenu(menu === 'layers' ? null : 'layers')}>
             <LayersIcon />
           </RoundButton>
@@ -328,7 +349,7 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
         {ghost && (
           <div
             data-ui
-            className="absolute top-[60px] z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-[#1f2d4d] bg-white py-1 pl-3 pr-1 text-xs font-semibold text-stone-800 shadow"
+            className={`absolute top-[60px] z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-[#1f2d4d] bg-white py-1 pl-3 pr-1 text-xs font-semibold text-stone-800 shadow transition-opacity ${hideClass(FLOAT.ghostBanner)}`}
             style={{ left: free.x + free.width / 2 }}
           >
             <span>👻 Toca un nombre oculto</span>
@@ -343,18 +364,19 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
           </div>
         )}
 
-        {/* Giro libre en la compu */}
+        {/* Giro libre en la compu (sin grados: no le dicen nada a quien recién empieza) */}
         {wide && view && (
-          <div data-ui className="absolute bottom-8 right-2 z-20 flex items-center gap-1 rounded-full border border-stone-300 bg-white px-1.5 py-1 shadow">
-            <button type="button" onClick={() => rotateBy(-15)} aria-label="Girar a la izquierda" className="flex h-9 w-9 items-center justify-center rounded-full text-lg hover:bg-stone-100">⟲</button>
+          <div data-ui className="absolute bottom-8 right-2 z-20 flex items-center gap-1 rounded-full border border-stone-300 bg-white py-1 pl-3 pr-1.5 shadow">
+            <span className="text-xs font-semibold text-stone-600">Girar</span>
+            <button type="button" onClick={() => rotateBy(-15)} aria-label="Girar a la izquierda" title="Girar a la izquierda" className="flex h-9 w-9 items-center justify-center rounded-full text-lg hover:bg-stone-100">⟲</button>
             <input
               type="range" min={0} max={359} step={1} aria-label="Giro del mapa"
+              aria-valuetext={northText(rotation)} title={northText(rotation)}
               value={Math.round(normalizeDeg(rotation))}
               onChange={(e) => rotateBy(angleDelta(rotation, Number(e.target.value)))}
               className="w-32 accent-[#1f2d4d]"
             />
-            <button type="button" onClick={() => rotateBy(15)} aria-label="Girar a la derecha" className="flex h-9 w-9 items-center justify-center rounded-full text-lg hover:bg-stone-100">⟳</button>
-            <span className="w-10 text-right text-xs tabular-nums text-stone-500">{Math.round(normalizeDeg(rotation))}°</span>
+            <button type="button" onClick={() => rotateBy(15)} aria-label="Girar a la derecha" title="Girar a la derecha" className="flex h-9 w-9 items-center justify-center rounded-full text-lg hover:bg-stone-100">⟳</button>
           </div>
         )}
 

@@ -108,6 +108,8 @@ export interface Landmark {
   x: number
   y: number
   source: Source
+  /** Lugar principal: se ve también con el mapa alejado (los demás, al acercar). */
+  major?: boolean
 }
 
 /** Lado del óvalo en la imagen. */

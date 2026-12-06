@@ -1,6 +1,14 @@
 # Intramuros
 Web responsive para memorizar el Centro Histórico de Trujillo (dentro del óvalo de la Av. España): orden de calles, cruces, sentidos de tránsito (flechas) y puntos de referencia.
 
+## App pública (reglas desde el cierre de la Fase 2)
+Intramuros es PÚBLICA: Camila compartirá el link para que otras personas aprendan.
+- Ningún texto de la interfaz menciona "mi imagen", "tu imagen" ni a Camila. La imagen de referencia es privada y solo sirve para verificar. La orientación de la imagen se llama "Vista clásica" (URL `#explorar/perspectiva/clasica`).
+- "Verificar" es herramienta interna: sin botón en la portada, solo escribiendo `#verificar`.
+- El progreso de cada persona se guarda en SU navegador (localStorage), sin cuentas, en un formato con número de versión (`version`) para poder migrarlo a cuentas en el futuro.
+- Textos neutros, en "tú", comprensibles para alguien que nunca usó la app.
+- (Los nombres internos de los datos, como `source: 'confirmado-camila'`, no se ven en la interfaz y se quedan.)
+
 ## La usuaria
 Camila, estudiante de Ingeniería de Sistemas e IA. No quiere programar; quiere entender la estructura y las herramientas. Su mentor (en otro chat) define el plan y los prompts; tú implementas.
 - Explica siempre en español simple, un concepto a la vez, con el porqué.
@@ -19,14 +27,15 @@ No instales librerías fuera de esta lista sin preguntar.
 - Referencia visual: referencia/mapa-centro.png (privada, no se publica).
 - En esa imagen el NORTE apunta hacia ABAJO-DERECHA (ver brújula de la imagen).
 - El mapa se dibuja como SVG propio generado desde los datos, NO usando la imagen.
-- Debe poder ROTARSE: puntos de entrada (Av. Larco, Av. Perú, Av. Mansiche, etc.), "Norte arriba", "Como la imagen original" y giro libre. Los nombres de calles siempre legibles. "Izquierda/derecha" en los juegos son relativas a la perspectiva elegida.
+- Debe poder ROTARSE: puntos de entrada (Av. Larco, Av. Perú, Av. Mansiche, etc.), "Norte arriba", "Vista clásica" (como la imagen original) y giro libre. Los nombres de calles siempre legibles. "Izquierda/derecha" en los juegos son relativas a la perspectiva elegida.
 
 ## Fases
 0 Preparación | 1 Datos del mapa | 2 Mapa interactivo + rotación + Explorar | 3 Motor de preguntas | 4 Juegos sobre el mapa + Taxista + Cambio de perspectiva | 5 Campaña, niveles, racha, progreso | 6 PWA + publicación
+ORDEN de trabajo desde ahora: 3 → 6 → 4 → 5.
 
 ## Estado actual y reglas de datos
 - Web: https://intramuros.vercel.app (se publica sola con cada push a main). Repo: github.com/camilamorenoq23/intramuros.
-- Fases 0 y 1 listas (commit "Fase 1 cerrada"). AHORA: Fase 2. Pasos A y B aprobados y publicados. Pasos C (interacción: gestos, calle/lugar/esquina seleccionados, buscador, capas, modo fantasma) y D (perspectivas y giro) entregados en la pantalla Explorar (`#explorar`) en commit local SIN push; esperar OK de Camila antes de publicar y seguir.
+- Fases 0, 1 y 2 cerradas (Fase 2 = pantalla Explorar, `#explorar`). AHORA: Paso E (pulido de la Fase 2) y Fase 3 Paso A (plan y maqueta del motor de preguntas), en commits locales SIN push; esperar OK de Camila.
 - Datos: 16 calles, 78 esquinas (x, y de la imagen + lat/lon de OSM), 141 cuadras, 39 lugares, 8 entradas, 18 dudas resueltas (ver src/data/DUDAS.md). Fase 2 agrega en geometry.ts: plazas, pasto, monumento, pileta, caminos y calzadas dobles (Av. España y Gamarra), todo de OSM.
 - La imagen es un esquema: en el BORDE del óvalo manda OSM; en el CENTRO manda la imagen, salvo que Camila confirme otra cosa.
 - Cada dato tiene `source`: `mapa`, `osm` o `confirmado-camila`. Para ubicar un lugar manda la posición de su ÍCONO en la imagen.
@@ -37,7 +46,7 @@ No instales librerías fuera de esta lista sin preguntar.
 - Pendiente para el final, no ahora: falsas alarmas conocidas de scripts/osm-compare.ts.
 - Ideas aprobadas para fases futuras (no hacerlas antes):
   - Fase 4: "Vista previa del Taxista": un autito recorre la ruta respetando los sentidos, con una flecha de giro en cada esquina.
-  - Fase 5: "Mapa de calor de progreso": calles y lugares pintados de claro a intenso según cuánto los domina Camila.
+  - Fase 5: "Mapa de calor de progreso": calles y lugares pintados de claro a intenso según cuánto los domina cada persona.
 
 ## Reglas de trabajo
 - Muestra tu plan antes de cambios grandes.

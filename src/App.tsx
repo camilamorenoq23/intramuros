@@ -11,7 +11,7 @@ import VerifyScreen from './screens/VerifyScreen.tsx'
 // inicial (sirve para compartir un enlace y para las capturas):
 //   #explorar/calle/pizarro · #explorar/lugar/catedral-de-trujillo
 //   #explorar/esquina/junin-pizarro · #explorar/entrada/av-peru
-//   #explorar/perspectiva/norte (o imagen, o av-peru) · #explorar/fantasma
+//   #explorar/perspectiva/clasica (o norte, o av-peru) · #explorar/fantasma
 
 type Route = { screen: 'home' } | { screen: 'verify' } | { screen: 'explore'; initial: ExploreInitial; key: string }
 
@@ -28,7 +28,9 @@ function readRoute(): Route {
     const initial: ExploreInitial = {}
     if (kind && id && TARGET_KINDS[kind]) initial.target = { kind: TARGET_KINDS[kind], id } as MapTarget
     if (kind === 'perspectiva' && id) {
-      initial.perspective = (id === 'imagen' ? 'image' : id === 'norte' ? 'north' : `entry:${id}`) as PerspectiveId
+      // "imagen" es el nombre viejo de "clasica": se acepta para no romper enlaces guardados.
+      const classic = id === 'clasica' || id === 'imagen'
+      initial.perspective = (classic ? 'classic' : id === 'norte' ? 'north' : `entry:${id}`) as PerspectiveId
     }
     if (kind === 'fantasma') initial.ghost = true
     return { screen: 'explore', initial, key: hash }
@@ -51,7 +53,7 @@ function App() {
 
   if (route.screen === 'verify') return <VerifyScreen onBack={() => go('')} />
   if (route.screen === 'explore') return <ExploreScreen key={route.key} initial={route.initial} onBack={() => go('')} />
-  return <HomeScreen onVerify={() => go('verificar')} onExplore={() => go('explorar')} />
+  return <HomeScreen onExplore={() => go('explorar')} />
 }
 
 export default App

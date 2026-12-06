@@ -52,7 +52,7 @@ export function PanelHeader({ selection, data, onClose }: { selection: MapTarget
       </div>
       {selection && (
         <button
-          type="button" onClick={onClose} aria-label="Quitar la selección"
+          type="button" onClick={onClose} aria-label="Quitar la selección" title="Cerrar"
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg text-stone-500 hover:bg-stone-100"
         >
           ✕

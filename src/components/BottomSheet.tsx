@@ -53,7 +53,7 @@ function BottomSheet({ snaps, index, onIndexChange, header, children }: BottomSh
   return (
     <section
       data-ui
-      className="absolute inset-x-0 bottom-0 z-10 flex flex-col rounded-t-2xl border-t border-stone-300 bg-white shadow-[0_-4px_16px_rgba(0,0,0,0.12)] motion-reduce:transition-none"
+      className="absolute inset-x-0 bottom-0 z-[25] flex flex-col rounded-t-2xl border-t border-stone-300 bg-white shadow-[0_-4px_16px_rgba(0,0,0,0.12)] motion-reduce:transition-none"
       style={{
         height: full,
         transform: `translateY(${offset}px)`,

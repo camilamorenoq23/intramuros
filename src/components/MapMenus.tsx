@@ -43,8 +43,8 @@ export function PerspectiveMenu({ value, entries, onPick, onClose }: Perspective
   return (
     <Popover onClose={onClose} className="left-2 top-14 max-h-[70vh] w-64 overflow-y-auto">
       <div role="menu" aria-label="Perspectiva">
-        {option('image', 'Como mi imagen', 'norte a 135°')}
-        {option('north', 'Norte arriba', 'norte a 0°')}
+        {option('classic', 'Vista clásica', 'como el plano del centro')}
+        {option('north', 'Norte arriba', 'como los mapas del celular')}
         <p className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wide text-stone-500">Entrar por…</p>
         {entries.map((e) => option(`entry:${e.id}`, e.name))}
       </div>
@@ -107,15 +107,26 @@ function Switch({ label, checked, disabled, onChange, children }: { label: strin
 }
 
 /** Botón redondo para la columna de la derecha (capas, fantasma, centrar). */
+/**
+ * Botón redondo con solo un ícono. Su nombre se lee de dos formas:
+ * - aria-label: lo que anuncia el lector de pantalla;
+ * - una etiqueta que aparece a la izquierda al pasar el mouse o al llegar con el teclado.
+ */
 export function RoundButton({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
-      type="button" data-ui onClick={onClick} aria-label={label} title={label} aria-pressed={active}
-      className={`flex h-11 w-11 items-center justify-center rounded-full border shadow ${
+      type="button" data-ui onClick={onClick} aria-label={label} aria-pressed={active}
+      className={`group relative flex h-11 w-11 items-center justify-center rounded-full border shadow ${
         active ? 'border-[#1f2d4d] bg-[#1f2d4d] text-white' : 'border-stone-300 bg-white text-[#1f2d4d] hover:bg-stone-50'
       }`}
     >
       {children}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute right-full mr-2 hidden whitespace-nowrap rounded-md bg-[#1f2d4d] px-2 py-1 text-xs font-semibold text-white shadow group-hover:block group-focus-visible:block"
+      >
+        {label}
+      </span>
     </button>
   )
 }

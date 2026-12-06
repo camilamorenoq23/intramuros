@@ -1,7 +1,8 @@
 // Capturas de la pantalla Explorar (Fase 2) con Microsoft Edge sin ventana.
 //
 // Uso (con el servidor de la app corriendo, por ejemplo `npm run dev`):
-//   node scripts/capture-map.ts [dirección] [carpeta]
+//   node scripts/capture-map.ts [dirección] [carpeta] [estados]
+//   [estados] (opcional): lista separada por comas, por ejemplo "lugar/plaza-vea,fantasma".
 //   por defecto: http://localhost:5173 y referencia/maqueta
 //
 // Controla Edge con su "protocolo de depuración" (el mismo que usan las
@@ -24,10 +25,13 @@ const VIEWS: [string, string][] = [
   ['lugar-catedral', 'lugar/catedral-de-trujillo'],
   ['esquina-pizarro-junin', 'esquina/junin-pizarro'],
   ['modo-fantasma', 'fantasma'],
-  ['perspectiva-imagen', 'perspectiva/imagen'],
+  ['perspectiva-clasica', 'perspectiva/clasica'],
   ['perspectiva-norte', 'perspectiva/norte'],
   ['perspectiva-av-peru', 'perspectiva/av-peru'],
 ]
+// Si se pasan estados por la línea de comandos, se capturan esos en lugar de la lista.
+const custom = process.argv[4]?.split(',').map((state): [string, string] => [state.replaceAll('/', '-'), state])
+const SHOTS = custom ?? VIEWS
 const SIZES = [
   { width: 390, height: 844, mobile: true },
   { width: 1280, height: 800, mobile: false },
@@ -76,7 +80,7 @@ try {
     await send('Emulation.setDeviceMetricsOverride', {
       width: size.width, height: size.height, deviceScaleFactor: 2, mobile: size.mobile,
     })
-    for (const [name, state] of VIEWS) {
+    for (const [name, state] of SHOTS) {
       await send('Page.navigate', { url: 'about:blank' })
       // Borra lo guardado (perspectiva y capas) para que cada vista empiece igual.
       await send('Storage.clearDataForOrigin', { origin: new URL(BASE).origin, storageTypes: 'local_storage' })

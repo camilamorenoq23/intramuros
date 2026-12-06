@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest'
 import * as data from '../data/index.ts'
 import { CATEGORY_LABELS } from '../components/categories.ts'
 import type { LandmarkCategory } from '../data/types.ts'
-import { buildCityMap, dist, type Pt } from './cityMap.ts'
+import { ALL_PLACES_SCALE, buildCityMap, dist, landmarkVisible, type Pt } from './cityMap.ts'
+import { andBefore, blockSentence } from './describe.ts'
 import { cornerInfo, cornerName, landmarkInfo, orderedSegments, streetInfo } from './explore.ts'
 import { pickTarget } from './hitTest.ts'
 import {
   angleDelta, focusView, fromScreen, rotateAt, screenMatrix, toScreen, worldMatrix, zoomAt, type MapView,
 } from './mapView.ts'
-import { entryOrientation, entryRotation, IMAGE_ROTATION, perspectiveRotation, screenSide, sideOf } from './perspective.ts'
+import { entryOrientation, entryRotation, CLASSIC_ROTATION, perspectiveRotation, screenSide, sideOf } from './perspective.ts'
 import { buildSearchIndex, normalize, search } from './search.ts'
 
 // Pruebas de la lógica de "Explorar" (Fase 2, Pasos C y D).
@@ -78,6 +79,34 @@ describe('Esquinas y lugares', () => {
     const info = landmarkInfo('catedral-de-trujillo', data, model)!
     expect(info.streets.map((s) => s.name)).toEqual(['Orbegoso', 'Gamarra', 'Pizarro', 'Independencia'])
     expect(['orbegoso-pizarro', 'orbegoso-independencia', 'gamarra-pizarro', 'gamarra-independencia']).toContain(info.nearestCorner!.id)
+    expect(info.blockText).toBe('Entre Orbegoso y Gamarra, y entre Pizarro e Independencia.')
+  })
+})
+
+describe('La manzana en una frase', () => {
+  const sentence = (id: string) => blockSentence(data.landmarks.find((l) => l.id === id)!.streets, data.streets)
+
+  it('Plaza de Armas: "y" entre calles, "e" antes de Independencia', () => {
+    expect(sentence('plaza-de-armas')).toBe('Entre D. de Almagro y Orbegoso, y entre Pizarro e Independencia.')
+  })
+
+  it('la avenida lleva artículo: "la Av. España"', () => {
+    expect(sentence('plaza-vea')).toBe('Entre Orbegoso y Gamarra, y entre Zepita y la Av. España.')
+  })
+
+  it('manzana de tres calles: "Sobre X, entre A y B"', () => {
+    expect(sentence('plazuela-el-recreo')).toBe('Sobre Estete, entre Pizarro y la Av. España.')
+  })
+
+  it('"e" solo cuando la palabra suena "i"', () => {
+    expect(andBefore('Independencia')).toBe('e')
+    expect(andBefore('Hidalgo')).toBe('e')
+    expect(andBefore('Hierro')).toBe('y')
+    expect(andBefore('Pizarro')).toBe('y')
+  })
+
+  it('todos los lugares tienen su frase', () => {
+    for (const l of data.landmarks) expect(sentence(l.id), l.id).toMatch(/^(Entre|Sobre|En la esquina) .+\.$/)
   })
 })
 
@@ -128,15 +157,25 @@ describe('Izquierda y derecha', () => {
   it('dice si se puede seguir de frente en auto', () => {
     const drive = Object.fromEntries(data.entries.map((e) => [e.id, entryOrientation(e.id, data, model)!.canDrive]))
     expect(drive).toEqual({
-      'av-larco': 'yes', // Pizarro baja desde la Av. Larco
+      'av-larco': 'partial', // Pizarro baja desde la Av. Larco, pero desde Orbegoso es peatonal
       'av-moche': 'no', // D. de Almagro termina en la Av. Moche
       'av-mansiche': 'no', // Orbegoso termina en la Av. Mansiche
-      'av-vera-enriquez': 'yes', // la última cuadra de Junín es de doble sentido
+      'av-vera-enriquez': 'partial', // solo la última cuadra de Junín es de doble sentido
       'av-miraflores': 'no', // San Martín baja hacia la Av. Miraflores
       'av-el-ejercito': 'yes', // Independencia sube desde la Av. El Ejército
       'av-peru': 'yes', // Bolívar sube desde la Av. Perú
       'jr-union': 'no', // Ayacucho baja hacia el Jr. Unión
     })
+  })
+
+  it('dice hasta dónde se puede seguir en auto cuando es solo una parte', () => {
+    const larco = entryOrientation('av-larco', data, model)!
+    expect(larco.driveUntil).toBe('Orbegoso')
+    expect(larco.stopReason).toBe('pedestrian')
+    const vera = entryOrientation('av-vera-enriquez', data, model)!
+    expect(vera.driveUntil).toBe('Zepita')
+    expect(vera.stopReason).toBe('contrary')
+    expect(vera.sentences.at(-1)).toBe('En auto puedes seguir de frente solo hasta Zepita; desde ahí Junín va en sentido contrario.')
   })
 })
 
@@ -151,8 +190,8 @@ describe('Orientación de cada entrada', () => {
     }
   })
 
-  it('"Como mi imagen" gira 135° y "Norte arriba", 0°', () => {
-    expect(perspectiveRotation('image', model)).toBe(IMAGE_ROTATION)
+  it('"Vista clásica" gira 135° y "Norte arriba", 0°', () => {
+    expect(perspectiveRotation('classic', model)).toBe(CLASSIC_ROTATION)
     expect(perspectiveRotation('north', model)).toBe(0)
     expect(perspectiveRotation('entry:av-peru', model)).toBeCloseTo(entryRotation(model.entries.find((e) => e.id === 'av-peru')!))
   })
@@ -185,6 +224,33 @@ describe('Buscador', () => {
 
   it('las esquinas no aparecen con una sola palabra', () => {
     expect(search(index, 'pizarro').every((r) => r.target.kind !== 'corner')).toBe(true)
+  })
+})
+
+describe('Lugares principales con el mapa alejado', () => {
+  it('son exactamente los 8 elegidos', () => {
+    expect(model.landmarks.filter((l) => l.major).map((l) => l.id).sort()).toEqual([
+      'catedral-de-trujillo', 'iglesia-san-agustin', 'iglesia-san-francisco', 'iglesia-san-lorenzo',
+      'iglesia-santo-domingo', 'municipalidad', 'plaza-de-armas', 'plazuela-el-recreo',
+    ])
+  })
+
+  it('alejado se ven solo los principales y el elegido; acercado, todos', () => {
+    const teatro = model.landmarks.find((l) => l.id === 'teatro-municipal')!
+    const catedral = model.landmarks.find((l) => l.id === 'catedral-de-trujillo')!
+    expect(landmarkVisible(catedral, 0.3)).toBe(true)
+    expect(landmarkVisible(teatro, 0.3)).toBe(false)
+    expect(landmarkVisible(teatro, 0.3, 'teatro-municipal')).toBe(true)
+    expect(landmarkVisible(teatro, ALL_PLACES_SCALE)).toBe(true)
+  })
+
+  it('un ícono escondido no se puede tocar', () => {
+    const teatro = model.landmarks.find((l) => l.id === 'teatro-municipal')!
+    const far = { ...focusView(teatro.at, 120, 135, 390, 700), scale: 0.4 }
+    const hit = pickTarget(model, far, toScreen(far, teatro.at), { icons: true })
+    expect(hit?.kind).not.toBe('landmark')
+    expect(pickTarget(model, far, toScreen(far, teatro.at), { icons: true, selectedLandmarkId: 'teatro-municipal' }))
+      .toEqual({ kind: 'landmark', id: 'teatro-municipal' })
   })
 })
 
