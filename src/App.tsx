@@ -1,28 +1,37 @@
 import { useEffect, useState } from 'react'
+import type { MapTarget } from './logic/explore.ts'
+import type { PerspectiveId } from './logic/perspective.ts'
+import ExploreScreen, { type ExploreInitial } from './screens/ExploreScreen.tsx'
 import HomeScreen from './screens/HomeScreen.tsx'
-import MockupScreen, { type MockupFocus, type MockupOption } from './screens/MockupScreen.tsx'
 import VerifyScreen from './screens/VerifyScreen.tsx'
 
 // Componente raíz: decide qué pantalla mostrar.
 // La pantalla se guarda en el "hash" de la dirección (lo que va después de #),
-// así cada pantalla tiene su propio enlace: por ejemplo …/#maqueta/plaza.
-// (Por ahora basta con esto; no hace falta un "router".)
+// así cada pantalla tiene su propio enlace. Explorar acepta además un estado
+// inicial (sirve para compartir un enlace y para las capturas):
+//   #explorar/calle/pizarro · #explorar/lugar/catedral-de-trujillo
+//   #explorar/esquina/junin-pizarro · #explorar/entrada/av-peru
+//   #explorar/perspectiva/norte (o imagen, o av-peru) · #explorar/fantasma
 
-const FOCUSES: MockupFocus[] = ['completo', 'plaza', 'recreo', 'gamarra']
-const OPTIONS: MockupOption[] = ['transito', 'panel']
+type Route = { screen: 'home' } | { screen: 'verify' } | { screen: 'explore'; initial: ExploreInitial; key: string }
 
-type Route =
-  | { screen: 'home' }
-  | { screen: 'verify' }
-  | { screen: 'mockup'; focus: MockupFocus; option?: MockupOption }
+const TARGET_KINDS: Record<string, MapTarget['kind']> = {
+  calle: 'street', lugar: 'landmark', esquina: 'corner', entrada: 'entry',
+}
 
 function readRoute(): Route {
-  const [screen, detail, extra] = window.location.hash.replace(/^#\/?/, '').split('/')
+  const hash = window.location.hash.replace(/^#\/?/, '')
+  const [screen, kind, id] = hash.split('/')
   if (screen === 'verificar') return { screen: 'verify' }
-  if (screen === 'maqueta') {
-    const focus = FOCUSES.find((f) => f === detail) ?? 'completo'
-    const option = OPTIONS.find((o) => o === extra)
-    return { screen: 'mockup', focus, option }
+  // "#maqueta" era la maqueta de los Pasos A y B: ahora lleva a Explorar.
+  if (screen === 'explorar' || screen === 'maqueta') {
+    const initial: ExploreInitial = {}
+    if (kind && id && TARGET_KINDS[kind]) initial.target = { kind: TARGET_KINDS[kind], id } as MapTarget
+    if (kind === 'perspectiva' && id) {
+      initial.perspective = (id === 'imagen' ? 'image' : id === 'norte' ? 'north' : `entry:${id}`) as PerspectiveId
+    }
+    if (kind === 'fantasma') initial.ghost = true
+    return { screen: 'explore', initial, key: hash }
   }
   return { screen: 'home' }
 }
@@ -41,15 +50,8 @@ function App() {
   }
 
   if (route.screen === 'verify') return <VerifyScreen onBack={() => go('')} />
-  if (route.screen === 'mockup') {
-    return (
-      <MockupScreen
-        focus={route.focus} option={route.option}
-        onFocus={(f) => go(`maqueta/${f}`)} onBack={() => go('')}
-      />
-    )
-  }
-  return <HomeScreen onVerify={() => go('verificar')} onMockup={() => go('maqueta')} />
+  if (route.screen === 'explore') return <ExploreScreen key={route.key} initial={route.initial} onBack={() => go('')} />
+  return <HomeScreen onVerify={() => go('verificar')} onExplore={() => go('explorar')} />
 }
 
 export default App

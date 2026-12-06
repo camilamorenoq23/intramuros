@@ -11,14 +11,15 @@
     "test:watch": "vitest",
     "osm:compare": "node scripts/osm-compare.ts",
     "osm:geometry": "node scripts/osm-geometry.ts",
-    "capture:mockup": "node scripts/capture-mockup.ts",
+    "capture:mapa": "node scripts/capture-map.ts",
     "preview": "vite preview"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

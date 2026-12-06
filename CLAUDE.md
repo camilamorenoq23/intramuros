@@ -26,15 +26,18 @@ No instales librerías fuera de esta lista sin preguntar.
 
 ## Estado actual y reglas de datos
 - Web: https://intramuros.vercel.app (se publica sola con cada push a main). Repo: github.com/camilamorenoq23/intramuros.
-- Fases 0 y 1 listas (commit "Fase 1 cerrada"). AHORA: Fase 2. Paso A aprobado y publicado. Paso B (íconos propios, edificios y contexto de OSM, panel inferior, leyenda, tránsito animado; maqueta en `#maqueta`) entregado en commit local SIN push; esperar OK de Camila antes de publicar y seguir.
+- Fases 0 y 1 listas (commit "Fase 1 cerrada"). AHORA: Fase 2. Pasos A y B aprobados y publicados. Pasos C (interacción: gestos, calle/lugar/esquina seleccionados, buscador, capas, modo fantasma) y D (perspectivas y giro) entregados en la pantalla Explorar (`#explorar`) en commit local SIN push; esperar OK de Camila antes de publicar y seguir.
 - Datos: 16 calles, 78 esquinas (x, y de la imagen + lat/lon de OSM), 141 cuadras, 39 lugares, 8 entradas, 18 dudas resueltas (ver src/data/DUDAS.md). Fase 2 agrega en geometry.ts: plazas, pasto, monumento, pileta, caminos y calzadas dobles (Av. España y Gamarra), todo de OSM.
 - La imagen es un esquema: en el BORDE del óvalo manda OSM; en el CENTRO manda la imagen, salvo que Camila confirme otra cosa.
 - Cada dato tiene `source`: `mapa`, `osm` o `confirmado-camila`. Para ubicar un lugar manda la posición de su ÍCONO en la imagen.
 - En la imagen el norte apunta a 135° (abajo a la derecha).
 - src/data/geometry.ts se GENERA con `npm run osm:geometry`; no editar a mano. Los datos crudos de OSM están en referencia/osm/ (privado).
-- Pantalla "Verificar" = herramienta interna. El mapa nuevo (Explorar) está en src/logic/cityMap.ts + src/components/CityMap.tsx.
+- Pantalla "Verificar" = herramienta interna. Explorar: src/screens/ExploreScreen.tsx (estado), src/components/MapCanvas.tsx (gestos; fondo en metros en BaseMap.tsx, nombres/flechas/íconos en mapOverlay.tsx) y la lógica en src/logic (cityMap, explore, perspective, search, hitTest, mapView, settingsStore). Preferencias guardadas con Zustand en localStorage (`intramuros-explorar`).
 - Crédito obligatorio visible en el mapa: "© OpenStreetMap contributors".
 - Pendiente para el final, no ahora: falsas alarmas conocidas de scripts/osm-compare.ts.
+- Ideas aprobadas para fases futuras (no hacerlas antes):
+  - Fase 4: "Vista previa del Taxista": un autito recorre la ruta respetando los sentidos, con una flecha de giro en cada esquina.
+  - Fase 5: "Mapa de calor de progreso": calles y lugares pintados de claro a intenso según cuánto los domina Camila.
 
 ## Reglas de trabajo
 - Muestra tu plan antes de cambios grandes.

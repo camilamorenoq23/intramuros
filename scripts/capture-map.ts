@@ -1,7 +1,7 @@
-// Capturas de la maqueta del mapa (Fase 2) con Microsoft Edge sin ventana.
+// Capturas de la pantalla Explorar (Fase 2) con Microsoft Edge sin ventana.
 //
 // Uso (con el servidor de la app corriendo, por ejemplo `npm run dev`):
-//   node scripts/capture-mockup.ts [dirección] [carpeta]
+//   node scripts/capture-map.ts [dirección] [carpeta]
 //   por defecto: http://localhost:5173 y referencia/maqueta
 //
 // Controla Edge con su "protocolo de depuración" (el mismo que usan las
@@ -18,8 +18,16 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 const BASE = process.argv[2] ?? 'http://localhost:5173'
 const OUT = resolve(process.argv[3] ?? 'referencia/maqueta')
 const PORT = 9333
-// Las 4 vistas, más el mapa completo con el tránsito encendido y con el panel abierto.
-const VIEWS = ['completo', 'plaza', 'recreo', 'gamarra', 'completo/transito', 'completo/panel']
+// Vistas: nombre del archivo → estado de Explorar (ver los enlaces en src/App.tsx).
+const VIEWS: [string, string][] = [
+  ['calle-pizarro', 'calle/pizarro'],
+  ['lugar-catedral', 'lugar/catedral-de-trujillo'],
+  ['esquina-pizarro-junin', 'esquina/junin-pizarro'],
+  ['modo-fantasma', 'fantasma'],
+  ['perspectiva-imagen', 'perspectiva/imagen'],
+  ['perspectiva-norte', 'perspectiva/norte'],
+  ['perspectiva-av-peru', 'perspectiva/av-peru'],
+]
 const SIZES = [
   { width: 390, height: 844, mobile: true },
   { width: 1280, height: 800, mobile: false },
@@ -68,12 +76,14 @@ try {
     await send('Emulation.setDeviceMetricsOverride', {
       width: size.width, height: size.height, deviceScaleFactor: 2, mobile: size.mobile,
     })
-    for (const view of VIEWS) {
+    for (const [name, state] of VIEWS) {
       await send('Page.navigate', { url: 'about:blank' })
-      await send('Page.navigate', { url: `${BASE}/#maqueta/${view}` })
-      await wait(2500) // tiempo para que cargue y dibuje
+      // Borra lo guardado (perspectiva y capas) para que cada vista empiece igual.
+      await send('Storage.clearDataForOrigin', { origin: new URL(BASE).origin, storageTypes: 'local_storage' })
+      await send('Page.navigate', { url: `${BASE}/#explorar/${state}` })
+      await wait(2500) // tiempo para que cargue, dibuje y termine las animaciones
       const shot = await send('Page.captureScreenshot', { format: 'png' })
-      const file = join(OUT, `${view.replace('/', '-')}-${size.width}.png`)
+      const file = join(OUT, `${name}-${size.width}.png`)
       writeFileSync(file, Buffer.from(String(shot.data), 'base64'))
       console.log(`✅ ${file}`)
     }

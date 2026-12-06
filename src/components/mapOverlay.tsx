@@ -1,0 +1,585 @@
+import type { ReactNode } from 'react'
+import type { Street } from '../data/types.ts'
+import type { CityMapModel, LabelCandidate, Pt } from '../logic/cityMap.ts'
+import { centroid, dist } from '../logic/cityMap.ts'
+import { readableAngle, toScreen, type MapView } from '../logic/mapView.ts'
+import { glyphFor } from './glyphs.ts'
+import { GlyphIcon } from './mapIcons.tsx'
+import { MAP_FONT as FONT, MAP_STYLE } from './mapStyle.ts'
+
+// Capa de arriba del mapa: nombres de calles, flechas, íconos y nombres de lugares.
+// Se calcula en PÍXELES para la cámara "asentada" (cuando el dedo se suelta),
+// porque los textos deben quedar derechos y sin encimarse.
+// Devuelve el dibujo y, además, dónde quedó cada nombre (para tocarlo en el modo
+// fantasma) y qué entradas no cupieron (para mostrarlas en el borde).
+
+/** Rectángulo de pantalla reservado para otra cosa (brújula, botones, panel). */
+export interface ScreenRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Rectángulo girado: centro, medio ancho, medio alto y ángulo (radianes). */
+export interface Box {
+  cx: number
+  cy: number
+  hw: number
+  hh: number
+  angle: number
+}
+
+export interface OverlayOptions {
+  streets: Street[]
+  reserved: ScreenRect[]
+  /** Parte de la pantalla que no tapa el panel (para las etiquetas del borde). */
+  free: ScreenRect
+  names: boolean
+  arrows: boolean
+  places: boolean
+  ghost: boolean
+  /** En modo fantasma: calles cuyo nombre ya se reveló. */
+  revealed: ReadonlySet<string>
+  selectedLandmarkId?: string
+  /** Esquina seleccionada: ningún texto se pone encima de ella. */
+  selectedCorner?: Pt
+}
+
+export interface EdgeChip {
+  entryId: string
+  name: string
+  x: number
+  y: number
+  /** Hacia dónde está la avenida (grados de pantalla). */
+  angleDeg: number
+  /** En los bordes de los costados va vertical (de abajo hacia arriba), para no tapar el mapa. */
+  vertical: boolean
+}
+
+export interface OverlayLayout {
+  content: ReactNode
+  /** Dónde quedó cada nombre de calle (sirve para tocar los espacios en blanco). */
+  nameBoxes: { streetId: string; box: Box }[]
+  edgeChips: EdgeChip[]
+}
+
+// ── Espacios ocupados (para que nada se encime) ───────────────────
+function boxesOverlap(a: Box, b: Box): boolean {
+  // Prueba de los ejes separadores: si en algún eje no se tocan, no se encuentran.
+  const axes = [a.angle, a.angle + Math.PI / 2, b.angle, b.angle + Math.PI / 2]
+  for (const t of axes) {
+    const [ux, uy] = [Math.cos(t), Math.sin(t)]
+    const project = (box: Box) => {
+      const c = box.cx * ux + box.cy * uy
+      const r =
+        box.hw * Math.abs(Math.cos(box.angle) * ux + Math.sin(box.angle) * uy) +
+        box.hh * Math.abs(-Math.sin(box.angle) * ux + Math.cos(box.angle) * uy)
+      return [c - r, c + r]
+    }
+    const [a0, a1] = project(a)
+    const [b0, b1] = project(b)
+    if (a1 < b0 || b1 < a0) return false
+  }
+  return true
+}
+
+/** ¿El punto está dentro del rectángulo girado (agrandado hasta tener al menos 44 px de alto)? */
+export function pointInBox(p: Pt, box: Box): boolean {
+  const [dx, dy] = [p.x - box.cx, p.y - box.cy]
+  const [c, s] = [Math.cos(box.angle), Math.sin(box.angle)]
+  return Math.abs(dx * c + dy * s) <= box.hw + 4 && Math.abs(-dx * s + dy * c) <= Math.max(box.hh, 22)
+}
+
+class Occupancy {
+  private boxes: Box[] = []
+  collides(box: Box) {
+    return this.boxes.some((b) => boxesOverlap(b, box))
+  }
+  add(box: Box) {
+    this.boxes.push(box)
+  }
+}
+
+// ── Ayudas de líneas en pantalla ──────────────────────────────────
+const d = (pts: Pt[], close = false) =>
+  pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('') + (close ? 'Z' : '')
+
+function lengthOf(pts: Pt[]): number {
+  let s = 0
+  for (let i = 0; i + 1 < pts.length; i++) s += dist(pts[i], pts[i + 1])
+  return s
+}
+
+/** Punto y dirección a cierta distancia del inicio de una línea. */
+function pointAt(pts: Pt[], s: number): { p: Pt; dir: Pt } {
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const len = dist(pts[i], pts[i + 1])
+    if (s <= len || i === pts.length - 2) {
+      const t = len ? Math.min(1, Math.max(0, s / len)) : 0
+      const [a, b] = [pts[i], pts[i + 1]]
+      return {
+        p: { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) },
+        dir: { x: (b.x - a.x) / (len || 1), y: (b.y - a.y) / (len || 1) },
+      }
+    }
+    s -= len
+  }
+  return { p: pts[0], dir: { x: 1, y: 0 } }
+}
+
+/** Parte de una línea entre dos distancias desde su inicio. */
+function subLine(pts: Pt[], s0: number, s1: number): Pt[] {
+  const out = [pointAt(pts, s0).p]
+  let acc = 0
+  for (let i = 0; i + 1 < pts.length; i++) {
+    acc += dist(pts[i], pts[i + 1])
+    if (acc > s0 && acc < s1) out.push(pts[i + 1])
+  }
+  out.push(pointAt(pts, s1).p)
+  return out
+}
+
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+/** Ancho aproximado de un texto en mayúsculas y negrita. */
+export const textWidth = (text: string, size: number, spacing: number) => text.length * (size * 0.7 + spacing)
+
+/** Parte un nombre largo en dos líneas, por el espacio más cercano al medio. */
+function splitName(name: string): string[] {
+  if (name.length <= 13 || !name.includes(' ')) return [name]
+  const spaces = [...name].flatMap((c, i) => (c === ' ' ? [i] : []))
+  const cut = spaces.reduce((b, i) => (Math.abs(i - name.length / 2) < Math.abs(b - name.length / 2) ? i : b))
+  return [name.slice(0, cut), name.slice(cut + 1)]
+}
+
+/** ¿Está dentro del rectángulo (con margen)? */
+const inside = (p: Pt, r: ScreenRect, margin = 0) =>
+  p.x >= r.x + margin && p.y >= r.y + margin && p.x <= r.x + r.width - margin && p.y <= r.y + r.height - margin
+
+export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOptions): OverlayLayout {
+  const S = (p: Pt) => toScreen(view, p)
+  const { width, height } = view
+  const inView = (p: Pt, margin = 0) => p.x >= margin && p.y >= margin && p.x <= width - margin && p.y <= height - margin
+
+  // Tamaños en pantalla: crecen un poco con el acercamiento, con límites.
+  const zoomedIn = view.scale >= 0.9
+  const streetFont = clamp(7.5 + view.scale * 6, 9, 15)
+  const letterSpacing = streetFont * 0.06
+  const iconRadius = clamp(view.scale * 14, 5.5, 13)
+  const arrowSize = clamp(view.scale * 9, 6, 12)
+  const labelFont = clamp(6 + view.scale * 3, 9, 11)
+
+  const occupied = new Occupancy()
+  // Solo los textos y zonas reservadas (para el segundo intento de los nombres de calles).
+  const textsOnly = new Occupancy()
+  for (const r of o.reserved) {
+    const box = { cx: r.x + r.width / 2, cy: r.y + r.height / 2, hw: r.width / 2, hh: r.height / 2, angle: 0 }
+    occupied.add(box)
+    textsOnly.add(box)
+  }
+  if (o.selectedCorner) {
+    const c = S(o.selectedCorner)
+    const box = { cx: c.x, cy: c.y, hw: 18, hh: 18, angle: 0 }
+    occupied.add(box)
+    textsOnly.add(box)
+  }
+  const streetName = new Map(o.streets.map((s) => [s.id, s.name.toUpperCase()]))
+  const visibleStreets = model.streets.filter((s) => !s.hidden && !model.splitSegmentIds.has(s.segmentId))
+
+  // ── Lugares (íconos): ocupan su espacio primero ─────────────────
+  const landmarkSpots = o.places
+    ? model.landmarks.map((l) => ({ ...l, s: S(l.at) })).filter((l) => inView(l.s, -iconRadius))
+    : []
+  for (const l of landmarkSpots) occupied.add({ cx: l.s.x, cy: l.s.y, hw: iconRadius + 1, hh: iconRadius + 1, angle: 0 })
+
+  // ── Nombres de las entradas (avenidas de afuera) ────────────────
+  const entryLabels: ReactNode[] = []
+  const edgeChips: EdgeChip[] = []
+  const entryFont = streetFont * 0.85
+  for (const e of model.entries) {
+    const [a, b] = [S(e.from), S(e.to)]
+    const len = dist(a, b)
+    const text = e.name.toUpperCase()
+    const textLen = textWidth(text, entryFont, 0)
+    const t = Math.max(0.55, 1 - (textLen / 2 + 6) / len)
+    const at = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
+    const angleDeg = readableAngle(b.x - a.x, b.y - a.y)
+    const box: Box = { cx: at.x, cy: at.y, hw: textLen / 2, hh: entryFont * 0.6, angle: (angleDeg * Math.PI) / 180 }
+    // El nombre tiene que caber entero en la pantalla.
+    const [ux, uy] = [((b.x - a.x) / len) * (textLen / 2), ((b.y - a.y) / len) * (textLen / 2)]
+    const fits = [{ x: at.x - ux, y: at.y - uy }, { x: at.x + ux, y: at.y + uy }].every((p) => inView(p, 4))
+    if (!fits || occupied.collides(box)) {
+      // No cupo: si su esquina se ve, se muestra como etiqueta en el borde, con una flecha hacia ella.
+      const chip = edgeChipFor(e.id, e.name, a, b, o.free)
+      if (chip) {
+        // No se encima con textos, con otras etiquetas del borde ni con los botones.
+        const [hw, hh] = chipHalfSize(chip)
+        const chipBox: Box = { cx: chip.x, cy: chip.y, hw: hw + 2, hh: hh + 2, angle: 0 }
+        if (!textsOnly.collides(chipBox)) {
+          occupied.add(chipBox)
+          textsOnly.add(chipBox)
+          edgeChips.push(chip)
+        }
+      }
+      continue
+    }
+    occupied.add(box)
+    textsOnly.add(box)
+    entryLabels.push(
+      <text
+        key={`entrada-nombre-${e.id}`} x={at.x} y={at.y}
+        transform={`rotate(${angleDeg.toFixed(2)} ${at.x.toFixed(1)} ${at.y.toFixed(1)})`}
+        textAnchor="middle" dominantBaseline="central"
+        fontFamily={FONT} fontSize={entryFont} fontWeight={700}
+        fill={MAP_STYLE.entryText} stroke={MAP_STYLE.street} strokeWidth={3} paintOrder="stroke"
+      >
+        {text}
+      </text>,
+    )
+  }
+
+  // ── Nombres de calles ───────────────────────────────────────────
+  const labels: ReactNode[] = []
+  const nameBoxes: OverlayLayout['nameBoxes'] = []
+  if (o.names) {
+    const placedLabels: { streetId: string; at: Pt }[] = []
+    const byStreet = new Map<string, LabelCandidate[]>()
+    for (const c of model.labelCandidates) byStreet.set(c.streetId, [...(byStreet.get(c.streetId) ?? []), c])
+    const isRingStreet = (id: string) => o.streets.find((s) => s.id === id)?.axis === 'ring'
+
+    // Orden: primero los nombres más largos (tienen menos lugares donde caber); la Av. España al final.
+    const labelOrder = [...byStreet].sort(([x], [y]) => {
+      const key = (id: string) => (isRingStreet(id) ? -1 : (streetName.get(id) ?? id).length)
+      return key(y) - key(x)
+    })
+    for (const [streetId, own] of labelOrder) {
+      const text = streetName.get(streetId) ?? streetId
+      const textLen = textWidth(text, streetFont, letterSpacing)
+      const pad = streetFont * 0.6
+      const ring = isRingStreet(streetId)
+      const maxLabels = zoomedIn ? 3 : ring ? 2 : 1
+      const minRepeat = zoomedIn ? Math.max(width, height) * 0.45 : Math.min(width, height) * 0.55
+      const hidden = o.ghost && !o.revealed.has(streetId)
+      // Tramos continuos: cuadras seguidas de la misma calle donde se puede poner nombre.
+      const runs: { segs: LabelCandidate[]; pts: Pt[]; ends: number[] }[] = []
+      for (const c of own) {
+        const last = runs.at(-1)
+        if (!c.usable) {
+          runs.push({ segs: [], pts: [], ends: [] })
+          continue
+        }
+        const pts = c.points.map(S)
+        if (last && last.segs.length && last.segs.at(-1)!.to === c.from) {
+          last.pts.push(...pts.slice(1))
+          last.segs.push(c)
+        } else {
+          runs.push({ segs: [c], pts, ends: [] })
+        }
+        const run = runs.at(-1)!
+        run.ends.push(lengthOf(run.pts))
+      }
+      // Lugares posibles: el nombre se desliza a lo largo de cada tramo, de 12 en 12 px.
+      const half = textLen / 2 + pad
+      const screenCenter = { x: o.free.x + o.free.width / 2, y: o.free.y + o.free.height / 2 }
+      const spots: { run: (typeof runs)[number]; s: number; score: number }[] = []
+      for (const run of runs) {
+        const len = run.ends.at(-1) ?? 0
+        for (let at = half; at <= len - half; at += 12) {
+          // Preferencia: el medio de la calle (o el centro de la pantalla, si está acercado).
+          const score = zoomedIn ? dist(pointAt(run.pts, at).p, screenCenter) : ring ? at : Math.abs(at - len / 2)
+          spots.push({ run, s: at, score })
+        }
+      }
+      let count = 0
+      spots.sort((x, y) => x.score - y.score)
+      // Primer intento: sin tapar nada. Segundo intento (si la calle quedó sin nombre):
+      // puede pasar por encima de un ícono o una flecha, pero nunca de otro texto.
+      for (const strict of [true, false]) {
+        if (!strict && count > 0) break
+        for (const spot of spots) {
+          if (count >= maxLabels) break
+          const { run, s: at } = spot
+          const { p: mid } = pointAt(run.pts, at)
+          if (!inView(mid, textLen / 2 + 4)) continue
+          // Dirección del texto: la cuerda entre sus extremos, para que se lea derecho.
+          const a = pointAt(run.pts, at - textLen / 2).p
+          const b = pointAt(run.pts, at + textLen / 2).p
+          const angleDeg = readableAngle(b.x - a.x, b.y - a.y)
+          const box: Box = {
+            cx: mid.x, cy: mid.y, hw: textLen / 2 + 3, hh: streetFont * 0.62, angle: (angleDeg * Math.PI) / 180,
+          }
+          if ((strict ? occupied : textsOnly).collides(box)) continue
+          if (placedLabels.some((l) => l.streetId === streetId && dist(l.at, mid) < minRepeat)) continue
+          occupied.add(box)
+          textsOnly.add(box)
+          placedLabels.push({ streetId, at: mid })
+          nameBoxes.push({ streetId, box })
+          count++
+          const key = `nombre-${streetId}-${count}`
+          if (hidden) {
+            // Modo fantasma: un espacio en blanco del tamaño del nombre. Al tocarlo, se revela.
+            labels.push(
+              <rect
+                key={key} x={mid.x - box.hw} y={mid.y - box.hh} width={box.hw * 2} height={box.hh * 2} rx={box.hh}
+                transform={`rotate(${angleDeg.toFixed(2)} ${mid.x.toFixed(1)} ${mid.y.toFixed(1)})`}
+                fill={MAP_STYLE.ghost} stroke={MAP_STYLE.ghostEdge} strokeWidth={1.2} strokeDasharray="4 3"
+              />,
+            )
+          } else if (ring) {
+            // En el anillo, el texto sigue la curva (recorrida en el sentido en que se lee derecho).
+            const forward = Math.abs(angleDeg - (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI) < 1
+            const piece = subLine(run.pts, at - half, at + half)
+            const path = forward ? piece : [...piece].reverse()
+            const id = `ruta-${streetId}-${count}`
+            labels.push(
+              <g key={key}>
+                <path id={id} d={d(path)} fill="none" />
+                <text
+                  fontFamily={FONT} fontSize={streetFont} fontWeight={800} letterSpacing={letterSpacing}
+                  fill={MAP_STYLE.text} stroke={MAP_STYLE.street} strokeWidth={3} paintOrder="stroke"
+                  dominantBaseline="central"
+                >
+                  <textPath href={`#${id}`} startOffset="50%" textAnchor="middle">{text}</textPath>
+                </text>
+              </g>,
+            )
+          } else {
+            labels.push(
+              <text
+                key={key} x={mid.x} y={mid.y}
+                transform={`rotate(${angleDeg.toFixed(2)} ${mid.x.toFixed(1)} ${mid.y.toFixed(1)})`}
+                textAnchor="middle" dominantBaseline="central"
+                fontFamily={FONT} fontSize={streetFont} fontWeight={800} letterSpacing={letterSpacing}
+                fill={MAP_STYLE.text} stroke={MAP_STYLE.street} strokeWidth={3} paintOrder="stroke"
+              >
+                {text}
+              </text>,
+            )
+          }
+        }
+      }
+    }
+  }
+
+  // ── Flechas de sentido (giran con su calle) ─────────────────────
+  const arrows: ReactNode[] = []
+  if (o.arrows) {
+    const arrowPath = (s: number) =>
+      `M ${0.55 * s} 0 L ${-0.45 * s} ${-0.45 * s} L ${-0.2 * s} 0 L ${-0.45 * s} ${0.45 * s} Z`
+    const doubleArrowPath = (s: number) =>
+      `M ${0.9 * s} 0 L ${0.2 * s} ${-0.4 * s} L ${0.2 * s} ${0.4 * s} Z M ${-0.9 * s} 0 L ${-0.2 * s} ${-0.4 * s} L ${-0.2 * s} ${0.4 * s} Z`
+    /** Intenta poner una flecha en alguno de los lugares candidatos (t = fracción de la línea). */
+    const tryArrow = (key: string, pts: Pt[], ts: number[], double = false) => {
+      const len = lengthOf(pts)
+      for (const t of ts) {
+        if (t * len < arrowSize || (1 - t) * len < arrowSize) continue
+        const { p, dir } = pointAt(pts, t * len)
+        if (!inView(p, arrowSize)) continue
+        const angle = Math.atan2(dir.y, dir.x)
+        const half = double ? arrowSize * 0.95 : arrowSize * 0.55
+        const box: Box = { cx: p.x, cy: p.y, hw: half, hh: arrowSize * 0.45, angle }
+        if (occupied.collides(box)) continue
+        occupied.add(box)
+        arrows.push(
+          <path
+            key={key} d={double ? doubleArrowPath(arrowSize * 0.8) : arrowPath(arrowSize)}
+            fill={MAP_STYLE.arrow}
+            transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${((angle * 180) / Math.PI).toFixed(1)})`}
+          />,
+        )
+        return
+      }
+    }
+    const minArrowLength = Math.max(22, arrowSize * 3.2)
+    for (const s of visibleStreets) {
+      if (s.pedestrian) continue
+      const pts = s.points.map(S)
+      // Las cuadras muy cortas no llevan flecha (taparían la esquina).
+      if (lengthOf(pts) < minArrowLength) continue
+      if (s.flow === 'twoway') tryArrow(`flecha-${s.segmentId}`, pts, [0.5, 0.35, 0.65], true)
+      // Si el nombre de la calle ocupa el medio, la flecha busca otro lugar libre de la cuadra.
+      else tryArrow(`flecha-${s.segmentId}`, pts, [0.5, 0.35, 0.65, 0.22, 0.78, 0.12, 0.88])
+    }
+    // Cuadras con dos calzadas (Gamarra): una flecha por calzada si hay espacio; si no, flecha doble.
+    for (const segId of model.splitSegmentIds) {
+      const seg = model.streets.find((s) => s.segmentId === segId)!
+      const own = model.carriageways.filter((c) => !c.closed && c.streetId === seg.streetId)
+      const middleOf = (pts: Pt[]) => pointAt(pts, lengthOf(pts) / 2).p
+      const separated =
+        own.length >= 2 && dist(middleOf(own[0].points.map(S)), middleOf(own[1].points.map(S))) > arrowSize * 2.2
+      if (separated) own.forEach((c) => tryArrow(`flecha-${c.id}`, c.points.map(S), [0.5, 0.4, 0.6]))
+      else {
+        const pts = seg.points.map(S)
+        if (lengthOf(pts) >= minArrowLength) tryArrow(`flecha-${segId}`, pts, [0.5, 0.35, 0.65], true)
+      }
+    }
+    // Av. España: flechas en cada calzada cuando ya se distinguen las dos (acercado).
+    if (view.scale * 9 >= arrowSize * 1.6) {
+      for (const c of model.carriageways.filter((x) => x.closed)) {
+        const pts = c.points.map(S)
+        const len = lengthOf(pts)
+        const step = Math.max(width, height) * 0.35
+        for (let s = step / 2, i = 0; s < len; s += step, i++) tryArrow(`flecha-${c.id}-${i}`, pts, [s / len])
+      }
+    }
+  }
+
+  // ── Íconos (siempre derechos) y nombres de lugares ──────────────
+  const icons: ReactNode[] = landmarkSpots.map((l) => {
+    const selected = l.id === o.selectedLandmarkId
+    return (
+      <g key={`lugar-${l.id}`}>
+        {selected && <circle cx={l.s.x} cy={l.s.y} r={iconRadius + 5} fill={MAP_STYLE.highlight} stroke={MAP_STYLE.highlightEdge} strokeWidth={1.5} />}
+        <GlyphIcon glyph={glyphFor(l.id, l.category)} x={l.s.x} y={l.s.y} radius={selected ? iconRadius + 1.5 : iconRadius} />
+      </g>
+    )
+  })
+  const landmarkLabels: ReactNode[] = []
+  if (zoomedIn && o.places) {
+    // El lugar seleccionado pone su nombre primero.
+    const order = [...landmarkSpots].sort((a, b) => Number(b.id === o.selectedLandmarkId) - Number(a.id === o.selectedLandmarkId))
+    for (const l of order) {
+      const lines = splitName(l.name.toUpperCase())
+      const lineHeight = labelFont * 1.15
+      const w = Math.max(...lines.map((t) => textWidth(t, labelFont, 0))) + 8
+      const h = lines.length * lineHeight + 4
+      const gap = iconRadius + 4
+      const options = [
+        { x: l.s.x + gap + w / 2, y: l.s.y },
+        { x: l.s.x - gap - w / 2, y: l.s.y },
+        { x: l.s.x, y: l.s.y + gap + h / 2 },
+        { x: l.s.x, y: l.s.y - gap - h / 2 },
+        { x: l.s.x + gap + w / 2, y: l.s.y + h / 2 },
+        { x: l.s.x - gap - w / 2, y: l.s.y - h / 2 },
+      ]
+      const spot = options.find((p) => {
+        const box: Box = { cx: p.x, cy: p.y, hw: w / 2 + 1, hh: h / 2 + 1, angle: 0 }
+        const fitsScreen = p.x - w / 2 >= 2 && p.x + w / 2 <= width - 2 && p.y - h / 2 >= 2 && p.y + h / 2 <= height - 2
+        return fitsScreen && !occupied.collides(box)
+      })
+      if (!spot) continue
+      occupied.add({ cx: spot.x, cy: spot.y, hw: w / 2 + 1, hh: h / 2 + 1, angle: 0 })
+      const selected = l.id === o.selectedLandmarkId
+      landmarkLabels.push(
+        <g key={`lugar-nombre-${l.id}`}>
+          <rect
+            x={spot.x - w / 2} y={spot.y - h / 2} width={w} height={h} rx={3}
+            fill={selected ? MAP_STYLE.highlight : MAP_STYLE.labelBox} stroke="#d8d2c4" strokeWidth={0.8}
+          />
+          {lines.map((t, i) => (
+            <text
+              key={i} x={spot.x} y={spot.y + (i - (lines.length - 1) / 2) * lineHeight}
+              textAnchor="middle" dominantBaseline="central"
+              fontFamily={FONT} fontSize={labelFont} fontWeight={700} fill={MAP_STYLE.icon}
+            >
+              {t}
+            </text>
+          ))}
+        </g>,
+      )
+    }
+  }
+
+  // ── Nombres de plazuelas (al acercarse) y referencias de afuera ──
+  const areaTexts: ReactNode[] = []
+  const placeText = (key: string, text: string, at: Pt, size: number, color: string, italic: boolean) => {
+    const lines = splitName(text)
+    const w = Math.max(...lines.map((t) => textWidth(t, size, 0))) * 0.92
+    const h = lines.length * size * 1.15
+    const box: Box = { cx: at.x, cy: at.y, hw: w / 2, hh: h / 2, angle: 0 }
+    const fitsScreen = at.x - w / 2 >= 2 && at.x + w / 2 <= width - 2 && at.y - h / 2 >= 2 && at.y + h / 2 <= height - 2
+    if (!fitsScreen || occupied.collides(box)) return
+    occupied.add(box)
+    areaTexts.push(
+      <text
+        key={key} x={at.x} y={at.y - ((lines.length - 1) / 2) * size * 1.15}
+        textAnchor="middle" dominantBaseline="central"
+        fontFamily={FONT} fontSize={size} fontWeight={700} fontStyle={italic ? 'italic' : 'normal'}
+        fill={color} stroke={MAP_STYLE.street} strokeWidth={2.5} paintOrder="stroke"
+      >
+        {lines.map((t, i) => (
+          <tspan key={i} x={at.x} dy={i ? size * 1.15 : 0}>{t}</tspan>
+        ))}
+      </text>,
+    )
+  }
+  if (zoomedIn && o.names) {
+    for (const a of model.areaLabels) placeText(`plazuela-${a.id}`, a.name, S(a.at), labelFont, MAP_STYLE.areaText, true)
+  }
+
+  return {
+    content: (
+      <>
+        <g>{arrows}</g>
+        <g>{areaTexts}</g>
+        <g>{icons}</g>
+        <g>{landmarkLabels}</g>
+        <g>{entryLabels}</g>
+        <g>{labels}</g>
+      </>
+    ),
+    nameBoxes,
+    edgeChips,
+  }
+}
+
+/** Nombres de las referencias de afuera (estadio, coliseo, universidad): van con la capa de contexto. */
+export function contextLabels(model: CityMapModel, view: MapView): ReactNode {
+  const size = Math.max(9, Math.min(13, 7.5 + view.scale * 6) * 0.85)
+  return model.contextAreas.map((a) => {
+    const at = toScreen(view, centroid(a.points.slice(0, -1)))
+    const lines = splitName((a.name ?? '').toUpperCase())
+    return (
+      <text
+        key={a.id} x={at.x} y={at.y - ((lines.length - 1) / 2) * size * 1.15}
+        textAnchor="middle" dominantBaseline="central"
+        fontFamily={FONT} fontSize={size} fontWeight={700}
+        fill={MAP_STYLE.outsideText} stroke={MAP_STYLE.street} strokeWidth={2.5} paintOrder="stroke"
+      >
+        {lines.map((t, i) => (
+          <tspan key={i} x={at.x} dy={i ? size * 1.15 : 0}>{t}</tspan>
+        ))}
+      </text>
+    )
+  })
+}
+
+/** Medio ancho y medio alto (en pantalla) de una etiqueta del borde. */
+function chipHalfSize(chip: { name: string; vertical: boolean }): [number, number] {
+  const along = chip.name.length * 3.2 + 16 // texto de 11 px + flecha + márgenes
+  const across = 12
+  return chip.vertical ? [across, along] : [along, across]
+}
+
+/**
+ * Etiqueta en el borde para una entrada que no cabe: si su esquina se ve, se
+ * sigue la avenida hacia afuera hasta el borde del espacio libre.
+ */
+function edgeChipFor(entryId: string, name: string, a: Pt, b: Pt, free: ScreenRect): EdgeChip | null {
+  const margin = 4
+  if (!inside(a, free, margin)) return null
+  const len = dist(a, b)
+  if (len < 1) return null
+  const dir = { x: (b.x - a.x) / len, y: (b.y - a.y) / len }
+  // Hasta dónde se puede avanzar en esa dirección sin salir del espacio libre (derecha, izquierda, abajo, arriba).
+  const limits = [
+    dir.x > 0 ? (free.x + free.width - margin - a.x) / dir.x : Infinity,
+    dir.x < 0 ? (free.x + margin - a.x) / dir.x : Infinity,
+    dir.y > 0 ? (free.y + free.height - margin - a.y) / dir.y : Infinity,
+    dir.y < 0 ? (free.y + margin - a.y) / dir.y : Infinity,
+  ]
+  const reach = Math.min(...limits)
+  if (reach >= len) return null // la avenida entera se ve: no hace falta
+  const vertical = limits.indexOf(reach) < 2 // sale por un costado
+  const edge = { x: a.x + dir.x * reach, y: a.y + dir.y * reach }
+  const [hw, hh] = chipHalfSize({ name, vertical })
+  return {
+    entryId,
+    name,
+    vertical,
+    // Pegada al borde, metida hacia adentro solo lo justo para que quepa entera.
+    x: clamp(edge.x, free.x + margin + hw, free.x + free.width - margin - hw),
+    y: clamp(edge.y, free.y + margin + hh, free.y + free.height - margin - hh),
+    angleDeg: (Math.atan2(dir.y, dir.x) * 180) / Math.PI,
+  }
+}

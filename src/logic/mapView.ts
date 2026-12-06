@@ -93,3 +93,103 @@ export function readableAngle(dx: number, dy: number): number {
   if (deg < -90) deg += 180
   return deg
 }
+
+// ── Movimientos de la cámara (gestos) ─────────────────────────────
+
+/** Punto de la pantalla → punto del plano (metros). Lo contrario de toScreen. */
+export function fromScreen(view: MapView, p: Pt): Pt {
+  const v = unrotate({ x: (p.x - view.width / 2) / view.scale, y: (p.y - view.height / 2) / view.scale }, view.rotationDeg)
+  return { x: view.center.x + v.x, y: view.center.y + v.y }
+}
+
+/**
+ * Matriz que lleva metros a píxeles (para el atributo SVG transform="matrix(...)").
+ * Así el fondo del mapa se dibuja UNA vez en metros y solo cambia esta matriz al moverlo.
+ */
+export function worldMatrix(view: MapView): [number, number, number, number, number, number] {
+  const r = (view.rotationDeg * Math.PI) / 180
+  const [cos, sin, s] = [Math.cos(r), Math.sin(r), view.scale]
+  const { x: cx, y: cy } = view.center
+  return [
+    s * cos, s * sin, -s * sin, s * cos,
+    view.width / 2 - s * (cos * cx - sin * cy),
+    view.height / 2 - s * (sin * cx + cos * cy),
+  ]
+}
+
+/**
+ * Cómo se mueve en pantalla lo que se dibujó con la cámara "from" si ahora la
+ * cámara es "to" (para mover los textos ya dibujados mientras el dedo se mueve).
+ */
+export function screenMatrix(from: MapView, to: MapView): [number, number, number, number, number, number] {
+  const [a, b, c, d, e, f] = worldMatrix(to)
+  // Inversa de worldMatrix(from): pantalla → metros.
+  const [A, B, C, D, E, F] = worldMatrix(from)
+  const det = A * D - B * C
+  const [ia, ib, ic, id] = [D / det, -B / det, -C / det, A / det]
+  const ie = -(ia * E + ic * F)
+  const iff = -(ib * E + id * F)
+  return [
+    a * ia + c * ib, b * ia + d * ib,
+    a * ic + c * id, b * ic + d * id,
+    a * ie + c * iff + e, b * ie + d * iff + f,
+  ]
+}
+
+/** Mueve la cámara para que el mapa siga al dedo (dx, dy en píxeles). */
+export function panBy(view: MapView, dx: number, dy: number): MapView {
+  const v = unrotate({ x: dx / view.scale, y: dy / view.scale }, view.rotationDeg)
+  return { ...view, center: { x: view.center.x - v.x, y: view.center.y - v.y } }
+}
+
+/** Acerca o aleja manteniendo quieto el punto de la pantalla "at" (donde está el dedo o el mouse). */
+export function zoomAt(view: MapView, at: Pt, factor: number): MapView {
+  const fixed = fromScreen(view, at)
+  const next = { ...view, scale: view.scale * factor }
+  const moved = toScreen(next, fixed)
+  return panBy(next, at.x - moved.x, at.y - moved.y)
+}
+
+/** Gira la cámara manteniendo quieto el punto de la pantalla "at". */
+export function rotateAt(view: MapView, at: Pt, deltaDeg: number): MapView {
+  const fixed = fromScreen(view, at)
+  const next = { ...view, rotationDeg: view.rotationDeg + deltaDeg }
+  const moved = toScreen(next, fixed)
+  return panBy(next, at.x - moved.x, at.y - moved.y)
+}
+
+/** Límites para no perderse: acercamiento mínimo y máximo, y una caja (en metros) para el centro. */
+export interface ViewLimits {
+  minScale: number
+  maxScale: number
+  box: { minX: number; minY: number; maxX: number; maxY: number }
+}
+
+export function clampView(view: MapView, limits: ViewLimits): MapView {
+  const scale = Math.min(limits.maxScale, Math.max(limits.minScale, view.scale))
+  const { box } = limits
+  return {
+    ...view,
+    scale,
+    center: {
+      x: Math.min(box.maxX, Math.max(box.minX, view.center.x)),
+      y: Math.min(box.maxY, Math.max(box.minY, view.center.y)),
+    },
+  }
+}
+
+/** Diferencia de ángulos por el camino más corto, en (-180, 180]. */
+export function angleDelta(from: number, to: number): number {
+  const d = (((to - from) % 360) + 540) % 360 - 180
+  return d === -180 ? 180 : d
+}
+
+/** Cámara intermedia entre a y b (t de 0 a 1), para las animaciones. */
+export function lerpView(a: MapView, b: MapView, t: number): MapView {
+  return {
+    ...b,
+    rotationDeg: a.rotationDeg + angleDelta(a.rotationDeg, b.rotationDeg) * t,
+    scale: a.scale * Math.pow(b.scale / a.scale, t),
+    center: { x: a.center.x + (b.center.x - a.center.x) * t, y: a.center.y + (b.center.y - a.center.y) * t },
+  }
+}

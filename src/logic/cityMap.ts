@@ -80,6 +80,17 @@ export interface LandmarkSpot {
   name: string
   category: LandmarkCategory
   at: Pt
+  /** Esquinas de su manzana (del grafo), si está dentro de una. */
+  cornerIds: string[]
+  /** Forma que se resalta al tocarlo: su manzana o su propia plaza. */
+  footprint: Pt[]
+}
+
+/** Esquina (cruce) en metros. */
+export interface CornerSpot {
+  id: string
+  at: Pt
+  streetIds: string[]
 }
 
 export interface EntryShape {
@@ -112,6 +123,8 @@ export interface CityMapModel {
   median: { outer: Pt[]; inner: Pt[] } | null
   entries: EntryShape[]
   landmarks: LandmarkSpot[]
+  corners: CornerSpot[]
+  /** Una línea por cuadra (también las del anillo, por el medio de la avenida). */
   labelCandidates: LabelCandidate[]
   /** Edificios de los lugares, recortados a su manzana. */
   buildings: { landmarkId: string; points: Pt[] }[]
@@ -256,13 +269,13 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
   const landmarks: LandmarkSpot[] = []
   for (const l of data.landmarks) {
     const ownArea = squares.find((a) => a.id === l.id)
+    const face = blockAt(l, faces, data.intersections)
     let at: Pt | null = null
     if (ownArea) {
       // En una plaza, el ícono va sobre su pileta o su monumento (si OSM lo tiene).
       const heart = areas.find((a) => a.id.startsWith(`${l.id}-fountain`) || a.id.startsWith(`${l.id}-monument`))
       at = centroid((heart ?? ownArea).points.slice(0, -1))
     } else {
-      const face = blockAt(l, faces, data.intersections)
       if (face) {
         const weights = meanValueWeights(l, face.cornerIds.map((id) => imageNode.get(id)!))
         const real = face.cornerIds.map((id) => node.get(id)!)
@@ -272,7 +285,13 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
         }
       }
     }
-    if (at) landmarks.push({ id: l.id, name: l.name, category: l.category, at })
+    if (!at) continue
+    const block = face ? blockOfFace.get(face.cornerIds.join()) : undefined
+    landmarks.push({
+      id: l.id, name: l.name, category: l.category, at,
+      cornerIds: face?.cornerIds ?? [],
+      footprint: ownArea ? ownArea.points : (block?.points ?? []),
+    })
   }
 
   // ── Entradas ───────────────────────────────────────────────────
@@ -333,6 +352,7 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
     median: ringInner && ringOuter ? { outer: ringOuter.points, inner: ringInner.points } : null,
     entries,
     landmarks,
+    corners: data.intersections.map((n) => ({ id: n.id, at: node.get(n.id)!, streetIds: n.streets })),
     labelCandidates,
     buildings,
     contextLines,
