@@ -1,0 +1,9 @@
+// Punto único de entrada a los datos del mapa: el resto de la app importa desde aquí.
+export * from './types.ts'
+export { mapMeta } from './meta.ts'
+export { streets } from './streets.ts'
+export { intersections } from './intersections.ts'
+export { segments } from './segments.ts'
+export { landmarks } from './landmarks.ts'
+export { entries } from './entries.ts'
+export { doubts } from './doubts.ts'
