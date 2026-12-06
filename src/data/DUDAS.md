@@ -53,3 +53,54 @@ La versión que usa el código está en `doubts.ts` (mismos ids). Si cambias una
 - **Decisión:** se agrega Jr. Unión como entrada (tipo jirón, continuación de Ayacucho). No se incluyen Av. 28 de Julio ni Av. 9 de Octubre.
 - **Por qué:** solo entran las vías que nacen en el anillo.
 - **Fuente:** mapa (decisión del mentor).
+
+## Diferencias con OpenStreetMap (pendientes de Camila)
+
+Se compararon nuestros datos con OpenStreetMap (OSM) usando el **orden de los cruces** de cada calle y el sentido de cada cuadra. Detalle completo en `referencia/osm/REPORTE.md` (privado); entre paréntesis, los números de ese reporte que cubre cada diferencia. **Nuestros datos no se cambiaron**: cada punto espera la decisión de Camila. En la pantalla Verificar se ven en amarillo.
+
+Datos de verificación: © OpenStreetMap contributors (ODbL).
+
+### O1 · Esquina A. Ugarte · Ayacucho · Av. España — diferencia con OSM, pendiente de Camila
+- **Nuestros datos:** A. Ugarte, Ayacucho y la Av. España se juntan en una sola esquina.
+- **OSM:** son cruces separados. A. Ugarte llega a la Av. España sin tocar Ayacucho, y Ayacucho empieza en la Av. España. (reporte #2, #8, #12)
+
+### O2 · Grau llega hasta Colón — diferencia con OSM, pendiente de Camila
+- **Nuestros datos:** Grau termina en Junín, en una esquina con la Av. España.
+- **OSM:** Junín cruza Grau y después llega a la Av. España, y Grau sigue una cuadra más, hasta Colón. (reporte #4, #5, #7, #13)
+
+### O3 · Zepita llega hasta Colón — diferencia con OSM, pendiente de Camila
+- **Nuestros datos:** Zepita termina en Junín.
+- **OSM:** Zepita sigue una cuadra más, hasta Colón (junto a la Av. España). (reporte #5, #9)
+
+### O4 · Gamarra después de Zepita — diferencia con OSM, pendiente de Camila
+- **Nuestros datos (decisión D5):** Gamarra termina en Zepita.
+- **OSM:** Gamarra sigue después de Zepita hasta la Av. España. (reporte #3)
+
+### O5 · Estete después de San Martín — diferencia con OSM, pendiente de Camila
+- **Nuestros datos:** Estete termina en San Martín.
+- **OSM:** Estete sigue después de San Martín hasta la Av. España. (reporte #6)
+
+### O6 · Última cuadra de Junín (Zepita → Av. España) — diferencia con OSM, pendiente de Camila
+- **Nuestros datos:** un solo sentido (→).
+- **OSM:** en esa cuadra hay dos ramales, uno que sale a la Av. España y otro que entra desde ella, así que se puede recorrer en ambos sentidos. (reporte #10)
+
+### O7 · Pizarro entre Estete y la Av. España — diferencia con OSM, pendiente de Camila
+- **Nuestros datos:** tramo peatonal de Pizarro (Plazuela El Recreo).
+- **OSM:** ahí hay caminos peatonales, pero no forman un tramo continuo con el nombre de Pizarro. (reporte #11)
+
+### O8 · Dónde nace la Av. Túpac Amaru — diferencia con OSM, pendiente de Camila
+- **Nuestros datos (decisión D7):** nace en la Av. España, junto a Av. Perú.
+- **OSM:** no llega a la Av. España (queda a unos 260 m); nace en la Av. Miraflores. (reporte #14)
+
+### O9 · Vías dentro del óvalo que solo están en OSM — diferencia con OSM, pendiente de Camila
+- **OSM** tiene vías con nombre que no aparecen en la imagen: Pasaje Armas, Pasaje Modesto Blanco, Pasaje San Agustín, Pasaje Santa Rosa, Plazuela Orbegoso y Quinta Grau.
+- **Pregunta:** ¿se agregan o se ignoran? (reporte #1)
+
+### Lo que sí coincide con OSM
+- Los 16 nombres de nuestras calles existen en OSM.
+- Orden de cruces idéntico en Bolognesi, D. de Almagro, Orbegoso, Bolívar, Pizarro, Independencia y San Martín.
+- Sentido de 118 de las 126 cuadras. Las otras 8: junin-7 (O6) y pizarro-9 (O7) son diferencias; 6 cuadras que tocan las esquinas de O1 y O2 no se pudieron comparar porque esas esquinas no existen igual en OSM.
+- Pizarro: vehicular ↓ hasta Orbegoso y peatonal de Orbegoso a Estete.
+- Av. España: doble sentido (en OSM, dos calzadas de un sentido cada una).
+- Las 14 calles que llegan a la Av. España son las mismas.
+- Puntos de entrada de Av. Larco, Moche, Mansiche, Vera Enríquez, Miraflores, El Ejército, Perú y Jr. Unión.

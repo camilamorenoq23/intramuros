@@ -156,7 +156,7 @@ function DoubtItem({ doubt }: { doubt: Doubt }) {
   return (
     <li className="rounded-lg border border-stone-200 bg-white p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-xs text-stone-500">{doubt.id}</span>
+        <span className="text-xs font-semibold text-stone-500">{doubt.id}</span>
         <span className={`rounded px-2 py-0.5 text-xs font-semibold ${badge}`}>{badgeText}</span>
         <span className="font-semibold">{doubt.title}</span>
       </div>
@@ -177,7 +177,13 @@ function Legend() {
   ]
   return (
     <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600">
-      <li>▶ sentido del tránsito</li>
+      <li className="flex items-center gap-1">
+        {/* Triángulo dibujado en SVG (el carácter ▶ se ve como emoji en algunos celulares) */}
+        <svg viewBox="-12 -12 24 24" className="h-3 w-3" aria-hidden="true">
+          <path d="M 12 0 L -10 -10 L -10 10 Z" fill="#1e293b" />
+        </svg>
+        Sentido del tránsito
+      </li>
       {items.map((i) => (
         <li key={i.text} className="flex items-center gap-1">
           <span className={`inline-block h-3 w-3 rounded-sm ${i.swatch}`} />

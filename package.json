@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "osm:compare": "node scripts/osm-compare.ts",
     "preview": "vite preview"
   },
   "dependencies": {

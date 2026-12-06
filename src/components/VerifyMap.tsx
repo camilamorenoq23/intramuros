@@ -120,7 +120,7 @@ function VerifyMap({
         <line
           key={`h-${d.id}-${s.id}`}
           x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-          stroke={color} strokeWidth={56} strokeLinecap="round" opacity={0.75}
+          stroke={color} strokeWidth={56} strokeLinecap="round"
         />,
       )
     }
@@ -128,7 +128,7 @@ function VerifyMap({
       const n = node.get(id)
       if (!n) continue
       highlights.push(
-        <circle key={`h-${d.id}-${id}`} cx={n.x} cy={n.y} r={40} fill={color} opacity={0.75} />,
+        <circle key={`h-${d.id}-${id}`} cx={n.x} cy={n.y} r={40} fill={color} />,
       )
     }
     for (const id of d.landmarkIds ?? []) {
@@ -164,8 +164,6 @@ function VerifyMap({
         )
       })}
 
-      {highlights}
-
       {/* Bordes y relleno de las calles */}
       {segments.map((s) => {
         const a = node.get(s.from)!
@@ -195,6 +193,9 @@ function VerifyMap({
           />
         )
       })}
+
+      {/* Resaltado de dudas: encima de las calles, debajo de flechas y nombres */}
+      <g opacity={0.6}>{highlights}</g>
 
       {/* Esquinas */}
       {intersections.map((n) => (
