@@ -159,6 +159,11 @@ export const Highlight = memo(function Highlight({ model, target, scale }: Highl
     if (!l || l.footprint.length < 3) return null
     return glow('manzana', d(l.footprint, true), px(3), true)
   }
+  if (target.kind === 'block') {
+    const b = model.blocks.find((x) => x.id === target.id)
+    if (!b || b.points.length < 3) return null
+    return glow('manzana', d(b.points, true), px(3), true)
+  }
   if (target.kind === 'corner') {
     const c = model.corners.find((x) => x.id === target.id)
     if (!c) return null

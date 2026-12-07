@@ -9,7 +9,7 @@ import { pickTarget } from './hitTest.ts'
 import {
   angleDelta, focusView, fromScreen, rotateAt, screenMatrix, toScreen, worldMatrix, zoomAt, type MapView,
 } from './mapView.ts'
-import { entryOrientation, entryRotation, CLASSIC_ROTATION, perspectiveRotation, screenSide, sideOf } from './perspective.ts'
+import { entryOrientation, entryRotation, parsePerspective, perspectiveRotation, rotationText, screenSide, sideOf } from './perspective.ts'
 import { buildSearchIndex, normalize, search } from './search.ts'
 
 // Pruebas de la lógica de "Explorar" (Fase 2, Pasos C y D).
@@ -148,10 +148,40 @@ describe('Izquierda y derecha', () => {
       }
       if (o.leftStreet) expect(imageSideOf(o.leftStreet), `${e.name}: ${o.leftStreet}`).toBe('left')
       if (o.rightStreet) expect(imageSideOf(o.rightStreet), `${e.name}: ${o.rightStreet}`).toBe('right')
-      const landmarkSide = (name: string) => sideOf(corner, heading, data.landmarks.find((l) => l.name === name)!)
+      // Para los lugares se mide contra la cuadra de la calle que está a su altura (no contra
+      // la esquina de entrada): las calles de la imagen se inclinan un poco a lo largo del óvalo.
+      const own = data.intersections
+        .filter((c) => c.streets.includes(e.continuationOf!))
+        .sort((p, q) => dist(p, corner) - dist(q, corner))
+      const landmarkSide = (name: string) => {
+        const l = data.landmarks.find((x) => x.name === name)!
+        let best = { d: Infinity, side: sideOf(corner, heading, l) }
+        for (let i = 0; i + 1 < own.length; i++) {
+          const [p, q] = [own[i], own[i + 1]]
+          const mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }
+          const d = dist(mid, l)
+          if (d < best.d) best = { d, side: sideOf(p, { x: q.x - p.x, y: q.y - p.y }, l) }
+        }
+        return best.side
+      }
       if (o.leftLandmark) expect(landmarkSide(o.leftLandmark), `${e.name}: ${o.leftLandmark}`).toBe('left')
       if (o.rightLandmark) expect(landmarkSide(o.rightLandmark), `${e.name}: ${o.rightLandmark}`).toBe('right')
     }
+  })
+
+  it('el giro se describe sin "arriba" ni "derecha"', () => {
+    expect(rotationText(0, model, data.entries)).toBe('Norte arriba')
+    const ejercito = perspectiveRotation('entry:av-el-ejercito', model)
+    expect(rotationText(ejercito, model, data.entries)).toBe('Como si entraras por Av. El Ejército')
+    expect(rotationText(ejercito + 60, model, data.entries)).toBe('Giro libre')
+  })
+
+  it('los lugares de referencia al entrar no se repiten entre entradas', () => {
+    const names = data.entries.flatMap((e) => {
+      const o = entryOrientation(e.id, data, model)!
+      return [o.leftLandmark, o.rightLandmark].filter(Boolean)
+    })
+    expect(new Set(names).size).toBe(names.length)
   })
 
   it('dice si se puede seguir de frente en auto', () => {
@@ -190,9 +220,10 @@ describe('Orientación de cada entrada', () => {
     }
   })
 
-  it('"Vista clásica" gira 135° y "Norte arriba", 0°', () => {
-    expect(perspectiveRotation('classic', model)).toBe(CLASSIC_ROTATION)
+  it('"Norte arriba" gira 0° y los nombres viejos de la "Vista clásica" llevan a "Norte arriba"', () => {
     expect(perspectiveRotation('north', model)).toBe(0)
+    for (const old of ['classic', 'image', 'clasica', 'imagen']) expect(parsePerspective(old)).toBe('north')
+    expect(parsePerspective('av-peru')).toBe('entry:av-peru')
     expect(perspectiveRotation('entry:av-peru', model)).toBeCloseTo(entryRotation(model.entries.find((e) => e.id === 'av-peru')!))
   })
 })

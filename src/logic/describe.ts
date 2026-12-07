@@ -50,7 +50,7 @@ function inSentence(name: string): string {
 }
 
 /** "A y B", "A, B y C" (con "e" cuando toca). */
-function list(names: string[]): string {
+export function joinAnd(names: string[]): string {
   if (names.length <= 1) return names.join('')
   const last = names.at(-1)!
   return `${names.slice(0, -1).join(', ')} ${andBefore(last)} ${last}`
@@ -69,9 +69,9 @@ export function blockSentence(streetIds: string[], streets: Street[]): string {
     .filter((group) => group.length > 0)
   const pairs = groups.filter((g) => g.length >= 2)
   const singles = groups.filter((g) => g.length === 1).map((g) => g[0])
-  if (pairs.length === 2) return `Entre ${list(pairs[0])}, ${andBefore('entre')} entre ${list(pairs[1])}.`
-  if (pairs.length === 1 && singles.length === 1) return `Sobre ${singles[0]}, entre ${list(pairs[0])}.`
-  if (pairs.length === 1) return `Entre ${list(pairs[0])}.`
-  if (singles.length === 2) return `En la esquina de ${list(singles)}.`
+  if (pairs.length === 2) return `Entre ${joinAnd(pairs[0])}, ${andBefore('entre')} entre ${joinAnd(pairs[1])}.`
+  if (pairs.length === 1 && singles.length === 1) return `Sobre ${singles[0]}, entre ${joinAnd(pairs[0])}.`
+  if (pairs.length === 1) return `Entre ${joinAnd(pairs[0])}.`
+  if (singles.length === 2) return `En la esquina de ${joinAnd(singles)}.`
   return singles.length === 1 ? `Sobre ${singles[0]}.` : ''
 }

@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import * as data from '../../data/index.ts'
 import type { Segment } from '../../data/types.ts'
 import { buildCityMap, type Pt } from '../cityMap.ts'
-import { toScreen, type MapView } from '../mapView.ts'
-import { perspectiveRotation, type PerspectiveId } from '../perspective.ts'
+import { pointInPolygon } from '../blocks.ts'
+import { pickStreet } from '../hitTest.ts'
+import { fitView, toScreen } from '../mapView.ts'
 import { answerText } from './answers.ts'
 import { detectiveClues, detectiveHolds } from './detective.ts'
-import { buildSession, generate, isCorrect, SESSION_MIX } from './engine.ts'
+import { buildSession, generate, isCorrect, questionPoints, SESSION_MIX, type SessionLevel } from './engine.ts'
 import { makeAttempt, PROGRESS_VERSION } from './progress.ts'
 import { createRng } from './random.ts'
 import { QUESTION_TYPES, type Difficulty, type Question, type QuestionType, type QuizContext } from './types.ts'
@@ -38,12 +39,24 @@ function many(type: QuestionType, difficulty: Difficulty): Question[] {
 const street = (id: string) => data.streets.find((s) => s.id === id)!
 const cornersWith = (...ids: string[]) => data.intersections.filter((c) => ids.every((id) => c.streets.includes(id)))
 const cornerPt = (id: string) => model.corners.find((c) => c.id === id)!.at
-const view = (rotationDeg: number): MapView => ({ rotationDeg, center: { x: 0, y: 0 }, scale: 1, width: 0, height: 0 })
-const screen = (perspective: PerspectiveId, p: Pt) => toScreen(view(perspectiveRotation(perspective, model)), p)
-/** Posición promedio en pantalla de las esquinas de adentro de una calle. */
-function streetScreen(perspective: PerspectiveId, id: string): Pt {
-  const pts = cornersWith(id).filter((c) => !c.streets.includes('av-espana')).map((c) => screen(perspective, cornerPt(c.id)))
+/** Posición promedio (en metros) de las esquinas de adentro de una calle. */
+function streetMid(id: string): Pt {
+  const pts = cornersWith(id).filter((c) => !c.streets.includes('av-espana')).map((c) => cornerPt(c.id))
   return { x: pts.reduce((s, p) => s + p.x, 0) / pts.length, y: pts.reduce((s, p) => s + p.y, 0) / pts.length }
+}
+/**
+ * Hacia dónde crece cada eje, medido en el mapa real (sin números de orden): las
+ * verticales se suceden de la esquina de la Av. Moche a la de la Av. Mansiche; las
+ * horizontales, de la esquina de la Av. Larco a la Plazuela El Recreo.
+ */
+const entryCorner = (id: string) => cornerPt(data.entries.find((e) => e.id === id)!.intersectionId)
+const AXIS_LINE = {
+  vertical: [entryCorner('av-moche'), entryCorner('av-mansiche')],
+  horizontal: [entryCorner('av-larco'), model.landmarks.find((l) => l.id === 'plazuela-el-recreo')!.at],
+}
+const along = (axis: 'horizontal' | 'vertical', p: Pt) => {
+  const [a, b] = AXIS_LINE[axis]
+  return (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)
 }
 /** Cuadras de una calle que van de una esquina a otra (búsqueda por las cuadras, sin listas ordenadas). */
 function blocksBetween(streetId: string, from: string, to: string): { seg: Segment; from: string }[] {
@@ -65,10 +78,9 @@ function blocksBetween(streetId: string, from: string, to: string): { seg: Segme
   return path
 }
 /**
- * Izquierda y derecha SOLO con los datos (sin geometría): tomando la vista clásica como
- * referencia, si entras desde abajo (Perú, Unión…) tu izquierda es la izquierda; desde la
- * izquierda (Av. Moche) tu izquierda es arriba; desde arriba (Av. Larco) es la derecha;
- * desde la derecha (Av. Mansiche) es abajo. "Arriba" e "izquierda" = números de orden menores.
+ * Izquierda y derecha SOLO con los datos (sin geometría): si entras por el lado de El
+ * Recreo (Perú, Unión…) o por el de Moche, los números de orden menores te quedan a la
+ * izquierda; por el de Larco o el de Mansiche, a la derecha.
  */
 const LEFT_IS_LOWER = { bottom: true, left: true, top: false, right: false } as const
 function sideByData(entryId: string, landmarkId: string): 'izquierda' | 'derecha' | null {
@@ -99,12 +111,10 @@ function check(q: Question): void {
         const sign = LEFT_IS_LOWER[e.side] ? 1 : -1
         expect([...ids].sort((a, b) => sign * (street(a).order - street(b).order))).toEqual(body.answer)
       } else {
-        // Clásica: horizontales por su altura en la pantalla y verticales de izquierda a derecha (geometría).
-        const key = (id: string) => {
-          const pt = streetScreen('classic', id)
-          return street(id).axis === 'horizontal' ? pt.y : pt.x
-        }
-        expect([...ids].sort((a, b) => key(a) - key(b))).toEqual(body.answer)
+        // Del lado de Larco al de El Recreo, o del de Moche al de Mansiche: con posiciones reales.
+        const axis = p.axis as 'horizontal' | 'vertical'
+        expect([...ids].sort((a, b) => along(axis, streetMid(a)) - along(axis, streetMid(b)))).toEqual(body.answer)
+        expect(q.prompt).toMatch(axis === 'vertical' ? /Av\. Moche.*Av\. Mansiche/ : /Av\. Larco.*El Recreo/)
       }
       expect(ids).not.toEqual(body.answer) // vienen desordenadas
       return
@@ -229,6 +239,33 @@ function check(q: Question): void {
       }
       return
     }
+    case 'ubicalo': {
+      if (body.mode === 'choice') {
+        // La calle resaltada: una sola opción lleva su nombre.
+        const lit = q.map!.highlight!
+        expect(lit.kind).toBe('street')
+        expect(body.options.filter((o) => o.label === street(lit.id).name).map((o) => o.id)).toEqual([body.answer])
+        return
+      }
+      if (body.mode !== 'map') throw new Error('modo')
+      if (body.accept === 'street') {
+        // El nombre del enunciado es el de la calle de la respuesta, y tocarla la elige.
+        const named = data.streets.filter((x) => q.prompt.endsWith(`calle ${x.name}.`))
+        expect(named.map((x) => x.id)).toEqual([body.answer.id])
+        const v = fitView(model.ovalExtent, 0, 800, 800, 10)
+        const seg = model.labelCandidates.find((c) => c.streetId === body.answer.id && c.usable)!
+        const mid = toScreen(v, seg.points[Math.floor(seg.points.length / 2)])
+        const midPt = seg.points.length === 2 ? toScreen(v, { x: (seg.points[0].x + seg.points[1].x) / 2, y: (seg.points[0].y + seg.points[1].y) / 2 }) : mid
+        expect(pickStreet(model, v, midPt)).toEqual({ kind: 'street', id: body.answer.id })
+        return
+      }
+      // Manzana: la ÚNICA manzana cuyo contorno (por sus esquinas) encierra el ícono del lugar.
+      const l = model.landmarks.find((x) => x.id === p.landmark)!
+      const holding = model.blocks.filter((b) => pointInPolygon(l.at, b.cornerIds.map(cornerPt)))
+      expect(holding.map((b) => b.id)).toEqual([body.answer.id])
+      expect(q.prompt).toContain(l.name)
+      return
+    }
     case 'brujula': {
       if (body.mode !== 'choice') throw new Error('modo')
       const e = data.entries.find((x) => x.id === p.entry)!
@@ -315,6 +352,7 @@ describe('Forma de las preguntas', () => {
           t.kind === 'street' ? data.streets.some((s) => s.id === t.id)
           : t.kind === 'corner' ? data.intersections.some((c) => c.id === t.id)
           : t.kind === 'landmark' ? data.landmarks.some((l) => l.id === t.id)
+          : t.kind === 'block' ? model.blocks.some((b) => b.id === t.id)
           : data.entries.some((e) => e.id === t.id)
         expect(found, `${q.id} resalta ${t.kind} ${t.id}`).toBe(true)
       }
@@ -323,10 +361,11 @@ describe('Forma de las preguntas', () => {
 })
 
 describe('Rondas de 10 preguntas', () => {
-  for (const level of DIFFICULTIES) {
-    it(`nivel ${level}: 10 preguntas, los 7 tipos, sin repetir y con la mezcla de dificultades`, () => {
-      for (let seed = 1; seed <= 15; seed++) {
-        const session = buildSession(ctx, seed, level)
+  const LEVELS: SessionLevel[] = ['facil', 'medio', 'dificil', 'mezcla']
+  for (const level of LEVELS) {
+    it(`mezclada, nivel ${level}: 10 preguntas, los 8 tipos, sin repetir y con sus dificultades`, () => {
+      for (let seed = 1; seed <= 10; seed++) {
+        const session = buildSession(ctx, seed, { type: 'mezcla', level })
         expect(session.length).toBe(10)
         expect(new Set(session.map((q) => q.type)).size).toBe(QUESTION_TYPES.length)
         expect(new Set(session.map((q) => q.id)).size).toBe(10)
@@ -334,11 +373,33 @@ describe('Rondas de 10 preguntas', () => {
       }
     })
   }
+
+  it('de un solo tipo: 10 preguntas de ese tipo, sin repetir', () => {
+    for (const type of QUESTION_TYPES) {
+      const session = buildSession(ctx, 3, { type, level: 'mezcla' })
+      expect(session.length, type).toBe(10)
+      expect(session.every((q) => q.type === type)).toBe(true)
+      expect(new Set(session.map((q) => q.id)).size).toBe(10)
+    }
+  })
+})
+
+describe('Puntos', () => {
+  it('1 punto por acierto; en Detective, 1 extra por cada pista que no usaste', () => {
+    const plain = generate(ctx, createRng(1), 'cruces', 'facil')!
+    expect(questionPoints(plain, true)).toBe(1)
+    expect(questionPoints(plain, false)).toBe(0)
+    const d = generate(ctx, createRng(1), 'detective', 'medio')!
+    const n = d.clues!.length
+    expect(questionPoints(d, true, 1)).toBe(n)
+    expect(questionPoints(d, true, n)).toBe(1)
+    expect(questionPoints(d, false, 1)).toBe(0)
+  })
 })
 
 describe('Registro de intentos (formato con versión)', () => {
   it('guarda pregunta, respuesta, si fue correcta y de qué trataba', () => {
-    const [q] = buildSession(ctx, 7, 'facil')
+    const [q] = buildSession(ctx, 7, { type: 'mezcla', level: 'facil' })
     const answer = q.body.mode === 'choice' ? q.body.options[0].id : q.body.mode === 'truefalse' ? true : q.body.mode === 'order' ? q.body.items.map((i) => i.id) : q.body.answer
     const attempt = makeAttempt(q, answer, isCorrect(q, answer), { sessionId: 'ronda-1', ms: 4321.4, now: new Date('2026-12-06T15:00:00Z') })
     expect(PROGRESS_VERSION).toBe(1)
@@ -349,11 +410,77 @@ describe('Registro de intentos (formato con versión)', () => {
 })
 
 
-describe('El mapa no regala la respuesta mientras respondes', () => {
-  it('Escalera y Cruces esconden los nombres; Brújula esconde nombres e íconos', () => {
+describe('El mapa de la pregunta', () => {
+  it('no regala la respuesta: Escalera, Cruces y Ubícalo sin nombres; Brújula sin nombres ni íconos; manzanas sin íconos', () => {
     for (const d of DIFFICULTIES) {
       for (const q of [...many('escalera', d), ...many('cruces', d).filter((x) => x.map)]) expect(q.map?.names, q.id).toBe(false)
       for (const q of many('brujula', d)) expect([q.map?.names, q.map?.places], q.id).toEqual([false, false])
+      for (const q of many('ubicalo', d)) {
+        if (q.body.mode === 'map' && q.body.accept === 'block') expect(q.map?.places, q.id).toBe(false)
+        else expect(q.map?.names, q.id).toBe(false)
+      }
+    }
+  })
+
+  it('siempre se mira desde una entrada (nunca "Norte arriba")', () => {
+    for (const t of QUESTION_TYPES) for (const d of DIFFICULTIES) for (const q of many(t, d)) if (q.map) expect(q.map.perspective, q.id).toMatch(/^entry:/)
+  })
+})
+
+describe('Textos según las reglas de la app', () => {
+  const all = QUESTION_TYPES.flatMap((t) => DIFFICULTIES.flatMap((d) => many(t, d)))
+  const texts = (q: Question) => [q.prompt, q.hint ?? '', ...(q.clues ?? []), q.explanation, ...(q.body.mode === 'choice' ? q.body.options.map((o) => o.label) : []), ...(q.body.mode === 'order' ? q.body.ends : [])].join(' ')
+
+  it('sin "arriba" ni "abajo", y sin "izquierda"/"derecha" salvo entrando por una avenida', () => {
+    for (const q of all) {
+      const text = texts(q)
+      expect(text, q.id).not.toMatch(/arriba|abajo|clásica|de a una/i)
+      if (/izquierda|derecha/i.test(text)) expect(q.prompt, q.id).toMatch(/^Entras por /)
+    }
+  })
+
+  it('las listas terminan con "y" (nunca "A, B, C.")', () => {
+    for (const q of all) {
+      // Se quitan los puntos de las abreviaturas ("Av.", "Jr.", "D. de Almagro", "A. Ugarte") para no cortar ahí.
+      const text = texts(q).replace(/\b(Av|Jr|[A-Z])\./g, '$1')
+      for (const m of text.matchAll(/[^,.;:?]+, [^,.;:?]+(?:, [^,.;:?]+)+[.;:?]/g)) {
+        const last = m[0].split(', ').at(-1)!
+        expect(last, `${q.id}: "${m[0]}"`).toMatch(/ (y|e) /)
+      }
+    }
+  })
+
+  it('Brújula explica una sola vez qué es "a tu izquierda"', () => {
+    for (const d of DIFFICULTIES) {
+      for (const q of many('brujula', d)) {
+        expect(q.hint, q.id).toMatch(/lado izquierdo de la calle por la que avanzas/)
+        expect(`${q.prompt} ${q.explanation}`).not.toMatch(/lado izquierdo de la calle/)
+      }
+    }
+  })
+})
+
+describe('Pistas del Detective', () => {
+  /** Calles de la esquina que las pistas dejan saber (por su nombre o por "entre A y C"). */
+  const revealed = (q: Question) =>
+    new Set(detectiveClues(ctx, q.params.corner as string, q.clues!).flatMap((c) => (c.fact.kind === 'street' ? [c.fact.street] : c.fact.kind === 'between' ? [c.fact.middle] : [])))
+
+  it('medio: como mucho una de sus dos calles; difícil: ninguna', () => {
+    for (const q of many('detective', 'medio')) expect(revealed(q).size, q.id).toBeLessThanOrEqual(1)
+    for (const q of many('detective', 'dificil')) {
+      const named = detectiveClues(ctx, q.params.corner as string, q.clues!).filter((c) => c.fact.kind === 'street')
+      expect(named, q.id).toEqual([])
+    }
+  })
+
+  it('los sentidos se dicen con los lados del óvalo', () => {
+    const SIDE = { up: 'Larco', down: 'El Recreo', left: 'Moche', right: 'Mansiche' }
+    for (const d of DIFFICULTIES) {
+      for (const q of many('detective', d)) {
+        for (const c of detectiveClues(ctx, q.params.corner as string, q.clues!)) {
+          if (c.fact.kind === 'direction') expect(c.text).toBe(`Una de mis calles va hacia el lado de ${SIDE[c.fact.direction]}.`)
+        }
+      }
     }
   })
 })

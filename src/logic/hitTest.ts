@@ -1,7 +1,8 @@
 import type { CityMapModel, Pt } from './cityMap.ts'
 import { dist, distToSegment, landmarkVisible } from './cityMap.ts'
 import type { MapTarget } from './explore.ts'
-import { toScreen, type MapView } from './mapView.ts'
+import { fromScreen, toScreen, type MapView } from './mapView.ts'
+import { pointInPolygon } from './blocks.ts'
 
 // ¿Qué hay bajo el dedo? Zonas táctiles invisibles, medidas en PÍXELES de la
 // pantalla (no en metros), para que siempre se puedan tocar con el dedo:
@@ -60,6 +61,47 @@ export function pickTarget(model: CityMapModel, view: MapView, at: Pt, options: 
 
   for (const e of model.entries) {
     if (distToSegment(at, S(e.from), S(e.to)) <= TOUCH_RADIUS) return { kind: 'entry', id: e.id }
+  }
+  return null
+}
+
+// ── Toques en las preguntas ───────────────────────────────────────
+// En una pregunta solo cuenta UNA clase de cosa (una esquina, una calle o una manzana):
+// así, tocar cerca de una esquina cuando se pide una calle no "roba" el toque.
+
+/** La esquina más cercana al dedo (hasta 30 px). */
+export function pickCorner(model: CityMapModel, view: MapView, at: Pt): MapTarget | null {
+  let best: { id: string; d: number } | null = null
+  for (const c of model.corners) {
+    const d = dist(toScreen(view, c.at), at)
+    if (d <= 30 && (!best || d < best.d)) best = { id: c.id, d }
+  }
+  return best && { kind: 'corner', id: best.id }
+}
+
+/** La calle más cercana al dedo (hasta 22 px de su línea). */
+export function pickStreet(model: CityMapModel, view: MapView, at: Pt): MapTarget | null {
+  let best: { id: string; d: number } | null = null
+  for (const c of model.labelCandidates) {
+    const pts = c.points.map((p) => toScreen(view, p))
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const d = distToSegment(at, pts[i], pts[i + 1])
+      if (d <= TOUCH_RADIUS && (!best || d < best.d)) best = { id: c.streetId, d }
+    }
+  }
+  return best && { kind: 'street', id: best.id }
+}
+
+/**
+ * La manzana bajo el dedo: la que encierra ese punto entre las esquinas que la rodean
+ * (incluye media calle alrededor, para que no haga falta tocar justo el centro).
+ */
+export function pickBlock(model: CityMapModel, view: MapView, at: Pt): MapTarget | null {
+  const p = fromScreen(view, at)
+  const cornerAt = new Map(model.corners.map((c) => [c.id, c.at]))
+  for (const b of model.blocks) {
+    const poly = b.cornerIds.map((id) => cornerAt.get(id)!).filter(Boolean)
+    if (poly.length >= 3 && pointInPolygon(p, poly)) return { kind: 'block', id: b.id }
   }
   return null
 }

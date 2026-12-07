@@ -155,3 +155,10 @@ describe('dudas', () => {
     expect(inMarkdown.sort()).toEqual(doubts.map((d) => d.id).sort())
   })
 })
+
+describe('Grupos de lugares', () => {
+  it('los 39 lugares actuales son "esenciales"', () => {
+    expect(landmarks.length).toBe(39)
+    expect(landmarks.every((l) => l.group === "essential")).toBe(true)
+  })
+})

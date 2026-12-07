@@ -4,7 +4,7 @@
 //   node scripts/capture-map.ts [dirección] [carpeta] [estados]
 //   [estados] (opcional): lista separada por comas, por ejemplo "lugar/plaza-vea,fantasma".
 //   Un estado que empieza con # es una dirección completa (otra pantalla), por ejemplo
-//   "#maqueta-preguntas/escalera".
+//   "#practicar/escalera/medio/11".
 //   por defecto: http://localhost:5173 y referencia/maqueta
 //
 // Controla Edge con su "protocolo de depuración" (el mismo que usan las
@@ -27,9 +27,8 @@ const VIEWS: [string, string][] = [
   ['lugar-catedral', 'lugar/catedral-de-trujillo'],
   ['esquina-pizarro-junin', 'esquina/junin-pizarro'],
   ['modo-fantasma', 'fantasma'],
-  ['perspectiva-clasica', 'perspectiva/clasica'],
   ['perspectiva-norte', 'perspectiva/norte'],
-  ['perspectiva-av-peru', 'perspectiva/av-peru'],
+  ['perspectiva-av-el-ejercito', 'perspectiva/av-el-ejercito'],
 ]
 // Si se pasan estados por la línea de comandos, se capturan esos en lugar de la lista.
 const custom = process.argv[4]?.split(',').map((state): [string, string] => [state.replace(/^#/, '').replaceAll('/', '-'), state])

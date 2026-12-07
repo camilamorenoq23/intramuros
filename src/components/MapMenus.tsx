@@ -43,10 +43,13 @@ export function PerspectiveMenu({ value, entries, onPick, onClose }: Perspective
   return (
     <Popover onClose={onClose} className="left-2 top-14 max-h-[70vh] w-64 overflow-y-auto">
       <div role="menu" aria-label="Perspectiva">
-        {option('classic', 'Vista clásica', 'como el plano del centro')}
         {option('north', 'Norte arriba', 'como los mapas del celular')}
         <p className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wide text-stone-500">Entrar por…</p>
         {entries.map((e) => option(`entry:${e.id}`, e.name))}
+        {/* El giro libre no se elige de la lista: se hace con los dedos o con "Girar". */}
+        <p className={`mx-1 mt-2 rounded-lg px-2 py-2 text-xs ${value === 'free' ? 'bg-[#1f2d4d] font-semibold text-white' : 'bg-stone-50 text-stone-600'}`}>
+          <span className="font-semibold">Giro libre:</span> gira el mapa con dos dedos (en la compu, con el control "Girar").
+        </p>
       </div>
     </Popover>
   )

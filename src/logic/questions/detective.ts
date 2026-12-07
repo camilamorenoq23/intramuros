@@ -1,16 +1,20 @@
 import type { Intersection } from '../../data/types.ts'
 import { cornerName } from '../explore.ts'
-import { inPhrase, interiorCorners, landmarkCorners, nameOf, RING, streetById, streetsOfAxis } from './facts.ts'
+import { DIRECTION_SIDE, inPhrase, interiorCorners, joinAnd, landmarkCorners, nameOf, placeInPhrase, quizPerspective, RING, streetById, streetsOfAxis, towardSide } from './facts.ts'
 import { pick, shuffle } from './random.ts'
 import type { Difficulty, Generator, QuizContext } from './types.ts'
 
-// DETECTIVE: descubrir una ESQUINA con pistas que aparecen de a una (de la más vaga a la
-// más precisa). Se responde tocando el mapa; con menos pistas, más mérito.
+// DETECTIVE: descubrir una ESQUINA con pistas que aparecen una por una (de la más vaga a la
+// más precisa). Se responde tocando el mapa; cada pista que no usaste suma un punto extra
+// (ver detectivePoints en engine.ts).
 // El generador mide cuántas esquinas deja cada pista y las ordena para que cada una
 // descarte algo, hasta que queda UNA sola.
 // - Fácil: pistas con nombres (un lugar, una calle). Mapa con nombres.
-// - Medio: se suman pistas de sentido y de ubicación. Mapa con nombres.
+// - Medio: se suman pistas de sentido y de ubicación; como mucho se nombra UNA de sus dos
+//   calles (nunca las dos). Mapa con nombres.
 // - Difícil: sin decir el nombre de sus calles. Mapa sin nombres.
+// Los sentidos se dicen con los lados del óvalo ("hacia el lado de Mansiche"), que no
+// cambian al girar el mapa.
 
 export type DetectiveFact =
   | { kind: 'street'; street: string }
@@ -25,8 +29,6 @@ export interface DetectiveClue {
   text: string
   fact: DetectiveFact
 }
-
-const DIRECTION_TEXT = { up: 'hacia arriba', down: 'hacia abajo', left: 'hacia la izquierda', right: 'hacia la derecha' } as const
 
 /** ¿La esquina cumple la pista? (se calcula directo de los datos) */
 export function detectiveHolds(ctx: QuizContext, fact: DetectiveFact, c: Intersection): boolean {
@@ -61,11 +63,11 @@ function cluePool(ctx: QuizContext, c: Intersection): DetectiveClue[] {
       if (a && b) pool.push({ text: `Una de mis calles está entre ${a.name} y ${b.name}.`, fact: { kind: 'between', a: a.id, c: b.id, middle: id } })
     }
     if (s.direction === 'up' || s.direction === 'down' || s.direction === 'left' || s.direction === 'right') {
-      pool.push({ text: `Una de mis calles va ${DIRECTION_TEXT[s.direction]} en la vista clásica.`, fact: { kind: 'direction', direction: s.direction } })
+      pool.push({ text: `Una de mis calles va ${towardSide(DIRECTION_SIDE[s.direction])}.`, fact: { kind: 'direction', direction: s.direction } })
     }
   }
   for (const l of ctx.data.landmarks) {
-    if (landmarkCorners(ctx, l.id).includes(c.id)) pool.push({ text: `En una de mis manzanas está ${l.name}.`, fact: { kind: 'landmark', landmark: l.id } })
+    if (landmarkCorners(ctx, l.id).includes(c.id)) pool.push({ text: `En una de mis manzanas está ${placeInPhrase(l.name)}.`, fact: { kind: 'landmark', landmark: l.id } })
   }
   const facts: DetectiveClue[] = [
     { text: 'Estoy a una cuadra de la Av. España.', fact: { kind: 'edge' } },
@@ -89,10 +91,13 @@ export const detective: Generator = (ctx, rng, difficulty) => {
   const target = pick(rng, corners)
   // "Una de mis calles es X" y "una de mis calles está entre A y C" dicen lo mismo:
   // de cada calle se usa una sola forma (fácil: el nombre; difícil: "entre"; medio: al azar).
+  // En medio, solo UNA de sus dos calles se puede nombrar (o decir "entre qué calles está").
+  const namable = difficulty === 'medio' ? pick(rng, target.streets) : null
   const named = new Set<string>()
   const pool = shuffle(rng, cluePool(ctx, target).filter((c) => ALLOWED[difficulty].includes(c.fact.kind))).filter((c) => {
     const street = c.fact.kind === 'street' ? c.fact.street : c.fact.kind === 'between' ? c.fact.middle : null
     if (!street) return true
+    if (namable && street !== namable) return false
     if (named.has(street)) return false
     named.add(street)
     return true
@@ -115,12 +120,12 @@ export const detective: Generator = (ctx, rng, difficulty) => {
     id: `detective:${target.id}:${clues.map((c) => c.fact.kind).join('+')}`,
     type: 'detective',
     difficulty,
-    prompt: 'Detective: ¿qué esquina es? Las pistas aparecen de a una; toca la esquina cuando estés seguro.',
+    prompt: '¿Qué esquina es? Las pistas aparecen una por una. Toca la esquina cuando estés seguro.',
     clues: clues.map((c) => c.text),
     body: { mode: 'map', accept: 'corner', answer: { kind: 'corner', id: target.id } },
-    explanation: `Es la esquina ${name}: allí se cruzan ${target.streets.map((id) => inPhrase(nameOf(ctx, id))).join(' y ')}, y es la única que cumple todas las pistas.`,
+    explanation: `Es la esquina ${name}: allí se cruzan ${joinAnd(target.streets.map((id) => inPhrase(nameOf(ctx, id))))}, y es la única que cumple todas las pistas.`,
     reveal: [{ kind: 'corner', id: target.id }],
-    map: { perspective: 'classic', names: difficulty !== 'dificil', places: true },
+    map: { perspective: quizPerspective(ctx, rng), names: difficulty !== 'dificil', places: true },
     about: { streets: target.streets, landmarks: clues.flatMap((c) => (c.fact.kind === 'landmark' ? [c.fact.landmark] : [])), corners: [target.id] },
     params: { corner: target.id },
   }

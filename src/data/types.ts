@@ -110,7 +110,19 @@ export interface Landmark {
   source: Source
   /** Lugar principal: se ve también con el mapa alejado (los demás, al acercar). */
   major?: boolean
+  /**
+   * Grupo del lugar. Hoy todos son "essential" (esenciales: los 39 de la imagen).
+   * Más adelante se podrán sumar otros grupos (por ejemplo, históricos o museos) que
+   * Camila elija de referencia/lugares-candidatos.md.
+   */
+  group: LandmarkGroup
 }
+
+/** Grupos de lugares. */
+export type LandmarkGroup = 'essential'
+
+/** Nombre de cada grupo para mostrar. */
+export const LANDMARK_GROUP_LABELS: Record<LandmarkGroup, string> = { essential: 'Esenciales' }
 
 /** Lado del óvalo en la imagen. */
 export type ImageSide = 'top' | 'bottom' | 'left' | 'right'

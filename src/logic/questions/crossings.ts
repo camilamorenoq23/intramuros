@@ -1,5 +1,5 @@
 import { cornerName } from '../explore.ts'
-import { corner, cornersOf, crossStreetsAt, inPhrase, interiorCorners, nameOf, RING, streetPath, streetById, streetsOfAxis } from './facts.ts'
+import { corner, cornersOf, quizPerspective, crossStreetsAt, inPhrase, interiorCorners, nameOf, RING, streetPath, streetById, streetsOfAxis } from './facts.ts'
 import { pick, randInt, sample, shuffle } from './random.ts'
 import type { Generator, QuizContext, Rng } from './types.ts'
 
@@ -60,11 +60,11 @@ const tapCorner: Generator = (ctx, rng) => {
     id: `cruces:toca:${target.id}`,
     type: 'cruces',
     difficulty: 'medio',
-    prompt: `Toca en el mapa la esquina de ${v} con ${h}. (Los nombres están escondidos.)`,
+    prompt: `Toca en el mapa la esquina de ${v} con ${h}.`,
     body: { mode: 'map', accept: 'corner', answer: { kind: 'corner', id: target.id } },
-    explanation: `${v} y ${h} se cruzan aquí.`,
+    explanation: `Es la esquina resaltada: ahí se cruzan ${v} y ${h}.`,
     reveal: [{ kind: 'corner', id: target.id }, { kind: 'street', id: x }, { kind: 'street', id: y }],
-    map: { perspective: 'classic', names: false, places: true },
+    map: { perspective: quizPerspective(ctx, rng), names: false, places: true },
     about: { streets: [x, y], landmarks: [], corners: [target.id] },
     params: { a: x, b: y },
   }
@@ -89,11 +89,11 @@ const tapBetween: Generator = (ctx, rng) => {
     id: `cruces:toca-entre:${other}:${a.street}:${c.street}`,
     type: 'cruces',
     difficulty: 'dificil',
-    prompt: `Toca la esquina donde ${T} cruza la calle que está entre ${A} y ${C}. (Los nombres están escondidos.)`,
+    prompt: `Toca la esquina donde ${T} cruza la calle que está entre ${A} y ${C}.`,
     body: { mode: 'map', accept: 'corner', answer: { kind: 'corner', id: hits[0] } },
     explanation: `La calle entre ${A} y ${C} es ${B}; la esquina es ${inPhrase(T)} con ${B}.`,
     reveal: [{ kind: 'corner', id: hits[0] }, { kind: 'street', id: b.street }],
-    map: { perspective: 'classic', names: false, places: true },
+    map: { perspective: quizPerspective(ctx, rng), names: false, places: true },
     about: { streets: [other, b.street], landmarks: [], corners: [hits[0]] },
     params: { street: other, a: a.street, c: c.street, middle: b.street, via: s.id },
   }

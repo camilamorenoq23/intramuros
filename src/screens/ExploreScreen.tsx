@@ -14,7 +14,7 @@ import type { MapTarget } from '../logic/explore.ts'
 import {
   angleDelta, clampView, fitView, focusView, lerpView, rotateAt, zoomAt, type MapView, type Padding, type ViewLimits,
 } from '../logic/mapView.ts'
-import { normalizeDeg, northText, perspectiveLabel, perspectiveRotation, type PerspectiveId } from '../logic/perspective.ts'
+import { normalizeDeg, perspectiveLabel, rotationText, perspectiveRotation, type PerspectiveId } from '../logic/perspective.ts'
 import { buildSearchIndex } from '../logic/search.ts'
 import { useSettings } from '../logic/settingsStore.ts'
 
@@ -58,6 +58,7 @@ function pointsOf(target: MapTarget): Pt[] {
   if (target.kind === 'street') return model.labelCandidates.filter((c) => c.streetId === target.id).flatMap((c) => c.points)
   if (target.kind === 'landmark') return [model.landmarks.find((l) => l.id === target.id)!.at]
   if (target.kind === 'corner') return [model.corners.find((c) => c.id === target.id)!.at]
+  if (target.kind === 'block') return model.blocks.find((b) => b.id === target.id)!.points
   const e = model.entries.find((x) => x.id === target.id)!
   return [e.from, e.to]
 }
@@ -71,7 +72,8 @@ const sheetSnaps = (H: number) => [PEEK, Math.round(H * 0.44), Math.round(H * 0.
 function paddingFor(wide: boolean, H: number, sheetIndex: number): Padding {
   return wide
     ? { top: 64, right: 70, bottom: 16, left: CARD_WIDTH + 28 }
-    : { top: 60, right: 10, bottom: sheetSnaps(H)[Math.min(sheetIndex, 1)] + 10, left: 10 }
+    : // 30 px a los costados: ahí van las etiquetas de las entradas, que no pueden tapar el óvalo.
+      { top: 60, right: 30, bottom: sheetSnaps(H)[Math.min(sheetIndex, 1)] + 30, left: 30 }
 }
 
 /**
@@ -297,7 +299,7 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
               const live = canvas.current?.getLive() ?? view
               flyTo(clampView(zoomAt(live, at, 2), limits!))
             }}
-            onCompass={() => choosePerspective('classic')}
+            onCompass={() => choosePerspective('north')}
             compassHidden={hiddenUnderSheet(FLOAT.compass)}
           />
         )}
@@ -371,7 +373,7 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
             <button type="button" onClick={() => rotateBy(-15)} aria-label="Girar a la izquierda" title="Girar a la izquierda" className="flex h-9 w-9 items-center justify-center rounded-full text-lg hover:bg-stone-100">⟲</button>
             <input
               type="range" min={0} max={359} step={1} aria-label="Giro del mapa"
-              aria-valuetext={northText(rotation)} title={northText(rotation)}
+              aria-valuetext={rotationText(rotation, model, data.entries)} title={rotationText(rotation, model, data.entries)}
               value={Math.round(normalizeDeg(rotation))}
               onChange={(e) => rotateBy(angleDelta(rotation, Number(e.target.value)))}
               className="w-32 accent-[#1f2d4d]"

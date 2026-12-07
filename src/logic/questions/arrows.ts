@@ -95,14 +95,24 @@ const turnAt: Generator = (ctx, rng) => {
   options.push({ id: 'ambos', label: 'Hacia los dos lados' }, { id: 'ninguno', label: `No puedes doblar por ${X}` })
   const ok = sides.filter((side) => side.ok)
   const answer = ok.length === 2 ? 'ambos' : ok.length === 1 ? `hacia:${ok[0].n}` : 'ninguno'
-  const why = sides.map((side) => `hacia ${side.label}: ${flowText(ctx, segmentBetween(ctx, c.id, side.n)!)}`).join('; ')
+  // Primero lo que no se puede (con el porqué) y después lo que sí:
+  // "No puedes hacia Colón: esa cuadra de Bolívar viene de Colón hacia ti. Sí puedes hacia Gamarra."
+  const why = [...sides.filter((side) => !side.ok), ...sides.filter((side) => side.ok)]
+    .map((side) => {
+      const seg = segmentBetween(ctx, c.id, side.n)!
+      if (side.ok) return `Sí puedes hacia ${side.label}${seg.flow === 'twoway' ? ` (esa cuadra de ${X} es de doble sentido)` : ''}.`
+      return seg.flow === 'pedestrian'
+        ? `No puedes hacia ${side.label}: esa cuadra de ${X} es peatonal.`
+        : `No puedes hacia ${side.label}: esa cuadra de ${X} viene de ${side.label} hacia ti.`
+    })
+    .join(' ')
   return {
     id: `flechas:doblar:${c.id}:${x}`,
     type: 'flechas',
     difficulty: 'dificil',
     prompt: `Vas en auto por ${S} y llegas a la esquina con ${X}. ¿Hacia dónde puedes doblar por ${X}?`,
     body: { mode: 'choice', options, answer },
-    explanation: `${cap(why)}.`,
+    explanation: why,
     reveal: [{ kind: 'corner', id: c.id }, { kind: 'street', id: x }],
     about: { streets: [s, x], landmarks: [], corners: [c.id] },
     params: { corner: c.id, street: x },

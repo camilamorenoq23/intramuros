@@ -16,7 +16,7 @@ interface LadderListProps {
   /** Orden actual (ids). */
   order: string[]
   onChange: (order: string[]) => void
-  /** Rótulos de los extremos de la lista: "La de más arriba" / "La de más abajo", etc. */
+  /** Qué va al principio y qué al final: "Más cerca de la Av. Larco" / "Más cerca de El Recreo". */
   ends: [string, string]
   /** Si viene, la pregunta ya se respondió: el orden correcto. */
   answer?: string[]
@@ -37,7 +37,7 @@ function LadderList({ items, order, onChange, ends, answer }: LadderListProps) {
 
   return (
     <div>
-      <p className="mb-1 text-xs font-semibold text-stone-500">▲ Primera: {ends[0].toLowerCase()}</p>
+      <p className="mb-1 text-xs font-semibold text-stone-500">▲ Primero: {ends[0]}</p>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
           <ol className="flex flex-col gap-2">
@@ -51,7 +51,7 @@ function LadderList({ items, order, onChange, ends, answer }: LadderListProps) {
           </ol>
         </SortableContext>
       </DndContext>
-      <p className="mt-1 text-xs font-semibold text-stone-500">▼ Última: {ends[1].toLowerCase()}</p>
+      <p className="mt-1 text-xs font-semibold text-stone-500">▼ Al final: {ends[1]}</p>
     </div>
   )
 }

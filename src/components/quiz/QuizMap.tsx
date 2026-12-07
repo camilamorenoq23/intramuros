@@ -1,18 +1,21 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as data from '../../data/index.ts'
-import type { CityMapModel } from '../../logic/cityMap.ts'
+import type { CityMapModel, Pt } from '../../logic/cityMap.ts'
 import type { MapTarget } from '../../logic/explore.ts'
-import { fitView, toScreen, type MapView, type ViewLimits } from '../../logic/mapView.ts'
+import { pickBlock, pickCorner, pickStreet } from '../../logic/hitTest.ts'
+import { fitView, fromScreen, toScreen, type MapView, type ViewLimits } from '../../logic/mapView.ts'
 import { perspectiveRotation, type PerspectiveId } from '../../logic/perspective.ts'
+import { quizMapView, quizReserved } from '../../logic/quizMap.ts'
 import MapCanvas, { type MapCanvasApi } from '../MapCanvas.tsx'
 import type { ScreenRect } from '../mapOverlay.tsx'
 import { Mark } from './Mark.tsx'
 
-// Mapa de las preguntas (Fase 3). Es el mismo mapa de Explorar, con tres diferencias:
-// - la perspectiva la decide la pregunta (no se cambia desde aquí);
-// - los nombres de las calles se pueden esconder (para no regalar la respuesta);
-// - un toque no abre un panel: avisa a la pregunta qué se tocó.
-// Puede mostrar SOLO algunos nombres (por ejemplo, las calles de una Escalera ya respondida).
+// Mapa de las preguntas (Fase 3). Es el mismo mapa de Explorar, con estas diferencias:
+// - la perspectiva la decide la pregunta (siempre una entrada);
+// - los nombres de las calles y los íconos se pueden esconder (para no regalar la respuesta);
+// - un toque no abre un panel: le avisa a la pregunta qué se tocó, y solo cuenta la clase
+//   de cosa que pide (esquina, calle o manzana);
+// - puede resaltar varias cosas a la vez (la respuesta) y marcar con ✗ dónde tocaste mal.
 
 const NONE: ReadonlySet<string> = new Set()
 
@@ -25,16 +28,18 @@ interface QuizMapProps {
   places: boolean
   /** Si viene, solo se ven los nombres de estas calles. */
   onlyNames?: string[]
-  /** Lo resaltado (lo que la persona tocó o, al responder, la respuesta correcta). */
+  /** Lo que la persona tocó (todavía sin comprobar). */
   selection: MapTarget | null
-  /** Lo que la persona tocó y estaba mal: se marca con una ✗ roja. */
-  missed?: MapTarget | null
-  /** Zonas tapadas por la tarjeta de la pregunta (ahí no van nombres). */
-  covered?: ScreenRect[]
-  onTap?: (target: MapTarget | null) => void
+  /** Lo que se resalta (al responder, la respuesta; en Ubícalo fácil, la calle). */
+  highlights?: MapTarget[]
+  /** Dónde tocó la persona si se equivocó (se marca con una ✗ roja). */
+  missedAt?: Pt | null
+  /** Qué se puede tocar; sin esto, tocar no hace nada. */
+  accept?: 'corner' | 'street' | 'block'
+  onTap?: (target: MapTarget, at: Pt) => void
 }
 
-function QuizMap({ model, perspective, names, places, onlyNames, selection, missed, covered = [], onTap }: QuizMapProps) {
+function QuizMap({ model, perspective, names, places, onlyNames, selection, highlights, missedAt, accept, onTap }: QuizMapProps) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<MapCanvasApi>(null)
   const [view, setView] = useState<MapView | null>(null)
@@ -46,7 +51,7 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, miss
     if (!el) return
     const measure = () => {
       const [w, h] = [el.clientWidth, el.clientHeight]
-      setView((v) => (v && v.width === w && v.height === h ? v : fitView(model.ovalExtent, rotation, w, h, 12)))
+      setView((v) => (v && v.width === w && v.height === h && v.rotationDeg === rotation ? v : quizMapView(model, rotation, w, h)))
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -68,16 +73,19 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, miss
     }
   }, [model, W, H])
 
-  const reserved: ScreenRect[] = useMemo(
-    () => [{ x: W - 60, y: 0, width: 60, height: 60 }, { x: W - 200, y: H - 22, width: 200, height: 22 }, ...covered],
-    [W, H, covered],
-  )
+  const reserved: ScreenRect[] = useMemo(() => quizReserved(W, H), [W, H])
   const free: ScreenRect = useMemo(() => ({ x: 0, y: 0, width: W, height: H }), [W, H])
-  const missedAt =
-    missed?.kind === 'corner' ? model.corners.find((c) => c.id === missed.id)?.at
-    : missed?.kind === 'landmark' ? model.landmarks.find((l) => l.id === missed.id)?.at
-    : undefined
   const only = useMemo(() => (onlyNames ? new Set(onlyNames) : undefined), [onlyNames])
+
+  // Qué se tocó, según lo que pide la pregunta. Se recuerda también el punto (para la ✗).
+  const tapPoint = useRef<Pt | null>(null)
+  const pickTap = (v: MapView, at: Pt): MapTarget | null => {
+    tapPoint.current = fromScreen(v, at)
+    if (accept === 'corner') return pickCorner(model, v, at)
+    if (accept === 'street') return pickStreet(model, v, at)
+    if (accept === 'block') return pickBlock(model, v, at)
+    return null
+  }
 
   return (
     <div ref={box} className="relative h-full w-full overflow-hidden bg-[#f4ecdf]">
@@ -85,22 +93,23 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, miss
         <MapCanvas
           model={model} streets={data.streets} view={view} limits={limits}
           layers={{ names, arrows: true, places, buildings: true, context: true, traffic: false }}
-          ghost={false} revealed={NONE} onlyNames={only}
+          ghost={false} revealed={NONE} onlyNames={only} highlights={highlights}
           selection={selection} reserved={reserved} free={free} apiRef={canvas}
+          pickTap={pickTap}
           onCommit={(next) => setView(next)}
-          onTap={(t) => onTap?.(t)}
+          onTap={(t) => t && tapPoint.current && onTap?.(t, tapPoint.current)}
           onReveal={() => {}}
           onDoubleTap={() => {}}
-          onCompass={() => setView(fitView(model.ovalExtent, rotation, W, H, 12))}
+          onCompass={() => setView(quizMapView(model, rotation, W, H))}
         />
       )}
       {view && missedAt && (() => {
-        // (Maqueta: la marca se ubica con la cámara asentada; mientras se arrastra no la sigue.)
+        // La marca se ubica con la cámara asentada; mientras arrastras el mapa, espera a que sueltes.
         const s = toScreen(view, missedAt)
         return (
           <span
             className="pointer-events-none absolute z-10 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-rose-600 text-white shadow"
-            style={{ left: s.x, top: s.y }} role="img" aria-label="Tu respuesta"
+            style={{ left: s.x, top: s.y }} role="img" aria-label="Donde tocaste"
           >
             <Mark ok={false} />
           </span>

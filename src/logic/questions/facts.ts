@@ -1,7 +1,12 @@
-import type { Intersection, Segment, Street } from '../../data/types.ts'
+import type { ImageSide, Intersection, Segment, Street } from '../../data/types.ts'
 import type { Pt } from '../cityMap.ts'
 import { orderedSegments } from '../explore.ts'
-import type { QuizContext } from './types.ts'
+import type { PerspectiveId } from '../perspective.ts'
+import { pick } from './random.ts'
+import type { QuizContext, Rng } from './types.ts'
+
+export { joinAnd } from '../describe.ts'
+export { leftIsLower } from '../perspective.ts'
 
 // Consultas al grafo que usan los generadores de preguntas.
 // Todas leen los datos tal como están (calles, esquinas, cuadras, lugares, entradas).
@@ -23,7 +28,44 @@ export function inPhrase(name: string): string {
   return name
 }
 
-/** Calles de un eje ordenadas (horizontales de arriba hacia abajo y verticales de izquierda a derecha, en la vista clásica). */
+// ── Lados del óvalo (no cambian al girar el mapa) ────────────────
+// Regla de la app: nunca "arriba/abajo/izquierda/derecha" sin decir desde qué entrada.
+// Para sentidos y orden se nombran los lados del óvalo.
+
+/** Nombre de cada lado del óvalo: "el lado de Larco", "el lado de El Recreo"… */
+export const SIDE_NAME: Record<ImageSide, string> = { top: 'Larco', bottom: 'El Recreo', left: 'Moche', right: 'Mansiche' }
+
+/** Cómo se nombra lo que está "más cerca" de cada lado: "la Av. Larco", "El Recreo"… */
+export const SIDE_PLACE: Record<ImageSide, string> = { top: 'la Av. Larco', bottom: 'El Recreo', left: 'la Av. Moche', right: 'la Av. Mansiche' }
+
+/**
+ * Entre qué lados se ORDENAN las calles de un eje: [lado de los números de orden menores,
+ * lado de los mayores]. Las horizontales se suceden de Larco a El Recreo; las verticales,
+ * de Moche a Mansiche.
+ */
+export const AXIS_ENDS: Record<'horizontal' | 'vertical', [ImageSide, ImageSide]> = { horizontal: ['top', 'bottom'], vertical: ['left', 'right'] }
+
+/** Hacia qué lado del óvalo va el tránsito de una calle de un solo sentido. */
+export const DIRECTION_SIDE = { up: 'top', down: 'bottom', left: 'left', right: 'right' } as const satisfies Record<string, ImageSide>
+
+/** "hacia el lado de Mansiche". */
+export const towardSide = (side: ImageSide) => `hacia el lado de ${SIDE_NAME[side]}`
+
+/**
+ * Una entrada al azar para mirar el mapa de una pregunta. Si se pasa un eje, se eligen
+ * entradas desde donde esas calles se ven de frente, una al lado de la otra (para
+ * ordenar verticales conviene entrar por Larco o por el lado de El Recreo).
+ */
+export function quizPerspective(ctx: QuizContext, rng: Rng, across?: 'horizontal' | 'vertical'): PerspectiveId {
+  const sides: ImageSide[] = across === 'vertical' ? ['top', 'bottom'] : across === 'horizontal' ? ['left', 'right'] : ['top', 'bottom', 'left', 'right']
+  return `entry:${pick(rng, ctx.data.entries.filter((e) => sides.includes(e.side))).id}`
+}
+
+/** Qué significa "a tu izquierda" (se explica una sola vez, junto al enunciado). */
+export const LEFT_HINT = (street: string) =>
+  `"A tu izquierda" es del lado izquierdo de la calle por la que avanzas (${street}), mirando hacia el centro.`
+
+/** Calles de un eje ordenadas por su número de orden (de Larco a El Recreo, o de Moche a Mansiche). */
 export function streetsOfAxis(ctx: QuizContext, axis: 'horizontal' | 'vertical'): Street[] {
   return ctx.data.streets.filter((s) => s.axis === axis).sort((a, b) => a.order - b.order)
 }
@@ -64,6 +106,12 @@ export function segmentBetween(ctx: QuizContext, a: string, b: string): Segment 
 export function canDriveFrom(seg: Segment, from: string): boolean {
   if (seg.flow === 'pedestrian') return false
   return seg.flow === 'twoway' || seg.from === from
+}
+
+/** Manzana (id de model.blocks) de un lugar, si está dentro de una. */
+export function landmarkBlock(ctx: QuizContext, landmarkId: string): string | undefined {
+  const ids = landmarkCorners(ctx, landmarkId).join()
+  return ids ? ctx.model.blocks.find((b) => b.cornerIds.join() === ids)?.id : undefined
 }
 
 /** Esquinas de la manzana de un lugar (las de su cuadrilátero en el grafo). */
@@ -110,8 +158,8 @@ export function entryFrame(ctx: QuizContext, entryId: string): EntryFrame {
 
 /**
  * De qué lado de una calle queda la manzana de un lugar, solo con los datos:
- * "lower" = del lado de las calles con número de orden menor (arriba o a la izquierda en
- * la vista clásica), "higher" = del otro lado. null si su manzana no deja claro el lado.
+ * "lower" = del lado de las calles con número de orden menor (hacia Larco o hacia Moche),
+ * "higher" = del otro lado. null si su manzana no deja claro el lado.
  */
 export function blockSide(ctx: QuizContext, landmarkId: string, streetId: string): 'lower' | 'higher' | null {
   const s = streetById(ctx, streetId)
@@ -123,8 +171,6 @@ export function blockSide(ctx: QuizContext, landmarkId: string, streetId: string
   return null
 }
 
-/** Al entrar por este lado del óvalo, ¿tu izquierda es el lado de los números de orden menores? */
-export const leftIsLower = (side: 'top' | 'bottom' | 'left' | 'right') => side === 'bottom' || side === 'left'
 
 /**
  * Distancia lateral (metros) de un punto a la línea por la que avanzas:

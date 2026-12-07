@@ -64,10 +64,12 @@ export interface OverlayLayout {
   /** Dónde quedó cada nombre de calle (sirve para tocar los espacios en blanco). */
   nameBoxes: { streetId: string; box: Box }[]
   edgeChips: EdgeChip[]
+  /** Dónde quedó el nombre de cada entrada escrito sobre su avenida (para las pruebas). */
+  entryBoxes: { entryId: string; box: Box }[]
 }
 
 // ── Espacios ocupados (para que nada se encime) ───────────────────
-function boxesOverlap(a: Box, b: Box): boolean {
+export function boxesOverlap(a: Box, b: Box): boolean {
   // Prueba de los ejes separadores: si en algún eje no se tocan, no se encuentran.
   const axes = [a.angle, a.angle + Math.PI / 2, b.angle, b.angle + Math.PI / 2]
   for (const t of axes) {
@@ -200,10 +202,14 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
   // ── Nombres de las entradas (avenidas de afuera) ────────────────
   const entryLabels: ReactNode[] = []
   const edgeChips: EdgeChip[] = []
+  const entryBoxes: OverlayLayout['entryBoxes'] = []
   const entryFont = streetFont * 0.85
   // Lo que una etiqueta del borde NUNCA puede tapar: botones, panel y otras etiquetas.
   const hard = new Occupancy()
   for (const r of o.reserved) hard.add({ cx: r.x + r.width / 2, cy: r.y + r.height / 2, hw: r.width / 2, hh: r.height / 2, angle: 0 })
+  // Ningún nombre de entrada puede quedar encima del óvalo (taparía calles de adentro).
+  const oval = model.ovalExtent.map(S)
+  const onOval = (box: Box) => boxPoints(box).some((p) => pointInPolygon(p, oval))
   for (const e of model.entries) {
     const [a, b] = [S(e.from), S(e.to)]
     const len = dist(a, b)
@@ -221,7 +227,7 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
       const box: Box = { cx: at.x, cy: at.y, hw: textLen / 2, hh: entryFont * 0.6, angle: (angleDeg * Math.PI) / 180 }
       // El nombre tiene que caber entero en la parte libre de la pantalla.
       const fits = [{ x: at.x - ux, y: at.y - uy }, { x: at.x + ux, y: at.y + uy }].every((p) => inside(p, o.free, 4) && inView(p, 4))
-      if (fits && !occupied.collides(box)) {
+      if (fits && !occupied.collides(box) && !onOval(box)) {
         placed = { at, box }
         break
       }
@@ -231,7 +237,13 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
       // (aunque su esquina quede fuera o debajo del panel); acercado, solo las que tienen
       // su esquina a la vista, para no llenar de etiquetas la calle que estás mirando.
       const rawChip = edgeChipFor(e.id, e.name, a, b, o.free, view.scale < ALL_PLACES_SCALE)
-      const chip = rawChip && placeEdgeChip(rawChip, o.free, [hard, textsOnly, occupied])
+      // Si con el nombre completo no cabe en ningún borde, se prueba el nombre corto
+      // ("Unión" en vez de "Jr. Unión"): la flecha ya dice que es una entrada.
+      const shortName = e.name.replace(/^(Av|Jr)\.\s*/, '')
+      const chip =
+        rawChip &&
+        (placeEdgeChip(rawChip, o.free, [hard, textsOnly, occupied], onOval) ??
+          (shortName !== e.name ? placeEdgeChip({ ...rawChip, name: shortName }, o.free, [hard, textsOnly, occupied], onOval) : null))
       if (chip) {
         const [hw, hh] = chipHalfSize(chip)
         const chipBox: Box = { cx: chip.x, cy: chip.y, hw: hw + 2, hh: hh + 2, angle: 0 }
@@ -243,6 +255,7 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
       continue
     }
     const { at, box } = placed
+    entryBoxes.push({ entryId: e.id, box })
     occupied.add(box)
     textsOnly.add(box)
     hard.add(box)
@@ -557,6 +570,7 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
     ),
     nameBoxes,
     edgeChips,
+    entryBoxes,
   }
 }
 
@@ -633,7 +647,7 @@ function edgeChipFor(entryId: string, name: string, a: Pt, b: Pt, free: ScreenRe
  * botones, panel ni otras etiquetas. Si su borde está lleno, prueba los otros bordes
  * (la flecha sigue apuntando hacia la entrada). Devuelve null solo en pantallas diminutas.
  */
-function placeEdgeChip(chip: EdgeChip, free: ScreenRect, levels: Occupancy[]): EdgeChip | null {
+function placeEdgeChip(chip: EdgeChip, free: ScreenRect, levels: Occupancy[], blocked: (box: Box) => boolean): EdgeChip | null {
   const margin = 4
   const center = { x: free.x + free.width / 2, y: free.y + free.height / 2 }
   // Los 4 bordes: primero el suyo, después los demás, del más cercano al más lejano.
@@ -675,13 +689,26 @@ function placeEdgeChip(chip: EdgeChip, free: ScreenRect, levels: Occupancy[]): E
               ? { ...chip, vertical: true, x: across, y: pos }
               : { ...chip, vertical: false, x: pos, y: across }
             const box: Box = { cx: moved.x, cy: moved.y, hw: hw + 2, hh: hh + 2, angle: 0 }
-            if (levels.slice(0, level).every((occ) => !occ.collides(box))) return moved
+            if (!blocked(box) && levels.slice(0, level).every((occ) => !occ.collides(box))) return moved
           }
         }
       }
     }
   }
   return null
+}
+
+/** Puntos de control de un rectángulo (girado): centro, esquinas y medios de los lados. */
+function boxPoints(box: Box): Pt[] {
+  const [c, sn] = [Math.cos(box.angle), Math.sin(box.angle)]
+  const out: Pt[] = []
+  for (const fx of [-1, 0, 1]) {
+    for (const fy of [-1, 0, 1]) {
+      const [dx, dy] = [fx * box.hw, fy * box.hh]
+      out.push({ x: box.cx + dx * c - dy * sn, y: box.cy + dx * sn + dy * c })
+    }
+  }
+  return out
 }
 
 /** Distancia de un punto a un segmento (en las mismas unidades). */

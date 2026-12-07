@@ -61,6 +61,13 @@ interface MapCanvasProps {
   compassHidden?: boolean
   /** Si viene, solo se escriben los nombres de estas calles. */
   onlyNames?: ReadonlySet<string>
+  /** Más cosas resaltadas además de la selección (las respuestas de las preguntas). */
+  highlights?: MapTarget[]
+  /**
+   * Si viene, decide qué se tocó (las preguntas aceptan solo esquinas, solo calles o solo
+   * manzanas). Recibe la cámara y el punto tocado en la pantalla.
+   */
+  pickTap?: (view: MapView, at: Pt) => MapTarget | null
 }
 
 const TAP_MOVE = 8 // px que el dedo puede moverse y seguir contando como "toque"
@@ -239,10 +246,14 @@ function MapCanvas(props: MapCanvasProps) {
           return
         }
       }
-      p.onTap(pickTarget(p.model, live.current, at, {
-        icons: p.layers.places,
-        selectedLandmarkId: p.selection?.kind === 'landmark' ? p.selection.id : undefined,
-      }))
+      p.onTap(
+        p.pickTap
+          ? p.pickTap(live.current, at)
+          : pickTarget(p.model, live.current, at, {
+              icons: p.layers.places,
+              selectedLandmarkId: p.selection?.kind === 'landmark' ? p.selection.id : undefined,
+            }),
+      )
       return
     }
     if (g.moved) p.onCommit(live.current, { rotated: g.rotated })
@@ -295,6 +306,7 @@ function MapCanvas(props: MapCanvasProps) {
       <svg width={width} height={height} style={layer} aria-hidden="true">
         <g ref={baseGroup} transform={`matrix(${worldMatrix(view).join(' ')})`}>
           <BaseShapes model={model} scale={view.scale} zoomedIn={zoomedIn} buildings={layers.buildings} context={layers.context} />
+          {props.highlights?.map((t) => <Highlight key={`${t.kind}-${t.id}`} model={model} target={t} scale={view.scale} />)}
           <Highlight model={model} target={selection} scale={view.scale} />
         </g>
       </svg>
@@ -325,7 +337,7 @@ function MapCanvas(props: MapCanvasProps) {
         type="button" data-ui onClick={() => latest.current.onCompass()}
         className={`absolute right-2 top-2 rounded-full drop-shadow transition-opacity ${props.compassHidden ? 'pointer-events-none opacity-0' : ''}`}
         aria-hidden={props.compassHidden || undefined} tabIndex={props.compassHidden ? -1 : undefined}
-        title="Volver a la vista clásica" aria-label="Brújula: volver a la vista clásica"
+        title="Volver a Norte arriba" aria-label="Brújula: volver a Norte arriba"
       >
         <svg viewBox="-30 -30 60 60" className="h-12 w-12">
           <circle r={28} fill="#ffffff" fillOpacity={0.92} stroke="#a8a29e" strokeWidth={1.5} />

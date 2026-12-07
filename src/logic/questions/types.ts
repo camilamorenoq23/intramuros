@@ -6,11 +6,11 @@ import type { PerspectiveId } from '../perspective.ts'
 // Cada pregunta la arma un "generador" a partir del grafo (calles, esquinas, cuadras,
 // lugares y entradas); ninguna está escrita a mano.
 
-export type QuestionType = 'escalera' | 'cruces' | 'flechas' | 'quien-soy' | 'verdadero-falso' | 'detective' | 'brujula'
+export type QuestionType = 'escalera' | 'cruces' | 'flechas' | 'quien-soy' | 'verdadero-falso' | 'detective' | 'brujula' | 'ubicalo'
 
 export type Difficulty = 'facil' | 'medio' | 'dificil'
 
-export const QUESTION_TYPES: QuestionType[] = ['escalera', 'cruces', 'flechas', 'quien-soy', 'verdadero-falso', 'detective', 'brujula']
+export const QUESTION_TYPES: QuestionType[] = ['escalera', 'cruces', 'flechas', 'quien-soy', 'verdadero-falso', 'detective', 'brujula', 'ubicalo']
 
 export const TYPE_LABELS: Record<QuestionType, string> = {
   escalera: 'Escalera',
@@ -20,6 +20,19 @@ export const TYPE_LABELS: Record<QuestionType, string> = {
   'verdadero-falso': 'Verdadero o falso',
   detective: 'Detective',
   brujula: 'Brújula',
+  ubicalo: 'Ubícalo',
+}
+
+/** Qué se practica con cada tipo (para el menú de "Practicar"). */
+export const TYPE_DESCRIPTIONS: Record<QuestionType, string> = {
+  escalera: 'Ordena calles paralelas arrastrándolas.',
+  cruces: 'Qué calle cruza a otra, y tocar esquinas en el mapa.',
+  flechas: 'Sentidos del tránsito: hacia dónde van los autos.',
+  'quien-soy': 'Adivina un lugar con pistas.',
+  'verdadero-falso': 'Frases sobre el centro: ¿son verdad?',
+  detective: 'Descubre una esquina con pistas: con menos pistas, más puntos.',
+  brujula: 'Izquierda y derecha al entrar por una avenida.',
+  ubicalo: 'Reconoce calles y manzanas en el mapa.',
 }
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = { facil: 'Fácil', medio: 'Medio', dificil: 'Difícil' }
@@ -35,10 +48,13 @@ export type QuestionBody =
   | { mode: 'choice'; options: Option[]; answer: string }
   /** Verdadero o falso. */
   | { mode: 'truefalse'; answer: boolean }
-  /** Ordenar arrastrando (items vienen mezclados; answer = ids en el orden correcto). */
-  | { mode: 'order'; items: Option[]; answer: string[] }
-  /** Tocar el mapa (una esquina o un lugar). */
-  | { mode: 'map'; accept: 'corner' | 'landmark'; answer: MapTarget }
+  /**
+   * Ordenar arrastrando (items vienen mezclados; answer = ids en el orden correcto).
+   * ends = qué va al principio y qué al final de la lista ("Más cerca de la Av. Larco"…).
+   */
+  | { mode: 'order'; items: Option[]; answer: string[]; ends: [string, string] }
+  /** Tocar el mapa: una esquina, una calle o una manzana. */
+  | { mode: 'map'; accept: 'corner' | 'street' | 'block'; answer: MapTarget }
 
 /** Una respuesta de la persona, según el modo. */
 export type Answer = string | boolean | string[] | MapTarget
@@ -52,18 +68,22 @@ export interface Question {
   type: QuestionType
   difficulty: Difficulty
   prompt: string
-  /** Detective: pistas que se revelan de a una. */
+  /** Detective: pistas que se revelan una por una. */
   clues?: string[]
   body: QuestionBody
+  /** Aclaración corta que acompaña al enunciado (por ejemplo, qué es "a tu izquierda"). */
+  hint?: string
   /** Explicación corta que se muestra después de responder. */
   explanation: string
   /** Lo que el mapa resalta al responder. */
   reveal: MapTarget[]
   /**
    * Cómo se ve el mapa MIENTRAS se responde: perspectiva, ¿con nombres de calles?, ¿con
-   * íconos de lugares? (se apagan cuando regalarían la respuesta). Al responder, todo se ve.
+   * íconos de lugares? (se apagan cuando regalarían la respuesta), y algo resaltado desde
+   * el principio (Ubícalo fácil: la calle cuyo nombre hay que elegir). Al responder, todo se ve.
+   * La perspectiva siempre es una entrada: con "Norte arriba" las calles quedan en diagonal.
    */
-  map?: { perspective: PerspectiveId; names: boolean; places: boolean }
+  map?: { perspective: PerspectiveId; names: boolean; places: boolean; highlight?: MapTarget }
   /** De qué trata: calles, lugares y esquinas (para el progreso por tema en la Fase 5). */
   about: { streets: string[]; landmarks: string[]; corners: string[] }
   /** Datos con los que se generó (las pruebas los usan para comprobarla por otro camino). */

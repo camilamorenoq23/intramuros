@@ -3,6 +3,7 @@ import { compass } from './compass.ts'
 import { crossings } from './crossings.ts'
 import { detective } from './detective.ts'
 import { ladder } from './ladder.ts'
+import { locate } from './locate.ts'
 import { createRng, shuffle } from './random.ts'
 import { trueFalse } from './trueFalse.ts'
 import { QUESTION_TYPES, type Answer, type Difficulty, type Generator, type Question, type QuestionType, type QuizContext, type Rng } from './types.ts'
@@ -18,6 +19,7 @@ export const GENERATORS: Record<QuestionType, Generator> = {
   'verdadero-falso': trueFalse,
   detective,
   brujula: compass,
+  ubicalo: locate,
 }
 
 /**
@@ -32,27 +34,41 @@ export function generate(ctx: QuizContext, rng: Rng, type: QuestionType, difficu
   return null
 }
 
-/** Nivel de una ronda: cuántas preguntas de cada dificultad trae (10 en total). */
-export type SessionLevel = Difficulty
+/** Nivel de una ronda: una sola dificultad o "mezcla" (de fácil a difícil). */
+export type SessionLevel = Difficulty | 'mezcla'
 
-export const SESSION_MIX: Record<SessionLevel, Difficulty[]> = {
-  facil: ['facil', 'facil', 'facil', 'facil', 'facil', 'facil', 'facil', 'medio', 'medio', 'medio'],
-  medio: ['facil', 'facil', 'medio', 'medio', 'medio', 'medio', 'medio', 'medio', 'dificil', 'dificil'],
-  dificil: ['medio', 'medio', 'medio', 'dificil', 'dificil', 'dificil', 'dificil', 'dificil', 'dificil', 'dificil'],
-}
+export const LEVEL_LABELS: Record<SessionLevel, string> = { facil: 'Fácil', medio: 'Medio', dificil: 'Difícil', mezcla: 'Mezcla' }
 
 export const SESSION_SIZE = 10
 
+/** Dificultad de cada una de las 10 preguntas según el nivel. */
+export const SESSION_MIX: Record<SessionLevel, Difficulty[]> = {
+  facil: Array(SESSION_SIZE).fill('facil'),
+  medio: Array(SESSION_SIZE).fill('medio'),
+  dificil: Array(SESSION_SIZE).fill('dificil'),
+  mezcla: ['facil', 'facil', 'facil', 'medio', 'medio', 'medio', 'medio', 'dificil', 'dificil', 'dificil'],
+}
+
+/** Qué se practica: una ronda mezclada (todos los tipos) o un solo tipo. */
+export interface SessionConfig {
+  type: QuestionType | 'mezcla'
+  level: SessionLevel
+}
+
 /**
- * Una ronda de 10 preguntas mezcladas: los 7 tipos aparecen al menos una vez,
- * van de más fácil a más difícil y no se repite ninguna pregunta.
+ * Una ronda de 10 preguntas. Mezclada: los 8 tipos aparecen al menos una vez (y 2 se
+ * repiten). De un tipo: 10 de ese tipo. Nunca se repite una pregunta, y en "mezcla" van
+ * de más fácil a más difícil.
  */
-export function buildSession(ctx: QuizContext, seed: number, level: SessionLevel = 'medio'): Question[] {
+export function buildSession(ctx: QuizContext, seed: number, config: SessionConfig = { type: 'mezcla', level: 'mezcla' }): Question[] {
   const rng = createRng(seed)
-  const types = [...shuffle(rng, QUESTION_TYPES), ...shuffle(rng, QUESTION_TYPES).slice(0, SESSION_SIZE - QUESTION_TYPES.length)]
+  const types: QuestionType[] =
+    config.type === 'mezcla'
+      ? [...shuffle(rng, QUESTION_TYPES), ...shuffle(rng, QUESTION_TYPES).slice(0, SESSION_SIZE - QUESTION_TYPES.length)]
+      : Array(SESSION_SIZE).fill(config.type)
   const questions: Question[] = []
   const used = new Set<string>()
-  SESSION_MIX[level].forEach((difficulty, i) => {
+  SESSION_MIX[config.level].forEach((difficulty, i) => {
     const q = generate(ctx, rng, types[i], difficulty, used)
     if (q) {
       used.add(q.id)
@@ -60,6 +76,17 @@ export function buildSession(ctx: QuizContext, seed: number, level: SessionLevel
     }
   })
   return questions
+}
+
+/**
+ * Puntos de una respuesta: 1 si es correcta. En Detective, además, 1 punto extra por
+ * cada pista que no necesitaste ver (con 4 pistas, acertar viendo 2 da 1 + 2 = 3).
+ */
+export function questionPoints(q: Question, correct: boolean, cluesSeen?: number): number {
+  if (!correct) return 0
+  if (!q.clues) return 1
+  const seen = Math.min(Math.max(cluesSeen ?? q.clues.length, 1), q.clues.length)
+  return 1 + (q.clues.length - seen)
 }
 
 /** ¿La respuesta es correcta? */

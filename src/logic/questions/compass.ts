@@ -1,4 +1,4 @@
-import { ahead, blockSide, capitalize, entryFrame, inPhrase, landmarkAt, lateral, leftIsLower, nameOf, placeInPhrase, streetsOfAxis } from './facts.ts'
+import { ahead, blockSide, LEFT_HINT, capitalize, entryFrame, inPhrase, landmarkAt, lateral, leftIsLower, nameOf, placeInPhrase, streetsOfAxis } from './facts.ts'
 import { pick, sample, shuffle } from './random.ts'
 import type { Generator, Option, Question, QuizContext } from './types.ts'
 
@@ -40,6 +40,8 @@ export const compass: Generator = (ctx, rng, difficulty): Question | null => {
   // si los mostrara, bastaría mirar de qué lado quedan.
   const map = { perspective: `entry:${entry.id}` as const, names: false, places: false }
   const intro = `Entras por ${E} mirando hacia el centro (sigues por ${S}).`
+  // Qué es "a tu izquierda" se explica UNA vez, junto al enunciado (no en cada frase).
+  const hint = LEFT_HINT(S)
 
   if (difficulty === 'facil') {
     // Preferimos los lugares principales: son los que más se usan para orientarse.
@@ -54,9 +56,10 @@ export const compass: Generator = (ctx, rng, difficulty): Question | null => {
       difficulty,
       prompt: `${intro} ¿${capitalize(placeInPhrase(x.l.name))} te queda a la izquierda o a la derecha?`,
       body: { mode: 'choice', options: SIDE_OPTIONS, answer: side },
-      explanation: `Mirando hacia el centro desde ${E}, ${placeInPhrase(x.l.name)} queda a tu ${side}.`,
+      explanation: `Entrando por ${E}, ${placeInPhrase(x.l.name)} queda a tu ${side}.`,
       reveal: [{ kind: 'landmark', id: x.l.id }, { kind: 'entry', id: entry.id }],
       map,
+      hint,
       about: { streets: [frame.streetId], landmarks: [x.l.id], corners: [entry.intersectionId] },
       params: { entry: entry.id, landmark: x.l.id },
     }
@@ -84,6 +87,7 @@ export const compass: Generator = (ctx, rng, difficulty): Question | null => {
       explanation: `Desde ${E} sigues por ${S}: ${[leftStreet && `a tu izquierda va ${leftStreet.name}`, rightStreet && `a tu derecha va ${rightStreet.name}`].filter(Boolean).join(' y ')}.`,
       reveal: [{ kind: 'street', id: answer.id }, { kind: 'entry', id: entry.id }],
       map,
+      hint,
       about: { streets: [frame.streetId, answer.id], landmarks: [], corners: [entry.intersectionId] },
       params: { entry: entry.id, side, street: answer.id },
     }
@@ -107,6 +111,7 @@ export const compass: Generator = (ctx, rng, difficulty): Question | null => {
     explanation: `${capitalize(placeInPhrase(answer.l.name))} queda a tu ${side}; los otros tres, a tu ${otherWord}.`,
     reveal: options.map((o) => ({ kind: 'landmark' as const, id: o.id })),
     map,
+    hint,
     about: { streets: [frame.streetId], landmarks: options.map((o) => o.id), corners: [entry.intersectionId] },
     params: { entry: entry.id, side, landmark: answer.l.id },
   }

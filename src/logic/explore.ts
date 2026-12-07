@@ -20,6 +20,8 @@ export type MapTarget =
   | { kind: 'landmark'; id: string }
   | { kind: 'corner'; id: string }
   | { kind: 'entry'; id: string }
+  /** Una manzana (id de model.blocks). Solo la usan las preguntas; Explorar no la selecciona. */
+  | { kind: 'block'; id: string }
 
 // ── Nombres ────────────────────────────────────────────────────────
 

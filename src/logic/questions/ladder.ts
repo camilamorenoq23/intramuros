@@ -1,25 +1,14 @@
 import type { Street } from '../../data/types.ts'
-import { cornerAt, entryFrame, inPhrase, lateral, streetPath, streetsOfAxis } from './facts.ts'
+import { AXIS_ENDS, cornerAt, entryFrame, inPhrase, joinAnd, LEFT_HINT, lateral, quizPerspective, SIDE_NAME, SIDE_PLACE, streetPath, streetsOfAxis } from './facts.ts'
 import { pick, randInt, sample, shuffleNotSorted } from './random.ts'
 import type { Generator, Question } from './types.ts'
 
 // ESCALERA: ordenar calles paralelas arrastrándolas.
-// - Fácil: 3 calles seguidas, en la vista clásica (de arriba hacia abajo o de izquierda a derecha).
-// - Medio: 4 calles salteadas, en la vista clásica.
+// - Fácil: 3 calles seguidas, desde la más cercana a un lado del óvalo hasta la más cercana al de enfrente.
+// - Medio: 4 calles salteadas, igual.
 // - Difícil: 5 calles, de tu izquierda a tu derecha, entrando por una avenida.
-
-const AXIS_TEXT = {
-  horizontal: {
-    order: 'de arriba hacia abajo',
-    tip: 'En la vista clásica, las calles horizontales van desde el lado de la Av. Larco (arriba) hasta el de la Av. Perú (abajo).',
-  },
-  vertical: {
-    order: 'de izquierda a derecha',
-    tip: 'En la vista clásica, las calles verticales van desde el lado de la Av. Moche (izquierda) hasta el de la Av. Mansiche (derecha).',
-  },
-} as const
-
-const list = (names: string[]) => names.join(', ')
+// El mapa de la pregunta siempre se ve desde una entrada (con "Norte arriba" las calles
+// quedan en diagonal y cuesta compararlas).
 
 export const ladder: Generator = (ctx, rng, difficulty) => {
   if (difficulty === 'dificil') return fromEntry(ctx, rng, difficulty)
@@ -33,18 +22,25 @@ export const ladder: Generator = (ctx, rng, difficulty) => {
     chosen = sample(rng, all, 4).sort((a, b) => a.order - b.order)
   }
   const answer = chosen.map((s) => s.id)
-  const text = AXIS_TEXT[axis]
+  // Las calles se suceden del lado de los números menores al de los mayores.
+  const [from, to] = AXIS_ENDS[axis]
   const q: Question = {
     id: `escalera:${axis}:${answer.join('+')}`,
     type: 'escalera',
     difficulty,
-    prompt: `Ordena estas calles ${text.order}, como se ven en la vista clásica del mapa.`,
-    body: { mode: 'order', items: shuffleNotSorted(rng, chosen).map((s) => ({ id: s.id, label: s.name })), answer },
-    explanation: `${text.order[0].toUpperCase()}${text.order.slice(1)}: ${list(chosen.map((s) => s.name))}. ${text.tip}`,
+    prompt: `Ordena estas calles desde la más cercana a ${SIDE_PLACE[from]} hasta la más cercana a ${SIDE_PLACE[to]}.`,
+    body: {
+      mode: 'order',
+      items: shuffleNotSorted(rng, chosen).map((s) => ({ id: s.id, label: s.name })),
+      answer,
+      ends: [`Más cerca de ${SIDE_PLACE[from]}`, `Más cerca de ${SIDE_PLACE[to]}`],
+    },
+    explanation: `Desde el lado de ${SIDE_NAME[from]} hasta el de ${SIDE_NAME[to]}: ${joinAnd(chosen.map((s) => s.name))}.`,
     reveal: answer.map((id) => ({ kind: 'street', id })),
-    map: { perspective: 'classic', names: false, places: true },
+    // Se mira desde una entrada donde estas calles se ven de frente, una al lado de la otra.
+    map: { perspective: quizPerspective(ctx, rng, axis), names: false, places: true },
     about: { streets: answer, landmarks: [], corners: [] },
-    params: { axis, perspective: 'classic' },
+    params: { axis },
   }
   return q
 }
@@ -71,8 +67,14 @@ const fromEntry: Generator = (ctx, rng) => {
     type: 'escalera',
     difficulty: 'dificil',
     prompt: `Entras por ${entryText} mirando hacia el centro. Ordena estas calles desde la que te queda más a la izquierda hasta la que te queda más a la derecha.`,
-    body: { mode: 'order', items: shuffleNotSorted(rng, chosen.map((c) => c.s)).map((s) => ({ id: s.id, label: s.name })), answer },
-    explanation: `Entrando por ${entryText} sigues por ${own.name}. De izquierda a derecha: ${list(chosen.map((c) => c.s.name))}.`,
+    body: {
+      mode: 'order',
+      items: shuffleNotSorted(rng, chosen.map((c) => c.s)).map((s) => ({ id: s.id, label: s.name })),
+      answer,
+      ends: ['Más a tu izquierda', 'Más a tu derecha'],
+    },
+    hint: LEFT_HINT(own.name),
+    explanation: `Entrando por ${entryText} sigues por ${own.name}. De izquierda a derecha: ${joinAnd(chosen.map((c) => c.s.name))}.`,
     reveal: answer.map((id) => ({ kind: 'street', id })),
     map: { perspective: `entry:${entry.id}`, names: false, places: true },
     about: { streets: answer, landmarks: [], corners: [] },

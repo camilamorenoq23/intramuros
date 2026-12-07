@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { CLASSIC_ROTATION, type PerspectiveId } from './perspective.ts'
+import { DEFAULT_PERSPECTIVE, parsePerspective, type PerspectiveId } from './perspective.ts'
 
 // Preferencias de "Explorar" que se guardan en el navegador (localStorage):
 // la última perspectiva y las capas elegidas. Así, al volver, el mapa está como
@@ -39,8 +39,9 @@ interface SettingsState {
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
-      perspective: 'classic',
-      freeRotation: CLASSIC_ROTATION,
+      // Primera visita: "Norte arriba". Después, la última perspectiva elegida.
+      perspective: DEFAULT_PERSPECTIVE,
+      freeRotation: 0,
       layers: DEFAULT_LAYERS,
       setPerspective: (perspective) => set({ perspective }),
       setFreeRotation: (freeRotation) => set({ perspective: 'free', freeRotation }),
@@ -51,8 +52,8 @@ export const useSettings = create<SettingsState>()(
       // Si en el futuro se agrega una capa nueva, se completa con su valor por defecto.
       merge: (saved, current) => {
         const s = (saved ?? {}) as Partial<SettingsState>
-        // "image" era el nombre viejo de la vista clásica (antes de la Fase 3).
-        const perspective = (s.perspective as string) === 'image' ? 'classic' : s.perspective
+        // La antigua "Vista clásica" ("classic" o "image") ya no existe: pasa a "Norte arriba".
+        const perspective = parsePerspective(s.perspective as string | undefined)
         return { ...current, ...s, ...(perspective && { perspective }), layers: { ...DEFAULT_LAYERS, ...s.layers } }
       },
     },

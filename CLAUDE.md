@@ -3,7 +3,9 @@ Web responsive para memorizar el Centro Histórico de Trujillo (dentro del óval
 
 ## App pública (reglas desde el cierre de la Fase 2)
 Intramuros es PÚBLICA: Camila compartirá el link para que otras personas aprendan.
-- Ningún texto de la interfaz menciona "mi imagen", "tu imagen" ni a Camila. La imagen de referencia es privada y solo sirve para verificar. La orientación de la imagen se llama "Vista clásica" (URL `#explorar/perspectiva/clasica`).
+- Ningún texto de la interfaz menciona "mi imagen", "tu imagen" ni a Camila. La imagen de referencia es privada y solo sirve para verificar.
+- Perspectivas (Paso F): "Norte arriba", las 8 entradas y el giro libre. NO existe "Vista clásica" (los enlaces viejos `clasica`/`imagen` llevan a "Norte arriba"). Primera visita: "Norte arriba"; después, la última elegida. La brújula vuelve a "Norte arriba".
+- Ningún texto de la interfaz usa arriba, abajo, izquierda o derecha sin decir desde qué entrada. Para sentidos y orden se usan los lados del óvalo, que no cambian al girar: las calles verticales van "hacia el lado de Larco" o "hacia el lado de El Recreo"; las horizontales, "hacia el lado de Moche" o "hacia el lado de Mansiche".
 - "Verificar" es herramienta interna: sin botón en la portada, solo escribiendo `#verificar`.
 - El progreso de cada persona se guarda en SU navegador (localStorage), sin cuentas, en un formato con número de versión (`version`) para poder migrarlo a cuentas en el futuro.
 - Textos neutros, en "tú", comprensibles para alguien que nunca usó la app.
@@ -35,8 +37,8 @@ ORDEN de trabajo desde ahora: 3 → 6 → 4 → 5.
 
 ## Estado actual y reglas de datos
 - Web: https://intramuros.vercel.app (se publica sola con cada push a main). Repo: github.com/camilamorenoq23/intramuros.
-- Fases 0, 1 y 2 cerradas (Fase 2 = pantalla Explorar, `#explorar`). AHORA: Paso E (pulido de la Fase 2) y Fase 3 Paso A (plan y maqueta del motor de preguntas), en commits locales SIN push; esperar OK de Camila.
-- Datos: 16 calles, 78 esquinas (x, y de la imagen + lat/lon de OSM), 141 cuadras, 39 lugares, 8 entradas, 18 dudas resueltas (ver src/data/DUDAS.md). Fase 2 agrega en geometry.ts: plazas, pasto, monumento, pileta, caminos y calzadas dobles (Av. España y Gamarra), todo de OSM.
+- Fases 0, 1 y 2 cerradas (Fase 2 = pantalla Explorar, `#explorar`). Fase 3 Paso A publicado. AHORA: Paso F (perspectivas sin "Vista clásica") y Fase 3 Paso B (ronda de verdad: `#practicar`, 8 tipos de preguntas, intentos guardados en `intramuros-progreso`, versión 1), en commit local SIN push; esperar OK de Camila.
+- Datos: 16 calles, 78 esquinas (x, y de la imagen + lat/lon de OSM), 141 cuadras, 39 lugares (todos del grupo "esenciales"; candidatos de OSM en referencia/lugares-candidatos.md, `npm run osm:candidates`, aún NO entran a la app), 8 entradas, 18 dudas resueltas (ver src/data/DUDAS.md). Fase 2 agrega en geometry.ts: plazas, pasto, monumento, pileta, caminos y calzadas dobles (Av. España y Gamarra), todo de OSM.
 - La imagen es un esquema: en el BORDE del óvalo manda OSM; en el CENTRO manda la imagen, salvo que Camila confirme otra cosa.
 - Cada dato tiene `source`: `mapa`, `osm` o `confirmado-camila`. Para ubicar un lugar manda la posición de su ÍCONO en la imagen.
 - En la imagen el norte apunta a 135° (abajo a la derecha).

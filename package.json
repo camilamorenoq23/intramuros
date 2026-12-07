@@ -12,7 +12,8 @@
     "osm:compare": "node scripts/osm-compare.ts",
     "osm:geometry": "node scripts/osm-geometry.ts",
     "capture:mapa": "node scripts/capture-map.ts",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "osm:candidates": "node scripts/osm-candidates.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

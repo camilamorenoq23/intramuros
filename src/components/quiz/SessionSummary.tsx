@@ -10,6 +10,9 @@ export interface SessionResult {
   question: Question
   answer: Answer
   correct: boolean
+  points: number
+  /** Detective: cuántas pistas viste. */
+  cluesSeen?: number
 }
 
 interface SessionSummaryProps {
@@ -22,6 +25,7 @@ interface SessionSummaryProps {
 
 function SessionSummary({ ctx, results, onReviewMistakes, onAnotherRound, onShowOnMap }: SessionSummaryProps) {
   const right = results.filter((r) => r.correct).length
+  const points = results.reduce((sum, r) => sum + r.points, 0)
   const mistakes = results.length - right
   const [onlyMistakes, setOnlyMistakes] = useState(false)
   const shown = onlyMistakes ? results.filter((r) => !r.correct) : results
@@ -36,6 +40,10 @@ function SessionSummary({ ctx, results, onReviewMistakes, onAnotherRound, onShow
           {right} <span className="text-2xl font-bold text-stone-400">de {results.length}</span>
         </p>
         <p className="mt-1 font-semibold text-stone-700">{message}</p>
+        <p className="mt-1 text-sm text-stone-600">
+          {points} {points === 1 ? 'punto' : 'puntos'}
+          {results.some((r) => r.question.clues) && ' (en Detective, cada pista que no usaste suma un punto extra)'}
+        </p>
         {/* Una barrita por pregunta: verde si acertaste, roja si no. */}
         <div className="mt-4 flex justify-center gap-1" aria-hidden="true">
           {results.map((r, i) => (
@@ -83,6 +91,7 @@ function SessionSummary({ ctx, results, onReviewMistakes, onAnotherRound, onShow
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-stone-500">
                     {n}. {TYPE_LABELS[r.question.type]} · {DIFFICULTY_LABELS[r.question.difficulty]}
+                    {r.question.clues && r.cluesSeen !== undefined && ` · ${r.cluesSeen} de ${r.question.clues.length} pistas`}
                   </p>
                   <p className={`text-sm text-stone-800 ${r.correct ? 'line-clamp-2' : ''}`}>
                     {r.question.clues ? `Pistas: ${r.question.clues.join(' · ')}` : r.question.prompt}

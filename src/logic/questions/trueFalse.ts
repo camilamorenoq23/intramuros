@@ -1,5 +1,5 @@
 import { entryOrientation } from '../perspective.ts'
-import { cornersOf, crossLabel, inPhrase, nameOf, ofPlace, RING, streetById, streetPath, streetsOfAxis } from './facts.ts'
+import { cornersOf, crossLabel, inPhrase, nameOf, ofPlace, RING, streetById, streetPath, streetsOfAxis, joinAnd } from './facts.ts'
 import { pick } from './random.ts'
 import type { Generator, Question, QuizContext, Rng } from './types.ts'
 
@@ -75,7 +75,7 @@ function blockStreet(ctx: QuizContext, rng: Rng, wantTrue: boolean): Built | nul
   return {
     statement: `La manzana ${ofPlace(l.name)} da a ${inPhrase(s.name)}.`,
     truth: wantTrue,
-    explanation: `${wantTrue ? 'Verdadero' : 'Falso'}: la manzana ${ofPlace(l.name)} da a ${l.streets.map((id) => inPhrase(nameOf(ctx, id))).join(', ')}.`,
+    explanation: `${wantTrue ? 'Verdadero' : 'Falso'}: la manzana ${ofPlace(l.name)} da a ${joinAnd(l.streets.map((id) => inPhrase(nameOf(ctx, id))))}.`,
     params: { fact: 'manzana', landmark: l.id, street: s.id },
     about: { streets: [s.id], landmarks: [l.id], corners: [] },
   }
