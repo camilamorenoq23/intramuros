@@ -12,6 +12,7 @@ import { buildCityMap } from '../logic/cityMap.ts'
 // aplicadas a las mismas 3 pantallas. No tiene botón en la app (como Verificar).
 //   #estilos                    → ficha que compara las 3 direcciones
 //   #estilos/<a|b|c>/<pantalla> → maqueta: portada, explorar o pregunta
+//   #estilos/leccion            → maqueta de la lección 1 de "Aprender" (Fase 4, Paso 4: solo el plan)
 // Las maquetas usan el mapa de verdad con los colores de cada dirección.
 
 const model = buildCityMap({ ...data, areas: data.mapAreas, buildings: data.landmarkBuildings })
@@ -25,6 +26,7 @@ interface StylesScreenProps {
 }
 
 function StylesScreen({ direction, screen }: StylesScreenProps) {
+  if (direction === 'leccion') return <LessonMock />
   const d = direction ? directionById(direction) : undefined
   if (!d) return <Sheet />
   return <Mock key={`${d.id}-${screen}`} d={d} screen={STYLE_SCREENS.includes(screen as StyleScreen) ? (screen as StyleScreen) : 'portada'} />
@@ -237,6 +239,53 @@ function QuestionMock({ d, wide }: { d: Direction; wide: boolean }) {
         </>
       )}
     </>
+  )
+}
+
+// ── Maqueta de la lección 1 de "Aprender" (con el estilo actual de la app) ──
+function LessonMock() {
+  const wide = useMediaQuery(WIDE_SCREEN)
+  const text = (
+    <div className="flex flex-col gap-3 p-4 text-[16px] leading-relaxed text-stone-800">
+      <p className="text-xs font-bold uppercase tracking-wide text-amber-800">Lección 1 de 7</p>
+      <h1 className="text-2xl font-extrabold text-stone-900">El óvalo y la muralla</h1>
+      <p>El Centro Histórico de Trujillo es todo lo que queda dentro de la <b>Av. España</b>: el óvalo resaltado en el mapa.</p>
+      <p>Esa avenida sigue el trazo de la muralla que rodeó la ciudad desde fines del siglo XVII. Por eso esta app se llama <b>Intramuros</b>: «dentro de los muros».</p>
+      <p>La Av. España es de doble sentido, y a ella llegan 8 avenidas de afuera: son las <b>portadas</b>, las puertas del óvalo.</p>
+    </div>
+  )
+  const steps = (
+    <div className="flex items-center gap-1.5 px-4" aria-label="Lección 1 de 7">
+      {Array.from({ length: 7 }, (_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i === 0 ? 'bg-amber-600' : 'bg-stone-200'}`} />)}
+    </div>
+  )
+  const action = (
+    <div className="flex gap-2 border-t border-stone-200 bg-white p-3">
+      <button type="button" className="min-h-[48px] flex-1 rounded-xl bg-[#1f2d4d] px-4 font-semibold text-white">Siguiente: 3 preguntas →</button>
+    </div>
+  )
+  const map = (
+    <QuizMap model={model} perspective="entry:av-el-ejercito" names places={false} onlyNames={['av-espana']} selection={null} highlights={[{ kind: 'street', id: 'av-espana' }]} />
+  )
+  return (
+    <main className="flex h-dvh flex-col bg-[#f4ecdf]">
+      <header className="flex items-center gap-3 border-b border-stone-300 bg-white px-3 py-2">
+        <span aria-hidden="true" className="text-lg text-amber-900">✕</span>
+        <span className="text-sm font-semibold text-stone-700">Aprender</span>
+      </header>
+      {wide ? (
+        <div className="grid min-h-0 flex-1 grid-cols-[440px_minmax(0,1fr)]">
+          <section className="flex min-h-0 flex-col bg-white pt-3">{steps}<div className="flex-1 overflow-y-auto">{text}</div>{action}</section>
+          <section className="min-h-0">{map}</section>
+        </div>
+      ) : (
+        <>
+          <section className="h-[42vh] shrink-0">{map}</section>
+          <section className="min-h-0 flex-1 overflow-y-auto bg-white pt-3">{steps}{text}</section>
+          {action}
+        </>
+      )}
+    </main>
   )
 }
 
