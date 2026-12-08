@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   carriageways,
-  contextAreas,
   contextLines,
   entries,
   footways,
   intersections,
   landmarkBuildings,
+  referencePoints,
   landmarks,
   mapAreas,
   segments,
@@ -21,7 +21,7 @@ import { fitView, readableAngle, toScreen } from './mapView.ts'
 const model = buildCityMap({
   streets, intersections, segments, landmarks, entries,
   areas: mapAreas, footways, carriageways,
-  buildings: landmarkBuildings, contextLines, contextAreas,
+  buildings: landmarkBuildings, contextLines, references: referencePoints,
 })
 
 describe('Datos de OSM para el dibujo (Fase 2)', () => {
@@ -101,10 +101,9 @@ describe('Paso B: edificios y contexto de afuera', () => {
     }
   })
 
-  it('afuera del óvalo están el Estadio Mansiche, el Coliseo Gran Chimú y la UNT', () => {
-    expect(contextAreas.map((a) => a.id).sort()).toEqual([
-      'coliseo-gran-chimu', 'estadio-mansiche', 'universidad-nacional-de-trujillo',
-    ])
+  it('afuera del óvalo siguen el Estadio Mansiche, el Coliseo Gran Chimú y la UNT (ahora como puntos de referencia)', () => {
+    const outside = referencePoints.filter((r) => !r.inside).map((r) => r.id)
+    for (const id of ['coliseo-gran-chimu', 'estadio-mansiche', 'universidad-nacional-de-trujillo']) expect(outside).toContain(id)
     expect(contextLines.length).toBeGreaterThan(100)
   })
 })

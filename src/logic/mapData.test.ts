@@ -157,8 +157,8 @@ describe('dudas', () => {
 })
 
 describe('Grupos de lugares', () => {
-  it('los 39 lugares actuales son "esenciales"', () => {
-    expect(landmarks.length).toBe(39)
+  it('los 46 lugares (Fase 4, Paso 3) son "esenciales"', () => {
+    expect(landmarks.length).toBe(46)
     expect(landmarks.every((l) => l.group === "essential")).toBe(true)
   })
 })

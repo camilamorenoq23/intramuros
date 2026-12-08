@@ -90,32 +90,95 @@ export interface Segment {
 export type LandmarkCategory =
   | 'church'
   | 'school'
+  | 'university'
   | 'square'
+  | 'walk'
   | 'shop'
+  | 'bank'
   | 'service'
   | 'culture'
+  | 'museum'
+  | 'casona'
   | 'government'
+  | 'justice'
   | 'health'
   | 'sport'
 
-/** Lugar de referencia. Su posición es la del ÍCONO en la imagen. */
-export interface Landmark {
+/**
+ * Foto de un lugar (Fase 5): siempre de Wikimedia Commons (licencia abierta y con el
+ * crédito de su autor), nunca de Google Maps.
+ */
+export interface PlacePhoto {
+  url: string
+  author: string
+  license: string
+  /** Página de la foto en Wikimedia Commons. */
+  source: string
+}
+
+/**
+ * Campos opcionales para la Fase 5 (fichas de lugares). Hoy no se ven en la app.
+ * - description: descripción con palabras propias (no copiada de Wikipedia)
+ * - photo: foto de Wikimedia Commons con su crédito
+ * - wikidata / commons: etiquetas "wikidata" y "wikimedia_commons" de OSM, si las tiene
+ */
+export interface PlaceCard {
+  description?: string
+  photo?: PlacePhoto
+  wikidata?: string
+  commons?: string
+}
+
+/**
+ * Lugar que entra a las preguntas (Fase 4, Paso 3: lista decidida por Camila).
+ * Su posición (lat, lon) y su forma salen de OSM; se genera con `npm run osm:places`
+ * (scripts/osm-places.ts). x, y = la misma posición llevada a la imagen, solo para comparar.
+ */
+export interface Landmark extends LatLon, PlaceCard {
   id: string
   name: string
   category: LandmarkCategory
-  /** Calles que rodean su manzana. */
+  /** Otros nombres con los que se lo busca (por ejemplo, "Plaza Mayor"). */
+  aliases?: string[]
+  /** Calles que rodean su manzana. Un paseo (category 'walk'): la calle y las que lo cortan. */
   streets: string[]
   x: number
   y: number
   source: Source
+  /** Elemento de OSM del que sale (por ejemplo, "way/554533410"). */
+  osmId?: string
+  /** Nombre con el que figura en OSM, si es distinto. */
+  osmName?: string
+  /** Si es una plaza: id de su área en geometry.ts, cuando no coincide con su id. */
+  areaId?: string
   /** Lugar principal: se ve también con el mapa alejado (los demás, al acercar). */
   major?: boolean
-  /**
-   * Grupo del lugar. Hoy todos son "essential" (esenciales: los 39 de la imagen).
-   * Más adelante se podrán sumar otros grupos (por ejemplo, históricos o museos) que
-   * Camila elija de referencia/lugares-candidatos.md.
-   */
+  /** Grupo del lugar (hoy todos son "essential"). */
   group: LandmarkGroup
+}
+
+/**
+ * Punto de referencia (Fase 4, Paso 3): ayuda a orientarse, pero NO entra a las preguntas.
+ * - building: edificio o terreno con su forma de OSM (estadio, centro comercial...)
+ * - wall: tramo de la antigua muralla
+ * - gate: resto de una portada de la muralla
+ * - bastion: baluarte de la muralla
+ */
+export type ReferenceKind = 'building' | 'wall' | 'gate' | 'bastion'
+
+export interface ReferencePoint extends LatLon, PlaceCard {
+  id: string
+  name: string
+  kind: ReferenceKind
+  aliases?: string[]
+  /** Contorno real (polígono cerrado), si OSM lo tiene. */
+  points?: LatLon[]
+  osmId?: string
+  osmName?: string
+  /** ¿Está dentro del óvalo (dentro de la Av. España)? */
+  inside: boolean
+  source: Source
+  note?: string
 }
 
 /** Grupos de lugares. */
@@ -176,9 +239,8 @@ export interface RingAccess extends LatLon {
  * - median: jardín en la berma central de la Av. España
  * - monument: base de un monumento
  * - fountain: pileta
- * - reference: referencia grande FUERA del óvalo (estadio, coliseo, universidad), solo para orientarse
  */
-export type AreaKind = 'square' | 'park' | 'grass' | 'median' | 'monument' | 'fountain' | 'reference'
+export type AreaKind = 'square' | 'park' | 'grass' | 'median' | 'monument' | 'fountain'
 
 /** Área con su forma real (polígono cerrado: primer punto = último). */
 export interface MapArea {

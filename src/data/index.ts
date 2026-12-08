@@ -4,7 +4,8 @@ export { mapMeta } from './meta.ts'
 export { streets } from './streets.ts'
 export { intersections } from './intersections.ts'
 export { segments } from './segments.ts'
-export { landmarks } from './landmarks.ts'
+export { landmarks, landmarkBuildings } from './landmarks.ts'
+export { referencePoints } from './referencePoints.ts'
 export { entries } from './entries.ts'
 export { accesses } from './accesses.ts'
 export { doubts } from './doubts.ts'
@@ -14,7 +15,5 @@ export {
   mapAreas,
   footways,
   carriageways,
-  landmarkBuildings,
   contextLines,
-  contextAreas,
 } from './geometry.ts'

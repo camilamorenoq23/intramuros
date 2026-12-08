@@ -69,13 +69,6 @@ const GLYPHS: Record<GlyphId, ReactNode> = {
       <circle cx={6.5} cy={8.5} r={2} fill={W} />
     </>
   ),
-  // Llama (Bomberos).
-  flame: (
-    <>
-      <path d="M 0 -11 C 3 -6 8 -3 8 3 A 8 8 0 0 1 -8 3 C -8 -1 -5 -3 -4 -7 C -3 -4 -2 -3 -1 -2 C -1 -5 -1 -8 0 -11 Z" fill={W} />
-      <path d="M 0 0 C 2 2.5 3.2 4 3.2 6 A 3.2 3.2 0 0 1 -3.2 6 C -3.2 4 -1.5 2.5 0 0 Z" fill={C} />
-    </>
-  ),
   // Cama (Hotel).
   bed: (
     <>
@@ -148,33 +141,6 @@ const GLYPHS: Record<GlyphId, ReactNode> = {
       <rect x={-10} y={3} width={20} height={3.5} fill={W} />
     </>
   ),
-  // Polo (Walon).
-  shirt: <path d="M -4 -9 L -10.5 -5 L -7.5 0.5 L -5 -1 V 9.5 H 5 V -1 L 7.5 0.5 L 10.5 -5 L 4 -9 Q 0 -5 -4 -9 Z" fill={W} />,
-  // Hoja con texto (Copy Ventas).
-  page: (
-    <>
-      <path d="M -7 -10 H 3 L 8 -5 V 10 H -7 Z" fill={W} />
-      <path d="M 3 -10 V -5 H 8" fill="none" stroke={C} strokeWidth={1.2} />
-      <path d="M -4 -2 H 5 M -4 2 H 5 M -4 6 H 2" stroke={C} strokeWidth={1.3} />
-    </>
-  ),
-  // Sofá (Tiendas Boris).
-  sofa: (
-    <>
-      <rect x={-8} y={-6} width={16} height={7} rx={2} fill={W} />
-      <rect x={-11} y={-2} width={4} height={9} rx={1.5} fill={W} />
-      <rect x={7} y={-2} width={4} height={9} rx={1.5} fill={W} />
-      <rect x={-7} y={2} width={14} height={4} fill={W} />
-      <path d="M -9 7 V 10 M 9 7 V 10" stroke={W} strokeWidth={1.8} />
-    </>
-  ),
-  // Pan (Fito Pan).
-  bread: (
-    <>
-      <path d="M -10.5 6 V 1 C -10.5 -7.5 10.5 -7.5 10.5 1 V 6 Z" fill={W} />
-      <path d="M -5.5 -3 L -3.5 1 M -0.5 -4 L 1.5 0 M 4.5 -3 L 6.5 1" stroke={C} strokeWidth={1.5} strokeLinecap="round" />
-    </>
-  ),
   // Arena / coliseo visto desde arriba (Coliseo Inca).
   arena: (
     <>
@@ -211,20 +177,41 @@ const GLYPHS: Record<GlyphId, ReactNode> = {
       <path d="M -4 -6 H 4 M -4 -2 H 4 M -4 2 H 1.5" stroke={C} strokeWidth={1.4} />
     </>
   ),
-  // Tazón con palitos (Chifa).
-  bowl: (
-    <>
-      <path d="M -11 0 H 11 A 11 9 0 0 1 -11 0 Z" fill={W} />
-      <path d="M 1 -1.5 L 8 -11 M 4 -1.5 L 11 -9" stroke={W} strokeWidth={1.7} strokeLinecap="round" />
-      <path d="M -6 -3 Q -7.5 -6 -6 -9 M -2.5 -3 Q -4 -6 -2.5 -9" fill="none" stroke={W} strokeWidth={1.2} strokeLinecap="round" />
-    </>
-  ),
   // Maletín (servicio genérico).
   briefcase: (
     <>
       <rect x={-9} y={-4} width={18} height={13} rx={2} fill={W} />
       <path d="M -4 -4 V -7 H 4 V -4" fill="none" stroke={W} strokeWidth={1.8} />
       <path d="M -9 2 H 9" stroke={C} strokeWidth={1.4} />
+    </>
+  ),
+  // Casona: fachada colonial con su balcón de madera y la puerta grande.
+  casona: (
+    <>
+      <path d="M -11 -7 H 11 V 10 H -11 Z" fill={W} />
+      <path d="M -12 -9.5 H 12" stroke={W} strokeWidth={2} strokeLinecap="round" />
+      <rect x={-8} y={-5} width={16} height={6} fill={C} />
+      <path d="M -6 -5 V 1 M -3 -5 V 1 M 0 -5 V 1 M 3 -5 V 1 M 6 -5 V 1" stroke={W} strokeWidth={1} />
+      <path d="M -3 10 V 5.5 A 3 3 0 0 1 3 5.5 V 10 Z" fill={C} />
+    </>
+  ),
+  // Museo: un cuadro colgado en la pared.
+  museum: (
+    <>
+      <path d="M 0 -11 L -5 -6 M 0 -11 L 5 -6" stroke={W} strokeWidth={1.4} strokeLinecap="round" />
+      <rect x={-10} y={-6} width={20} height={15} rx={1} fill={W} />
+      <rect x={-7} y={-3} width={14} height={9} fill={C} />
+      <path d="M -7 6 L -2 0 L 1 3 L 3.5 1 L 7 6 Z" fill={W} />
+      <circle cx={3.5} cy={-0.8} r={1.3} fill={W} />
+    </>
+  ),
+  // Balanza (justicia).
+  scales: (
+    <>
+      <path d="M 0 -10 V 8 M -6 10 H 6 M -9 -6 H 9" stroke={W} strokeWidth={1.8} strokeLinecap="round" />
+      <path d="M -9 -6 L -12 2 M -9 -6 L -6 2 M 9 -6 L 6 2 M 9 -6 L 12 2" stroke={W} strokeWidth={1} />
+      <path d="M -12.5 2 H -5.5 A 3.5 3 0 0 1 -12.5 2 Z M 5.5 2 H 12.5 A 3.5 3 0 0 1 5.5 2 Z" fill={W} />
+      <circle cx={0} cy={-10} r={1.6} fill={W} />
     </>
   ),
 }

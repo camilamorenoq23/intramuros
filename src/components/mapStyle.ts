@@ -7,6 +7,8 @@ export const MAP_STYLE = {
   /** Pizarro peatonal: adoquines de piedra (no se destaca: solo cuando se selecciona). */
   pedestrian: '#e8dcc8',
   pedestrianLine: '#b9a283',
+  /** Nombre del Paseo Peatonal Pizarro, escrito sobre los adoquines. */
+  walkText: '#5e4a33',
   block: '#9c3d2a',
   squareFloor: '#efe4cc',
   grass: '#86b96a',
@@ -33,6 +35,11 @@ export const MAP_STYLE = {
   outsideMinor: '#f4ede1',
   outsideArea: '#e6dac7',
   outsideText: '#9a8770',
+  /** Puntos de referencia (Fase 4, Paso 3): forma de los de adentro del óvalo y nombres. */
+  referenceBuilding: '#7a3426',
+  referenceText: '#5a4636',
+  /** Restos de la muralla (tramo, portada, baluarte): el color de la muralla. */
+  wallRemain: '#4a3426',
   /** Lo seleccionado. */
   highlight: '#f2b134',
   highlightEdge: '#22180f',

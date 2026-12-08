@@ -30,6 +30,7 @@ const model = buildCityMap({
   ...data,
   areas: data.mapAreas,
   buildings: data.landmarkBuildings,
+  references: data.referencePoints,
 })
 const searchIndex = buildSearchIndex(data, (c) => CATEGORY_LABELS[c as LandmarkCategory])
 
@@ -71,6 +72,7 @@ function pointsOf(target: MapTarget): Pt[] {
     const a = model.accesses.find((x) => x.id === target.id)!
     return [a.from, a.to]
   }
+  if (target.kind === 'reference') return [model.references.find((r) => r.id === target.id)!.at]
   const e = model.entries.find((x) => x.id === target.id)!
   return [e.from, e.to]
 }

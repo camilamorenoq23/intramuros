@@ -30,10 +30,7 @@ const ALIASES: Record<string, string[]> = {
   'd-de-almagro': ['Diego de Almagro', 'Almagro'],
   'a-ugarte': ['Alfonso Ugarte', 'Ugarte'],
   'av-espana': ['Avenida España'],
-  'plaza-de-armas': ['Plaza Mayor'],
   'catedral-de-trujillo': ['Catedral'],
-  serpost: ['Correo'],
-  bomberos: ['Compañía de Bomberos'],
 }
 
 export function buildSearchIndex(data: ExploreData, categoryLabel: (category: string) => string): SearchItem[] {
@@ -44,7 +41,10 @@ export function buildSearchIndex(data: ExploreData, categoryLabel: (category: st
   const expand = (name: string) => [name.replace(/^Av\./, 'Avenida'), name.replace(/^Jr\./, 'Jirón')]
   return [
     ...data.streets.map((s) => item({ kind: 'street', id: s.id }, s.name, s.kind === 'pedestrian' ? 'Calle (en parte peatonal)' : 'Calle', expand(s.name))),
-    ...data.landmarks.map((l) => item({ kind: 'landmark', id: l.id }, l.name, categoryLabel(l.category))),
+    ...data.landmarks.map((l) => item({ kind: 'landmark', id: l.id }, l.name, categoryLabel(l.category), l.aliases)),
+    ...(data.referencePoints ?? []).map((r) =>
+      item({ kind: 'reference', id: r.id }, r.name, r.kind === 'building' ? 'Punto de referencia' : 'Resto de la muralla', r.aliases),
+    ),
     ...data.entries.map((e) => item({ kind: 'entry', id: e.id }, e.name, 'Entrada al óvalo', expand(e.name))),
     ...(data.accesses ?? []).map((a) => item({ kind: 'access', id: a.id }, a.name, 'Acceso a la Av. España', expand(a.name))),
     ...data.intersections.map((c) => item({ kind: 'corner', id: c.id }, cornerName(c.id, data), cornerDetail(c, data))),

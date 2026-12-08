@@ -1,12 +1,13 @@
 import type { LandmarkCategory } from '../data/types.ts'
 
 // Qué símbolo lleva cada lugar del mapa (los dibujos están en mapIcons.tsx).
-// El símbolo es una PISTA DE MEMORIA: Bomberos = llama, Hotel = cama...
+// El símbolo es una PISTA DE MEMORIA: Serpost = sobre, Hotel = cama...
 
 export type GlyphId =
-  | 'church' | 'cathedral' | 'school' | 'tree' | 'monument' | 'bag' | 'cart' | 'flame' | 'bed'
-  | 'bank' | 'envelope' | 'bolt' | 'clapper' | 'masks' | 'teddy' | 'stall' | 'shirt' | 'page'
-  | 'sofa' | 'bread' | 'arena' | 'trophy' | 'health' | 'townhall' | 'receipt' | 'bowl' | 'briefcase'
+  | 'church' | 'cathedral' | 'school' | 'tree' | 'monument' | 'bag' | 'cart' | 'bed'
+  | 'bank' | 'envelope' | 'bolt' | 'clapper' | 'masks' | 'teddy' | 'stall'
+  | 'arena' | 'trophy' | 'health' | 'townhall' | 'receipt' | 'briefcase'
+  | 'casona' | 'museum' | 'scales'
 
 /** Símbolo de cada lugar (la pista de memoria). */
 const LANDMARK_GLYPH: Record<string, GlyphId> = {
@@ -15,9 +16,6 @@ const LANDMARK_GLYPH: Record<string, GlyphId> = {
   serpost: 'envelope',
   'club-libertad': 'trophy',
   'hospital-belen': 'health',
-  bomberos: 'flame',
-  boulevard: 'bag',
-  'fito-pan': 'bread',
   municipalidad: 'townhall',
   'plaza-de-armas': 'monument',
   'hotel-costa-del-sol': 'bed',
@@ -28,9 +26,6 @@ const LANDMARK_GLYPH: Record<string, GlyphId> = {
   'catedral-de-trujillo': 'cathedral',
   sunat: 'receipt',
   cineplanet: 'clapper',
-  'plaza-vea': 'cart',
-  'el-virrey': 'bag',
-  'inversiones-lima': 'bag',
   zarzar: 'bag',
   'portal-f': 'bag',
   'iglesia-san-francisco': 'church',
@@ -38,23 +33,21 @@ const LANDMARK_GLYPH: Record<string, GlyphId> = {
   'colegio-seminario': 'school',
   'colegio-raimondi': 'school',
   'iglesia-san-lorenzo': 'church',
-  'copy-ventas': 'page',
   'metro-pizarro': 'cart',
   'teatro-municipal': 'masks',
-  walon: 'shirt',
   'museo-del-juguete': 'teddy',
-  'chifa-chung-heng': 'bowl',
   hidrandina: 'bolt',
   'colegio-marcial-acharan': 'school',
   'coliseo-inca': 'arena',
-  'tiendas-boris': 'sofa',
   'plazuela-el-recreo': 'tree',
+  'plazuela-pinillos': 'tree',
 }
 
 /** Símbolo por categoría, para un lugar nuevo que aún no tenga el suyo. */
 const CATEGORY_GLYPH: Record<LandmarkCategory, GlyphId> = {
-  church: 'church', school: 'school', square: 'tree', shop: 'bag', service: 'briefcase',
-  culture: 'masks', government: 'townhall', health: 'health', sport: 'trophy',
+  church: 'church', school: 'school', university: 'school', square: 'tree', walk: 'tree', shop: 'bag', bank: 'bank',
+  service: 'briefcase', culture: 'masks', museum: 'museum', casona: 'casona', government: 'townhall', justice: 'scales',
+  health: 'health', sport: 'trophy',
 }
 
 export function glyphFor(landmarkId: string, category: LandmarkCategory): GlyphId {
@@ -67,11 +60,10 @@ export const GLYPH_LABELS: Record<GlyphId, string> = {
   tree: 'Plazuela',
   church: 'Iglesia',
   cathedral: 'Catedral',
-  school: 'Colegio',
-  townhall: 'Municipalidad',
+  school: 'Colegio o universidad',
+  townhall: 'Gobierno',
   receipt: 'Sunat',
-  envelope: 'Correo',
-  flame: 'Bomberos',
+  envelope: 'Correo',
   bed: 'Hotel',
   bank: 'Banco',
   bolt: 'Hidrandina',
@@ -84,10 +76,8 @@ export const GLYPH_LABELS: Record<GlyphId, string> = {
   arena: 'Coliseo',
   bag: 'Tienda',
   cart: 'Supermercado',
-  stall: 'Mercado',
-  shirt: 'Ropa',
-  page: 'Copias',
-  sofa: 'Muebles',
-  bread: 'Panadería',
-  bowl: 'Chifa',
+  stall: 'Mercado',
+  casona: 'Casona',
+  museum: 'Museo',
+  scales: 'Justicia',
 }

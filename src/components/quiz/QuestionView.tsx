@@ -208,6 +208,7 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
               missedAt={result && !result.correct && body.mode === 'map' ? tapped?.at : null}
               accept={body.mode === 'map' && !checked ? body.accept : undefined}
               onTap={(target, at) => setTapped({ target, at })}
+              references={q.difficulty !== 'dificil'}
             />
           </section>
         )}

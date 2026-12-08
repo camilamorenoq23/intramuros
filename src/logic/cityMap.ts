@@ -8,6 +8,8 @@ import type {
   MapArea,
   LandmarkBuilding,
   MapLine,
+  ReferenceKind,
+  ReferencePoint,
   RingAccess,
   Segment,
   SegmentFlow,
@@ -83,10 +85,24 @@ export interface LandmarkSpot {
   at: Pt
   /** Esquinas de su manzana (del grafo), si está dentro de una. */
   cornerIds: string[]
-  /** Forma que se resalta al tocarlo: su manzana o su propia plaza. */
+  /** Forma que se resalta al tocarlo: su manzana o su propia plaza (vacía en un paseo). */
   footprint: Pt[]
+  /** Paseo peatonal: su recorrido (de esquina a esquina). Su nombre va sobre los adoquines. */
+  path?: Pt[]
   /** Lugar principal (se ve con el mapa alejado). */
   major: boolean
+}
+
+/** Punto de referencia (no entra a las preguntas): su forma (si OSM la tiene) y su nombre. */
+export interface ReferenceShape {
+  id: string
+  name: string
+  kind: ReferenceKind
+  at: Pt
+  /** Contorno (abierto); null si no tiene forma (va solo su marca). */
+  points: Pt[] | null
+  /** ¿Dentro del óvalo? (Los de adentro, solo con el mapa cerca.) */
+  inside: boolean
 }
 
 /**
@@ -153,8 +169,8 @@ export interface CityMapModel {
   buildings: { landmarkId: string; points: Pt[] }[]
   /** Calles de afuera del óvalo (tenues). */
   contextLines: { rank: 'major' | 'minor'; points: Pt[] }[]
-  /** Referencias grandes de afuera (estadio, coliseo, universidad). */
-  contextAreas: AreaShape[]
+  /** Puntos de referencia (capa propia; no entran a las preguntas). */
+  references: ReferenceShape[]
   /** Nombres de plazuelas y parques que no son un "lugar" con ícono. */
   areaLabels: { id: string; name: string; at: Pt }[]
   /** Todos los puntos relevantes (para encuadrar el mapa completo). */
@@ -175,7 +191,7 @@ export interface CityMapInput {
   carriageways: MapLine[]
   buildings?: LandmarkBuilding[]
   contextLines?: MapLine[]
-  contextAreas?: MapArea[]
+  references?: ReferencePoint[]
 }
 
 export function buildCityMap(data: CityMapInput): CityMapModel {
@@ -287,29 +303,28 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
   })
 
   // ── Lugares ────────────────────────────────────────────────────
-  // Manda la posición del ícono en la imagen: se conserva su posición DENTRO de
-  // su manzana (coordenadas de valor medio) y se lleva a la manzana real.
-  const imageNode = new Map(data.intersections.map((n) => [n.id, { x: n.x, y: n.y }]))
+  // Manda OSM (Fase 4, Paso 3): el ícono va en su posición real (lat, lon), que es el
+  // centro de su edificio. Su manzana sale de x, y (la misma posición en la imagen).
   const landmarks: LandmarkSpot[] = []
+  const usedAreas = new Set<string>()
   for (const l of data.landmarks) {
-    const ownArea = squares.find((a) => a.id === l.id)
-    const face = blockAt(l, faces, data.intersections)
-    let at: Pt | null = null
-    if (ownArea) {
-      // En una plaza, el ícono va sobre su pileta o su monumento (si OSM lo tiene).
-      const heart = areas.find((a) => a.id.startsWith(`${l.id}-fountain`) || a.id.startsWith(`${l.id}-monument`))
-      at = centroid((heart ?? ownArea).points.slice(0, -1))
-    } else {
-      if (face) {
-        const weights = meanValueWeights(l, face.cornerIds.map((id) => imageNode.get(id)!))
-        const real = face.cornerIds.map((id) => node.get(id)!)
-        at = {
-          x: weights.reduce((s, w, k) => s + w * real[k].x, 0),
-          y: weights.reduce((s, w, k) => s + w * real[k].y, 0),
-        }
-      }
+    if (l.category === 'walk') {
+      // Paseo: su recorrido es su tramo peatonal; el punto, la mitad del recorrido.
+      const path = walkPath(l.streets[0], data.segments, streets).map((id) => node.get(id)!)
+      if (path.length < 2) continue
+      landmarks.push({ id: l.id, name: l.name, category: l.category, at: pointAlong(path, 0.5), cornerIds: [], footprint: [], path, major: l.major === true })
+      continue
     }
-    if (!at) continue
+    const areaId = l.areaId ?? l.id
+    const ownArea = squares.find((a) => a.id === areaId)
+    const face = blockAt(l, faces, data.intersections)
+    let at = toPlan(l)
+    if (ownArea) {
+      usedAreas.add(areaId)
+      // En una plaza, el ícono va sobre su pileta o su monumento (si OSM lo tiene).
+      const heart = areas.find((a) => a.id.startsWith(`${areaId}-fountain`) || a.id.startsWith(`${areaId}-monument`))
+      at = centroid((heart ?? ownArea).points.slice(0, -1))
+    }
     const block = face ? blockOfFace.get(face.cornerIds.join()) : undefined
     landmarks.push({
       id: l.id, name: l.name, category: l.category, at,
@@ -362,14 +377,21 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
     if (points.length >= 3 && polygonArea(points) > 20) buildings.push({ landmarkId: b.landmarkId, points })
   }
 
-  // ── Contexto exterior y nombres de plazuelas ───────────────────
+  // ── Contexto exterior, puntos de referencia y nombres de plazuelas ──
   const contextLines = (data.contextLines ?? []).map((c) => ({ rank: c.rank ?? 'minor', points: c.points.map(toPlan) }))
-  const contextAreas: AreaShape[] = (data.contextAreas ?? []).map((a) => ({
-    id: a.id, name: a.name, kind: a.kind, points: a.points.map(toPlan),
-  }))
-  const landmarkIds = new Set(data.landmarks.map((l) => l.id))
+  const references: ReferenceShape[] = (data.references ?? []).map((r) => {
+    let points = r.points ? r.points.slice(0, -1).map(toPlan) : null
+    const at = points ? centroid(points) : toPlan(r)
+    // Los de adentro del óvalo se recortan a su manzana (como los edificios de los lugares).
+    const block = r.inside && points ? blocks.find((b) => pointInPolygon(at, b.points)) : undefined
+    if (block && points) {
+      const clipped = clipToConvex(points, block.points)
+      points = clipped.length >= 3 ? clipped : points
+    }
+    return { id: r.id, name: r.name, kind: r.kind, at, points, inside: r.inside }
+  })
   const areaLabels = areas
-    .filter((a) => (a.kind === 'square' || a.kind === 'park') && a.name && !landmarkIds.has(a.id))
+    .filter((a) => (a.kind === 'square' || a.kind === 'park') && a.name && !usedAreas.has(a.id))
     .map((a) => ({ id: a.id, name: a.name!, at: centroid(a.points.slice(0, -1)) }))
 
   const ovalExtent = ringOuter?.points ?? [...node.values()]
@@ -390,7 +412,7 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
     labelCandidates,
     buildings,
     contextLines,
-    contextAreas,
+    references,
     areaLabels,
     extent,
     ovalExtent,
@@ -398,6 +420,34 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
 }
 
 // ── Geometría ────────────────────────────────────────────────────
+
+/**
+ * Esquinas del tramo peatonal de una calle, en orden: sus cuadras peatonales que se
+ * dibujan (sin la que queda tapada por una plaza, como la de la Plazuela El Recreo).
+ */
+export function walkPath(streetId: string, segments: Segment[], shapes: StreetShape[]): string[] {
+  const visible = new Set(shapes.filter((s) => s.pedestrian && !s.hidden).map((s) => s.segmentId))
+  const own = segments.filter((s) => s.streetId === streetId && s.flow === 'pedestrian' && visible.has(s.id))
+  const start = own.find((s) => !own.some((o) => o.to === s.from))
+  if (!start) return []
+  const path = [start.from]
+  for (let s: Segment | undefined = start; s; s = own.find((o) => o.from === path.at(-1))) path.push(s.to)
+  return path
+}
+
+/** Punto a una fracción t (0 a 1) del largo de una línea. */
+export function pointAlong(points: Pt[], t: number): Pt {
+  const lengths = points.slice(1).map((p, i) => dist(points[i], p))
+  let left = lengths.reduce((a, b) => a + b, 0) * t
+  for (let i = 0; i < lengths.length; i++) {
+    if (left <= lengths[i] || i === lengths.length - 1) {
+      const k = lengths[i] ? Math.min(1, left / lengths[i]) : 0
+      return { x: points[i].x + (points[i + 1].x - points[i].x) * k, y: points[i].y + (points[i + 1].y - points[i].y) * k }
+    }
+    left -= lengths[i]
+  }
+  return points[0]
+}
 
 export function dist(a: Pt, b: Pt): number {
   return Math.hypot(a.x - b.x, a.y - b.y)

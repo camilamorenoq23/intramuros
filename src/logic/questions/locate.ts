@@ -60,7 +60,7 @@ const lowerFirst = (s: string) => s[0].toLowerCase() + s.slice(1)
 
 /** Difícil: tocar la manzana de un lugar, con los íconos apagados. */
 const tapBlock: Generator = (ctx, rng, difficulty) => {
-  const l = pick(rng, ctx.data.landmarks)
+  const l = pick(rng, ctx.data.landmarks.filter((x) => x.category !== 'walk'))
   const block = landmarkBlock(ctx, l.id)
   if (!block) return null
   return {

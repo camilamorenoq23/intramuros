@@ -31,7 +31,7 @@ type Route =
 const BACK_KEY = 'intramuros-volver'
 
 const TARGET_KINDS: Record<string, MapTarget['kind']> = {
-  calle: 'street', lugar: 'landmark', esquina: 'corner', entrada: 'entry', acceso: 'access',
+  calle: 'street', lugar: 'landmark', esquina: 'corner', entrada: 'entry', acceso: 'access', referencia: 'reference',
 }
 
 function readRoute(): Route {

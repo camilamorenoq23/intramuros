@@ -73,6 +73,9 @@ export interface MapColors {
   portalArch: string
   icon: string
   pedestrian: string
+  walkText: string
+  referenceText: string
+  wallRemain: string
 }
 
 /**
@@ -103,5 +106,8 @@ export function contrastPairs(map: MapColors): { what: string; fg: string; bg: s
     { what: 'Mapa: portada sobre el fondo', fg: map.portal, bg: map.background, min: 3 },
     { what: 'Mapa: íconos sobre su círculo blanco', fg: map.icon, bg: '#ffffff', min: 4.5 },
     { what: 'Mapa: adoquines del Pizarro y manzanas', fg: map.pedestrian, bg: map.block, min: 3 },
+    { what: 'Mapa: nombre del Paseo Peatonal Pizarro sobre los adoquines', fg: map.walkText, bg: map.pedestrian, min: 4.5 },
+    { what: 'Mapa: nombres de los puntos de referencia (con su borde de calle)', fg: map.referenceText, bg: map.street, min: 4.5 },
+    { what: 'Mapa: marca de baluarte sobre la Av. España', fg: map.wallRemain, bg: map.street, min: 3 },
   ]
 }

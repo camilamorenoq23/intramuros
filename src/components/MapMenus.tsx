@@ -78,7 +78,8 @@ const LAYER_LABELS: [keyof MapLayers, string][] = [
   ['arrows', 'Flechas de sentido'],
   ['places', 'Lugares'],
   ['buildings', 'Edificios'],
-  ['context', 'Contexto exterior'],
+  ['references', 'Puntos de referencia'],
+  ['context', 'Calles de afuera'],
   ['traffic', 'Tránsito animado'],
 ]
 

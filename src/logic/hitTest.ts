@@ -19,6 +19,8 @@ export interface HitOptions {
   icons: boolean
   /** Lugar elegido: se ve (y se toca) aunque el mapa esté alejado. */
   selectedLandmarkId?: string
+  /** ¿Se ven los puntos de referencia? (capa "Puntos de referencia") */
+  references?: boolean
 }
 
 export function pickTarget(model: CityMapModel, view: MapView, at: Pt, options: HitOptions): MapTarget | null {
@@ -27,12 +29,19 @@ export function pickTarget(model: CityMapModel, view: MapView, at: Pt, options: 
   if (options.icons) {
     let best: { id: string; d: number } | null = null
     for (const l of model.landmarks) {
-      // Un ícono escondido (mapa alejado) no se puede tocar.
-      if (!landmarkVisible(l, view.scale, options.selectedLandmarkId)) continue
+      // Un ícono escondido (mapa alejado) no se puede tocar. Un paseo no tiene ícono (se toca su calle).
+      if (l.path || !landmarkVisible(l, view.scale, options.selectedLandmarkId)) continue
       const d = dist(S(l.at), at)
       if (d <= TOUCH_RADIUS && (!best || d < best.d)) best = { id: l.id, d }
     }
     if (best) return { kind: 'landmark', id: best.id }
+  }
+
+  // La marca de un resto de la muralla (baluarte) también gana a la esquina de al lado.
+  if (options.references) {
+    for (const r of model.references) {
+      if (r.kind !== 'building' && dist(S(r.at), at) <= 14) return { kind: 'reference', id: r.id }
+    }
   }
 
   // La marca de un acceso (pequeña, sobre la Av. España) gana a la esquina que tenga al lado.
@@ -71,6 +80,13 @@ export function pickTarget(model: CityMapModel, view: MapView, at: Pt, options: 
 
   for (const e of model.entries) {
     if (distToSegment(at, S(e.from), S(e.to)) <= TOUCH_RADIUS) return { kind: 'entry', id: e.id }
+  }
+  // Al final, dentro de la forma de un punto de referencia (estadio, centro comercial...).
+  if (options.references) {
+    const p = fromScreen(view, at)
+    for (const r of model.references) {
+      if (r.points && pointInPolygon(p, r.points)) return { kind: 'reference', id: r.id }
+    }
   }
   return null
 }

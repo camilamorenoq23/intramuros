@@ -7,7 +7,7 @@ import {
   angleDelta, clampView, panBy, rotateAt, screenMatrix, worldMatrix, zoomAt, type MapView, type ViewLimits,
 } from '../logic/mapView.ts'
 import { BaseShapes, Highlight } from './BaseMap.tsx'
-import { contextLabels, layoutOverlay, pointInBox, portalArchPath, type ScreenRect } from './mapOverlay.tsx'
+import { referenceLabels, layoutOverlay, pointInBox, portalArchPath, type ScreenRect } from './mapOverlay.tsx'
 import { MAP_STYLE } from './mapStyle.ts'
 import TrafficLayer from './TrafficLayer.tsx'
 
@@ -35,6 +35,7 @@ export interface MapCanvasLayers {
   places: boolean
   buildings: boolean
   context: boolean
+  references: boolean
   traffic: boolean
 }
 
@@ -107,10 +108,14 @@ function MapCanvas(props: MapCanvasProps) {
         onlyNames: props.onlyNames,
         portalFocus: props.portalFocus,
         accesses: props.accesses !== false,
+        references: layers.references,
       }),
-    [model, view, streets, reserved, free, ghost, revealed, layers.names, layers.arrows, layers.places, selection, props.onlyNames, props.portalFocus, props.accesses],
+    [model, view, streets, reserved, free, ghost, revealed, layers.names, layers.arrows, layers.places, selection, props.onlyNames, props.portalFocus, props.accesses, layers.references],
   )
-  const contextText = useMemo(() => (layers.context ? contextLabels(model, view, overlay.keepClear) : null), [model, view, layers.context, overlay.keepClear])
+  const referenceText = useMemo(
+    () => (layers.references ? referenceLabels(model, view, overlay.keepClear, zoomedIn, overlay.occupiedBoxes) : null),
+    [model, view, layers.references, overlay.keepClear, overlay.occupiedBoxes, zoomedIn],
+  )
 
   /** Aplica una cámara en vivo: solo cambia transformaciones (rápido). */
   const applyLive = (next: MapView) => {
@@ -257,6 +262,7 @@ function MapCanvas(props: MapCanvasProps) {
           ? p.pickTap(live.current, at)
           : pickTarget(p.model, live.current, at, {
               icons: p.layers.places,
+              references: p.layers.references,
               selectedLandmarkId: p.selection?.kind === 'landmark' ? p.selection.id : undefined,
             }),
       )
@@ -311,7 +317,7 @@ function MapCanvas(props: MapCanvasProps) {
     >
       <svg width={width} height={height} style={layer} aria-hidden="true">
         <g ref={baseGroup} transform={`matrix(${worldMatrix(view).join(' ')})`}>
-          <BaseShapes model={model} scale={view.scale} zoomedIn={zoomedIn} buildings={layers.buildings} context={layers.context} />
+          <BaseShapes model={model} scale={view.scale} zoomedIn={zoomedIn} buildings={layers.buildings} context={layers.context} references={layers.references} />
           {props.highlights?.map((t) => <Highlight key={`${t.kind}-${t.id}`} model={model} target={t} scale={view.scale} />)}
           <Highlight model={model} target={selection} scale={view.scale} />
         </g>
@@ -321,7 +327,7 @@ function MapCanvas(props: MapCanvasProps) {
       </div>
       <div ref={overlayBox} style={{ ...layer, transformOrigin: '0 0', transition: 'opacity 120ms' }}>
         <svg width={width} height={height} style={layer} aria-hidden="true">
-          <g>{contextText}</g>
+          <g>{referenceText}</g>
           {overlay.content}
         </svg>
         {overlay.edgeChips.map((c) => (

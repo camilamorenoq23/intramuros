@@ -92,13 +92,14 @@ describe('coordenadas reales', () => {
 describe('manzanas', () => {
   const blocks = findBlocks(intersections, segments)
   // La Plazuela El Recreo está SOBRE Pizarro (no dentro de una manzana): tiene su propia prueba.
-  const inBlocks = landmarks.filter((l) => l.id !== 'plazuela-el-recreo')
+  // El Recreo ocupa dos manzanas (Pizarro la atraviesa) y el paseo es una calle: no están en una sola.
+  const inBlocks = landmarks.filter((l) => l.id !== 'plazuela-el-recreo' && l.category !== 'walk')
   /** La manzana cuyas calles son exactamente las de la descripción del lugar. */
   const describedBlock = (streetIds: string[]) =>
     blocks.filter((b) => b.streetIds.join() === [...streetIds].sort().join())
 
   it('la descripción de cada lugar está escrita en el orden estándar', () => {
-    for (const l of landmarks) {
+    for (const l of landmarks.filter((x) => x.category !== 'walk')) {
       expect(l.streets, `${l.id}: ${describeBlock(l.streets, streets)}`).toEqual(
         orderBlockStreets(l.streets, streets),
       )

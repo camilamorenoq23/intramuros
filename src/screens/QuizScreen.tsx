@@ -13,11 +13,11 @@ import { TYPE_LABELS, type Question, type QuizContext } from '../logic/questions
 // Cada respuesta se guarda en el navegador (intramuros-progreso, versión 1).
 // "Repasar mis errores" vuelve a hacer las preguntas falladas; "Otra ronda" sortea otras.
 
-const model = buildCityMap({ ...data, areas: data.mapAreas, buildings: data.landmarkBuildings })
+const model = buildCityMap({ ...data, areas: data.mapAreas, buildings: data.landmarkBuildings, references: data.referencePoints })
 const ctx: QuizContext = { data, model }
 
 /** Dirección de Explorar para ver algo de una pregunta ("#explorar/calle/pizarro"). */
-const EXPLORE_KIND: Partial<Record<MapTarget['kind'], string>> = { street: 'calle', landmark: 'lugar', corner: 'esquina', entry: 'entrada', access: 'acceso' }
+const EXPLORE_KIND: Partial<Record<MapTarget['kind'], string>> = { street: 'calle', landmark: 'lugar', corner: 'esquina', entry: 'entrada', access: 'acceso', reference: 'referencia' }
 function exploreLinkFor(q: Question): string {
   const t = q.reveal.find((x) => EXPLORE_KIND[x.kind])
   return t ? `explorar/${EXPLORE_KIND[t.kind]}/${t.id}` : 'explorar'

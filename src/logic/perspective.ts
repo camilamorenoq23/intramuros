@@ -120,8 +120,8 @@ export function sideByOrder(entrySide: 'top' | 'bottom' | 'left' | 'right', ownO
 /** ¿Qué tan conocido es un lugar? (para elegir los de referencia al entrar) */
 function fame(l: { major?: boolean; category: string }): number {
   if (l.major) return 3
-  if (['church', 'square', 'government', 'culture', 'health'].includes(l.category)) return 2
-  if (['school', 'sport', 'service'].includes(l.category)) return 1
+  if (['church', 'square', 'government', 'justice', 'casona', 'museum', 'culture', 'health'].includes(l.category)) return 2
+  if (['school', 'university', 'sport', 'service', 'bank'].includes(l.category)) return 1
   return 0
 }
 
@@ -146,7 +146,7 @@ export function entryLandmarkPicks(data: ExploreData, model: CityMapModel): Map<
     const choice: { left?: string; right?: string } = {}
     for (const side of ['left', 'right'] as const) {
       const candidates = data.landmarks
-        .filter((l) => l.streets.includes(street.id))
+        .filter((l) => l.category !== 'walk' && l.streets.includes(street.id))
         .map((l) => {
           const others = l.streets.map((id) => data.streets.find((s) => s.id === id)!).filter((s) => s.axis === street.axis && s.id !== street.id)
           const sides = new Set(others.map((o) => sideByOrder(entry.side, street.order, o.order)))

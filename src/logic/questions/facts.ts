@@ -191,11 +191,11 @@ export function ahead(frame: EntryFrame, p: Pt): number {
 
 // ── Lugares dentro de una frase ───────────────────────────────────
 
-/** Artículo de un lugar según cómo empieza su nombre (las marcas van sin artículo: "Plaza Vea", "Zarzar"). */
-function placeArticle(name: string): 'el' | 'la' | 'los' | '' {
-  if (/^(Iglesia|Catedral|Plazuela|Municipalidad|Plaza de )/.test(name)) return 'la'
-  if (/^(Colegio|Hospital|Teatro|Museo|Banco|Hotel|Club|Coliseo|Mercado|Chifa)\b/.test(name)) return 'el'
-  if (/^Bomberos\b/.test(name)) return 'los'
+/** Artículo de un lugar según cómo empieza su nombre (las marcas van sin artículo: "BCP", "Portal F"). */
+function placeArticle(name: string): 'el' | 'la' | 'las' | '' {
+  if (/^(Iglesia|Catedral|Plazuela|Municipalidad|Plaza de |Casa |Corte )/.test(name)) return 'la'
+  if (/^(Colegio|Hospital|Teatro|Museo|Banco|Hotel|Club|Coliseo|Mercado|Paseo|Palacio|Local|Supermercado)\b/.test(name)) return 'el'
+  if (/^Galerías\b/.test(name)) return 'las'
   return ''
 }
 

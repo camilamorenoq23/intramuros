@@ -11,6 +11,7 @@ import { buildSession, generate, isCorrect, questionPoints, SESSION_MIX, type Se
 import { makeAttempt, PROGRESS_VERSION } from './progress.ts'
 import { createRng } from './random.ts'
 import { QUESTION_TYPES, type Difficulty, type Question, type QuestionType, type QuizContext } from './types.ts'
+import { WHAT } from './whoAmI.ts'
 
 // Pruebas del motor de preguntas (Fase 3).
 // La regla de oro: cada pregunta tiene UNA sola respuesta correcta según los datos, y
@@ -168,10 +169,7 @@ function check(q: Question): void {
     case 'quien-soy': {
       if (body.mode !== 'choice') throw new Error('modo')
       // Se leen las pistas como texto: qué calles nombran y qué categoría dicen.
-      const WORDS: Record<string, string> = {
-        'una iglesia': 'church', 'un colegio': 'school', 'una plaza': 'square', 'un comercio': 'shop', 'un servicio': 'service',
-        'un lugar de cultura': 'culture', 'una oficina de gobierno': 'government', 'un lugar de salud': 'health', 'un lugar de deporte': 'sport',
-      }
+      const WORDS = Object.fromEntries(Object.entries(WHAT).map(([category, words]) => [words, category]))
       const fits = (l: (typeof data.landmarks)[number]) =>
         q.clues!.every((text) => {
           const cat = Object.entries(WORDS).find(([w]) => text === `Soy ${w}.`)
@@ -214,6 +212,19 @@ function check(q: Question): void {
           const ends = [...new Set(own.flatMap((s) => [s.from, s.to]))].filter((c) => own.filter((s) => s.from === c || s.to === c).length === 1)
           const far = ends.find((c) => c !== e.intersectionId)!
           truth = blocksBetween(e.continuationOf!, e.intersectionId, far).every((b) => drivable(b.seg, b.from))
+          break
+        }
+        case 'espana-sentido': {
+          const twoway = data.segments.filter((s) => s.streetId === 'av-espana').every((s) => s.flow === 'twoway')
+          truth = (p.claim === 'doble') === twoway
+          break
+        }
+        case 'paseo': {
+          // Los extremos del tramo peatonal visible de Pizarro (del recorrido del paseo en el modelo).
+          const path = model.landmarks.find((l) => l.id === 'paseo-peatonal-pizarro')!.path!
+          const at = (pt: Pt) => model.corners.find((c) => c.at.x === pt.x && c.at.y === pt.y)!
+          const ends = [at(path[0]), at(path.at(-1)!)].map((c) => c.streetIds.find((s) => s !== 'pizarro'))
+          truth = [p.a, p.b].join() === ends.join() || [p.b, p.a].join() === ends.join()
           break
         }
         default:

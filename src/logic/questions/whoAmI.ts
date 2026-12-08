@@ -11,14 +11,20 @@ import type { Generator, QuizContext } from './types.ts'
 // - Medio: categoría + una calle (+ lo que falte); opciones que comparten alguna calle.
 // - Difícil: solo calles (la categoría, si hace falta, al final); opciones de la misma zona.
 
-const WHAT: Record<LandmarkCategory, string> = {
+export const WHAT: Record<LandmarkCategory, string> = {
   church: 'una iglesia',
   school: 'un colegio',
+  university: 'una universidad',
   square: 'una plaza',
+  walk: 'un paseo peatonal',
   shop: 'un comercio',
+  bank: 'un banco',
   service: 'un servicio',
   culture: 'un lugar de cultura',
+  museum: 'un museo',
+  casona: 'una casona',
   government: 'una oficina de gobierno',
+  justice: 'un lugar de justicia',
   health: 'un lugar de salud',
   sport: 'un lugar de deporte',
 }
@@ -49,7 +55,8 @@ function cluePool(ctx: QuizContext, l: Landmark) {
 }
 
 export const whoAmI: Generator = (ctx, rng, difficulty) => {
-  const all = ctx.data.landmarks
+  // Las pistas hablan de "mi manzana": un paseo (que es una calle) no entra.
+  const all = ctx.data.landmarks.filter((l) => l.category !== 'walk')
   const target = pick(rng, all)
   const { category, pairs, singles } = cluePool(ctx, target)
   // Orden en que se van agregando pistas, según la dificultad.

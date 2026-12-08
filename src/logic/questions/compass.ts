@@ -21,6 +21,7 @@ function placesAround(ctx: QuizContext, entryId: string) {
   const entry = ctx.data.entries.find((e) => e.id === entryId)!
   const lowerIsLeft = leftIsLower(entry.side)
   return ctx.data.landmarks
+    .filter((l) => l.category !== 'walk')
     .map((l) => ({ l, side: lateral(frame, landmarkAt(ctx, l.id)), front: ahead(frame, landmarkAt(ctx, l.id)), block: blockSide(ctx, l.id, frame.streetId) }))
     .filter((x) => Math.abs(x.side) > CLEAR && x.front > 0 && x.block !== null)
     .filter((x) => (x.side < 0) === (x.block === 'lower' ? lowerIsLeft : !lowerIsLeft))

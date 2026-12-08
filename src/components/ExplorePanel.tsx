@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { CityMapModel } from '../logic/cityMap.ts'
 import { accessInfo } from '../logic/accesses.ts'
-import { cornerInfo, cornerName, landmarkInfo, streetInfo, type ExploreData, type MapTarget } from '../logic/explore.ts'
+import { cornerInfo, cornerName, landmarkInfo, referenceInfo, streetInfo, type ExploreData, type MapTarget } from '../logic/explore.ts'
 import { entryOrientation, type PerspectiveId } from '../logic/perspective.ts'
 import { CATEGORY_LABELS } from './categories.ts'
 import { glyphFor } from './glyphs.ts'
@@ -49,6 +49,11 @@ export function PanelHeader({ selection, data, onClose }: { selection: MapTarget
     title = data.accesses?.find((x) => x.id === selection.id)?.name ?? selection.id
     subtitle = 'Acceso a la Av. España'
     icon = <AccessBadge size={30} />
+  } else if (selection?.kind === 'reference') {
+    const r = data.referencePoints?.find((x) => x.id === selection.id)
+    title = r?.name ?? selection.id
+    subtitle = r && r.kind !== 'building' ? 'Resto de la muralla' : 'Punto de referencia'
+    icon = r && r.kind !== 'building' ? <BastionBadge size={30} /> : <ReferenceBadge size={30} />
   }
   return (
     <div className="flex h-10 items-center gap-2.5">
@@ -82,6 +87,7 @@ export function PanelBody({ selection, data, model, perspective, onSelect, onEnt
       {selection?.kind === 'access' && (
         <AccessDetails id={selection.id} data={data} model={model} perspective={perspective} onSelect={onSelect} onEnter={onEnter} />
       )}
+      {selection?.kind === 'reference' && <ReferenceDetails id={selection.id} data={data} model={model} onSelect={onSelect} />}
       <MapLegend landmarks={data.landmarks} />
     </div>
   )
@@ -172,13 +178,34 @@ function LandmarkDetails({ id, data, model, onSelect }: { id: string; data: Expl
   return (
     <>
       <section>
-        <Heading>Las calles de su manzana</Heading>
+        <Heading>{info.category === 'walk' ? 'Su recorrido' : 'Las calles de su manzana'}</Heading>
         <p className="mb-2 text-muted">{info.blockText}</p>
         <div className="flex flex-wrap gap-1.5">
           {info.streets.map((s) => (
             <Chip key={s.id} onClick={() => onSelect({ kind: 'street', id: s.id })}>{s.name}</Chip>
           ))}
         </div>
+      </section>
+      {info.nearestCorner && (
+        <section>
+          <Heading>Esquina más cercana</Heading>
+          <Chip onClick={() => onSelect({ kind: 'corner', id: info.nearestCorner!.id })}>
+            <CornerBadge />
+            {info.nearestCorner.name}
+          </Chip>
+        </section>
+      )}
+    </>
+  )
+}
+
+function ReferenceDetails({ id, data, model, onSelect }: { id: string; data: ExploreData; model: CityMapModel; onSelect: PanelProps['onSelect'] }) {
+  const info = referenceInfo(id, data, model)
+  if (!info) return null
+  return (
+    <>
+      <section className="space-y-1.5">
+        {info.sentences.map((t) => <p key={t}>{t}</p>)}
       </section>
       {info.nearestCorner && (
         <section>
@@ -321,6 +348,25 @@ function EntryBadge({ size = 20 }: { size?: number }) {
 }
 
 /** Acceso a la Av. España: la marca chica del mapa (círculo con un punto). */
+/** Punto de referencia: una forma suave (como se ve en el mapa). */
+function ReferenceBadge({ size = 20 }: { size?: number }) {
+  return (
+    <svg viewBox="-10 -10 20 20" width={size} height={size} className="shrink-0" aria-hidden="true">
+      <rect x={-7.5} y={-6} width={15} height={12} rx={2} fill={MAP_STYLE.outsideArea} stroke={MAP_STYLE.referenceText} strokeWidth={1.2} />
+    </svg>
+  )
+}
+
+/** Resto de la muralla: la marca de baluarte del mapa. */
+function BastionBadge({ size = 20 }: { size?: number }) {
+  return (
+    <svg viewBox="-10 -10 20 20" width={size} height={size} className="shrink-0" aria-hidden="true">
+      <path d="M0 -8.2L7.5 -1.9L5.6 7.5H-5.6L-7.5 -1.9Z" fill={MAP_STYLE.wallRemain} stroke="#ffffff" strokeWidth={1.2} strokeLinejoin="round" />
+      <path d="M-3.4 2.6H3.4" stroke={MAP_STYLE.portalArch} strokeWidth={1.4} strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function AccessBadge({ size = 20 }: { size?: number }) {
   return (
     <svg viewBox="-10 -10 20 20" width={size} height={size} className="shrink-0" aria-hidden="true">

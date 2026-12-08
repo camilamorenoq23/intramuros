@@ -10,7 +10,7 @@ interface SearchBoxProps {
   onPick: (target: MapTarget) => void
 }
 
-const KIND_MARK: Record<MapTarget['kind'], string> = { street: '▬', landmark: '●', corner: '✚', entry: '↑', access: '•', block: '■' }
+const KIND_MARK: Record<MapTarget['kind'], string> = { street: '▬', landmark: '●', corner: '✚', entry: '↑', access: '•', reference: '◆', block: '■' }
 
 function SearchBox({ index, onPick }: SearchBoxProps) {
   const [query, setQuery] = useState('')

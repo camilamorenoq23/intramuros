@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Street } from '../data/types.ts'
 import type { CityMapModel, LabelCandidate, Pt } from '../logic/cityMap.ts'
-import { ALL_PLACES_SCALE, centroid, dist, landmarkVisible, pointInPolygon, WIDTHS } from '../logic/cityMap.ts'
+import { ALL_PLACES_SCALE, dist, landmarkVisible, pointInPolygon, WIDTHS } from '../logic/cityMap.ts'
 import { readableAngle, toScreen, type MapView } from '../logic/mapView.ts'
 import { glyphFor } from './glyphs.ts'
 import { GlyphIcon } from './mapIcons.tsx'
@@ -38,6 +38,8 @@ export interface OverlayOptions {
   portalFocus?: ReadonlySet<string>
   /** ¿Se dibujan los accesos a la Av. España? (Sí en Explorar y Aprende; no en las preguntas.) */
   accesses?: boolean
+  /** ¿Se ven los puntos de referencia? (Sus marcas de baluarte ocupan su lugar antes que los nombres.) */
+  references?: boolean
 }
 
 /** Letrero en el borde para una portada que quedó fuera de la pantalla. */
@@ -63,6 +65,8 @@ export interface OverlayLayout {
   portalMarks: { entryId: string; at: Pt; r: number; kind: 'portal' | 'access' }[]
   /** Lo que los nombres de afuera (estadio, coliseo…) no pueden tapar: portadas, letreros y botones. */
   keepClear: readonly Box[]
+  /** Todo lo ya ocupado (nombres, íconos, flechas…): los puntos de referencia de adentro lo esquivan. */
+  occupiedBoxes: readonly Box[]
 }
 
 // ── Espacios ocupados (para que nada se encime) ───────────────────
@@ -174,11 +178,60 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
   // ── Lugares (íconos): ocupan su espacio primero ─────────────────
   const landmarkSpots = o.places
     ? model.landmarks
-        .filter((l) => landmarkVisible(l, view.scale, o.selectedLandmarkId))
+        .filter((l) => !l.path && landmarkVisible(l, view.scale, o.selectedLandmarkId))
         .map((l) => ({ ...l, s: S(l.at) }))
         .filter((l) => inView(l.s, -iconRadius))
     : []
   for (const l of landmarkSpots) occupied.add({ cx: l.s.x, cy: l.s.y, hw: iconRadius + 1, hh: iconRadius + 1, angle: 0 })
+
+  // ── Restos de la muralla: marca de baluarte (antes que los nombres, para que no la tapen) ──
+  const bastionR = bastionRadius(view)
+  const bastions: ReactNode[] = []
+  const hardBastions: Box[] = []
+  if (o.references) {
+    for (const r of model.references) {
+      if (r.kind === 'building') continue
+      const at = S(r.at)
+      if (!inView(at, -bastionR)) continue
+      const box: Box = { cx: at.x, cy: at.y, hw: bastionR + 1, hh: bastionR + 1, angle: 0 }
+      occupied.add(box)
+      hardBastions.push(box)
+      bastions.push(<BastionMark key={`baluarte-${r.id}`} at={at} r={bastionR} />)
+    }
+  }
+
+  // ── Paseo peatonal: no lleva ícono; su nombre va sobre los adoquines ──
+  // (No se escribe si los nombres de calles están escondidos: diría la calle.)
+  const walkTexts: ReactNode[] = []
+  if (o.places && o.names && !o.ghost && !o.onlyNames) {
+    for (const l of model.landmarks.filter((x) => x.path)) {
+      const pts = l.path!.map(S)
+      const size = clamp(streetFont * 0.85, 8.5, 12.5)
+      const len = textWidth(l.name, size, 0) * 0.9
+      const total = lengthOf(pts)
+      if (total < len + 16) continue
+      const mid = pointAt(pts, total / 2).p
+      if (!inView(mid, len / 2)) continue
+      const [a, b] = [pointAt(pts, total / 2 - len / 2).p, pointAt(pts, total / 2 + len / 2).p]
+      const angleDeg = readableAngle(b.x - a.x, b.y - a.y)
+      const box: Box = { cx: mid.x, cy: mid.y, hw: len / 2 + 3, hh: size * 0.62, angle: (angleDeg * Math.PI) / 180 }
+      if (occupied.collides(box)) continue
+      occupied.add(box)
+      textsOnly.add(box)
+      const selected = l.id === o.selectedLandmarkId
+      walkTexts.push(
+        <text
+          key={`paseo-${l.id}`} x={mid.x} y={mid.y}
+          transform={`rotate(${angleDeg.toFixed(2)} ${mid.x.toFixed(1)} ${mid.y.toFixed(1)})`}
+          textAnchor="middle" dominantBaseline="central"
+          fontFamily={FONT} fontSize={size} fontWeight={700} fontStyle="italic"
+          fill={MAP_STYLE.walkText} stroke={selected ? MAP_STYLE.highlight : MAP_STYLE.pedestrian} strokeWidth={3} paintOrder="stroke"
+        >
+          {l.name}
+        </text>,
+      )
+    }
+  }
 
   // ── Portadas: las 8 entradas (marca sobre la Av. España + nombre afuera) ──
   const portalNodes: ReactNode[] = []
@@ -188,6 +241,7 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
   // Lo que un nombre de portada o un letrero del borde NUNCA puede tapar: botones, panel, marcas y otros nombres.
   const hard = new Occupancy()
   for (const r of o.reserved) hard.add(rectToBox(r))
+  for (const b of hardBastions) hard.add(b)
   // Ningún nombre puede quedar encima del óvalo (taparía calles de adentro).
   const oval = model.ovalExtent.map(S)
   const onOval = (box: Box) => boxPoints(box).some((p) => pointInPolygon(p, oval))
@@ -603,6 +657,8 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
       <>
         <g>{arrows}</g>
         <g>{areaTexts}</g>
+        <g>{walkTexts}</g>
+        <g>{bastions}</g>
         <g>{icons}</g>
         <g>{landmarkLabels}</g>
         <g>{labels}</g>
@@ -614,35 +670,80 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
     entryBoxes,
     portalMarks,
     keepClear: hard.list(),
+    occupiedBoxes: occupied.list(),
   }
 }
 
 /**
- * Nombres de las referencias de afuera (estadio, coliseo, universidad): van con la capa de
- * contexto. Ceden su lugar: si chocan con algo de `avoid` (portadas, sus nombres, botones), no se escriben.
+ * Capa "Puntos de referencia" (Fase 4, Paso 3). No entran a las preguntas: solo ayudan a orientarse.
+ * - Los de afuera del óvalo (estadio, coliseo, UNT, APIAT, Zona Franca): su nombre, siempre.
+ * - Los de adentro (centros comerciales, bomberos...): su nombre, al acercarse.
+ * - Los restos de la muralla (tramo, portada, baluarte): una marca de baluarte, distinta del
+ *   arco de las portadas; su nombre, al acercarse.
+ * Las marcas de baluarte las pone layoutOverlay (antes que los nombres de calles); aquí van los nombres.
+ * Ceden su lugar: no tapan portadas, letreros ni botones (`hard`), y los de adentro tampoco
+ * nombres de calles, íconos ni flechas (`taken`). Si no caben, no se escriben.
  */
-export function contextLabels(model: CityMapModel, view: MapView, avoid: readonly Box[] = []): ReactNode {
+export function referenceLabels(
+  model: CityMapModel, view: MapView, hard: readonly Box[] = [], zoomedIn = false, taken: readonly Box[] = [],
+): ReactNode {
   const size = Math.max(9, Math.min(13, 7.5 + view.scale * 6) * 0.85)
-  return model.contextAreas.map((a) => {
-    const at = toScreen(view, centroid(a.points.slice(0, -1)))
-    const lines = splitName((a.name ?? '').toUpperCase())
+  const innerSize = clamp(6 + view.scale * 3, 9, 11)
+  const r = bastionRadius(view)
+  const placed: Box[] = []
+  const free = (box: Box, strict: boolean) =>
+    !hard.some((b) => boxesOverlap(b, box)) && !placed.some((b) => boxesOverlap(b, box)) && (!strict || !taken.some((b) => boxesOverlap(b, box)))
+  const onScreen = (p: Pt, m: number) => p.x >= -m && p.y >= -m && p.x <= view.width + m && p.y <= view.height + m
+  const texts: ReactNode[] = []
+  const write = (key: string, text: string, at: Pt, fontSize: number, color: string, strict: boolean, upper: boolean): boolean => {
+    const lines = splitName(upper ? text.toUpperCase() : text)
     const longest = lines.reduce((m, l) => (l.length > m.length ? l : m), '')
-    const box: Box = { cx: at.x, cy: at.y, angle: 0, hw: textWidth(longest, size, 0) / 2, hh: (lines.length * size * 1.15) / 2 }
-    if (avoid.some((b) => boxesOverlap(b, box))) return null
-    return (
+    const box: Box = { cx: at.x, cy: at.y, angle: 0, hw: (textWidth(longest, fontSize, 0) * (upper ? 1 : 0.9)) / 2, hh: (lines.length * fontSize * 1.15) / 2 }
+    if (!free(box, strict) || !onScreen(at, -box.hw)) return false
+    placed.push(box)
+    texts.push(
       <text
-        key={a.id} x={at.x} y={at.y - ((lines.length - 1) / 2) * size * 1.15}
+        key={key} x={at.x} y={at.y - ((lines.length - 1) / 2) * fontSize * 1.15}
         textAnchor="middle" dominantBaseline="central"
-        fontFamily={FONT} fontSize={size} fontWeight={700}
-        fill={MAP_STYLE.outsideText} stroke={MAP_STYLE.street} strokeWidth={2.5} paintOrder="stroke"
+        fontFamily={FONT} fontSize={fontSize} fontWeight={700}
+        fill={color} stroke={MAP_STYLE.street} strokeWidth={2.5} paintOrder="stroke"
       >
         {lines.map((t, i) => (
-          <tspan key={i} x={at.x} dy={i ? size * 1.15 : 0}>{t}</tspan>
+          <tspan key={i} x={at.x} dy={i ? fontSize * 1.15 : 0}>{t}</tspan>
         ))}
-      </text>
+      </text>,
     )
-  })
+    return true
+  }
+  for (const ref of model.references) {
+    const at = toScreen(view, ref.at)
+    if (!onScreen(at, 60)) continue
+    if (ref.kind !== 'building') {
+      // Su marca ya está en el mapa (layoutOverlay); aquí solo va el nombre, al acercarse.
+      if (!zoomedIn) continue
+      // Nombre junto a la marca: a un costado, abajo o arriba (donde quepa).
+      const lines = splitName(ref.name)
+      const w = Math.max(...lines.map((t) => textWidth(t, innerSize, 0))) * 0.9
+      const h = lines.length * innerSize * 1.15
+      const gap = r + 4
+      const options = [
+        { x: at.x + gap + w / 2, y: at.y }, { x: at.x - gap - w / 2, y: at.y },
+        { x: at.x, y: at.y + gap + h / 2 }, { x: at.x, y: at.y - gap - h / 2 },
+      ]
+      options.some((p) => write(`referencia-${ref.id}`, ref.name, p, innerSize, MAP_STYLE.referenceText, true, false))
+      continue
+    }
+    if (ref.inside) {
+      if (zoomedIn) write(`referencia-${ref.id}`, ref.name, at, innerSize, MAP_STYLE.referenceText, true, false)
+    } else {
+      write(`referencia-${ref.id}`, ref.name, at, size, MAP_STYLE.outsideText, false, true)
+    }
+  }
+  return <>{texts}</>
 }
+
+/** Tamaño de la marca de baluarte (medio lado, en píxeles). */
+const bastionRadius = (view: MapView) => clamp(view.scale * 8, 5.5, 8.5)
 
 /** Medio ancho y medio alto (en pantalla) de una etiqueta del borde. */
 function chipHalfSize(chip: { name: string; vertical: boolean }): [number, number] {
@@ -732,6 +833,20 @@ function AccessMark({ at, r, strong, dim }: { at: Pt; r: number; strong?: boolea
       {strong && <circle r={r * 1.6} fill={MAP_STYLE.highlight} stroke={MAP_STYLE.highlightEdge} strokeWidth={1.5} />}
       <circle r={r} fill={MAP_STYLE.portal} stroke="#ffffff" strokeWidth={1.3} />
       <circle r={r * 0.38} fill={MAP_STYLE.portalArch} />
+    </g>
+  )
+}
+
+/**
+ * Marca de un resto de la muralla (tramo, portada antigua o baluarte): un baluarte visto
+ * desde arriba (pentágono con punta), del color de la muralla. No es el arco de las portadas.
+ */
+function BastionMark({ at, r }: { at: Pt; r: number }) {
+  const p = [[0, -r * 1.1], [r, -r * 0.25], [r * 0.75, r], [-r * 0.75, r], [-r, -r * 0.25]]
+  return (
+    <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`}>
+      <path d={`M${p.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`} fill={MAP_STYLE.wallRemain} stroke="#ffffff" strokeWidth={1.3} strokeLinejoin="round" />
+      <path d={`M${(-r * 0.45).toFixed(1)} ${(r * 0.35).toFixed(1)}H${(r * 0.45).toFixed(1)}`} stroke={MAP_STYLE.portalArch} strokeWidth={Math.max(1.2, r * 0.18)} strokeLinecap="round" />
     </g>
   )
 }

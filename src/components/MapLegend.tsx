@@ -7,7 +7,9 @@ import { GlyphBadge } from './mapIcons.tsx'
 // significa. Es plegable (<details>): cerrada solo ocupa una línea.
 // Al pasar el mouse sobre un ícono se ven los lugares que lo usan.
 
-const ORDER: LandmarkCategory[] = ['square', 'church', 'school', 'government', 'service', 'health', 'culture', 'sport', 'shop']
+const ORDER: LandmarkCategory[] = [
+  'square', 'church', 'government', 'justice', 'casona', 'museum', 'school', 'university', 'health', 'bank', 'service', 'culture', 'sport', 'shop',
+]
 
 interface MapLegendProps {
   landmarks: Landmark[]
@@ -18,7 +20,7 @@ function MapLegend({ landmarks, defaultOpen = false }: MapLegendProps) {
   // Por categoría: cada ícono con los nombres de sus lugares.
   const groups = ORDER.map((category) => {
     const glyphs = new Map<GlyphId, string[]>()
-    for (const l of landmarks.filter((x) => x.category === category)) {
+    for (const l of landmarks.filter((x) => x.category === category && x.category !== 'walk')) {
       const g = glyphFor(l.id, l.category)
       glyphs.set(g, [...(glyphs.get(g) ?? []), l.name])
     }

@@ -91,7 +91,7 @@ describe('La manzana en una frase', () => {
   })
 
   it('la avenida lleva artículo: "la Av. España"', () => {
-    expect(sentence('plaza-vea')).toBe('Entre Orbegoso y Gamarra, y entre Zepita y la Av. España.')
+    expect(sentence('colegio-raimondi')).toBe('Entre Gamarra y Junín, y entre Zepita y la Av. España.')
   })
 
   it('manzana de tres calles: "Sobre X, entre A y B"', () => {

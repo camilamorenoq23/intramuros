@@ -16,14 +16,16 @@ export interface MapLayers {
   places: boolean
   /** Formas de los edificios. */
   buildings: boolean
-  /** Calles y referencias de afuera del óvalo. */
+  /** Calles de afuera del óvalo. */
   context: boolean
+  /** Puntos de referencia (Fase 4, Paso 3): estadio, centros comerciales, restos de la muralla... */
+  references: boolean
   /** Tránsito animado. */
   traffic: boolean
 }
 
 export const DEFAULT_LAYERS: MapLayers = {
-  names: true, arrows: true, places: true, buildings: true, context: true, traffic: false,
+  names: true, arrows: true, places: true, buildings: true, context: true, references: true, traffic: false,
 }
 
 interface SettingsState {

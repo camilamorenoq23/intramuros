@@ -7,7 +7,7 @@ import { buildCityMap } from '../logic/cityMap.ts'
 // logotipo, el óvalo con sus 8 portadas y los caminos para empezar.
 // La herramienta interna "Verificar" no tiene botón aquí: se abre escribiendo #verificar.
 
-const model = buildCityMap({ ...data, areas: data.mapAreas, buildings: data.landmarkBuildings })
+const model = buildCityMap({ ...data, areas: data.mapAreas, buildings: data.landmarkBuildings, references: data.referencePoints })
 
 export interface HomePath {
   id: string

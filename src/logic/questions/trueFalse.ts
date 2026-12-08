@@ -4,8 +4,10 @@ import { pick } from './random.ts'
 import type { Generator, Question, QuizContext, Rng } from './types.ts'
 
 // VERDADERO O FALSO: una frase sobre el mapa. La mitad de las veces es verdadera.
-// - Fácil: si dos calles se cruzan; por qué calle sigues al entrar por una avenida.
-// - Medio: qué calle está entre otras dos; a qué calle da la manzana de un lugar.
+// - Fácil: si dos calles se cruzan; por qué calle sigues al entrar por una avenida; si la
+//   Av. España es de doble sentido.
+// - Medio: qué calle está entre otras dos; a qué calle da la manzana de un lugar; de dónde a
+//   dónde va el Paseo Peatonal Pizarro.
 // - Difícil: el sentido de una cuadra; si se puede seguir de frente en auto al entrar.
 
 type Built = { statement: string; truth: boolean; explanation: string; params: Record<string, string>; about: Question['about'] }
@@ -63,8 +65,57 @@ function between(ctx: QuizContext, rng: Rng, wantTrue: boolean): Built | null {
   }
 }
 
+/** La Av. España: de doble sentido en todas sus cuadras (se comprueba con los datos). */
+function ringFlow(ctx: QuizContext, rng: Rng, wantTrue: boolean): Built | null {
+  const ring = ctx.data.segments.filter((s) => s.streetId === RING)
+  const twoway = ring.every((s) => s.flow === 'twoway')
+  const claim = rng.next() < 0.5 ? 'doble' : 'uno'
+  const truth = (claim === 'doble') === twoway
+  if (truth !== wantTrue) return null
+  return {
+    statement: claim === 'doble'
+      ? 'La Av. España es de doble sentido: los autos la recorren en las dos direcciones.'
+      : 'La Av. España tiene un solo sentido, como casi todas las calles de adentro.',
+    truth,
+    explanation: twoway
+      ? `${truth ? 'Verdadero' : 'Falso'}: la Av. España es de doble sentido en todas sus cuadras; por eso tiene dos calzadas, una para cada dirección.`
+      : `${truth ? 'Verdadero' : 'Falso'}: la Av. España no es de doble sentido en todas sus cuadras.`,
+    params: { fact: 'espana-sentido', claim },
+    about: { streets: [RING], landmarks: [], corners: [] },
+  }
+}
+
+/** El Paseo Peatonal Pizarro: de qué calle a qué calle va (a veces se corre un extremo una cuadra). */
+function walkEnds(ctx: QuizContext, rng: Rng, wantTrue: boolean): Built | null {
+  const walk = ctx.data.landmarks.find((l) => l.category === 'walk')
+  const path = walk && ctx.model.landmarks.find((l) => l.id === walk.id)?.path
+  if (!walk || !path) return null
+  const [own, ...cross] = walk.streets
+  const axis = streetById(ctx, cross[0]).axis
+  if (axis === 'ring') return null
+  const ordered = streetsOfAxis(ctx, axis)
+  const [first, last] = [streetById(ctx, cross[0]), streetById(ctx, cross.at(-1)!)]
+  let [a, b] = [first, last]
+  if (!wantTrue) {
+    // Se corre UN extremo una cuadra (hacia adentro o hacia afuera).
+    const moveFirst = rng.next() < 0.5
+    const base = moveFirst ? first : last
+    const options = ordered.filter((s) => Math.abs(s.order - base.order) === 1 && s.id !== (moveFirst ? last : first).id)
+    if (options.length === 0) return null
+    const other = pick(rng, options)
+    ;[a, b] = moveFirst ? [other, last] : [first, other]
+  }
+  return {
+    statement: `${walk.name} va de ${a.name} a ${b.name}.`,
+    truth: wantTrue,
+    explanation: `${wantTrue ? 'Verdadero' : 'Falso'}: el tramo peatonal de ${nameOf(ctx, own)} va de ${first.name} a ${last.name}; las calles que lo cruzan sí tienen autos.`,
+    params: { fact: 'paseo', a: a.id, b: b.id },
+    about: { streets: [own, a.id, b.id], landmarks: [walk.id], corners: [] },
+  }
+}
+
 function blockStreet(ctx: QuizContext, rng: Rng, wantTrue: boolean): Built | null {
-  const l = pick(rng, ctx.data.landmarks)
+  const l = pick(rng, ctx.data.landmarks.filter((x) => x.category !== 'walk'))
   const inner = l.streets.filter((id) => id !== RING)
   const near = ctx.data.streets.filter((s) => s.axis !== 'ring' && !l.streets.includes(s.id) && inner.some((id) => {
     const t = streetById(ctx, id)
@@ -114,8 +165,8 @@ function entryDrive(ctx: QuizContext, rng: Rng, wantTrue: boolean): Built | null
 }
 
 const FAMILIES = {
-  facil: [crosses, entryStreet],
-  medio: [between, blockStreet],
+  facil: [crosses, entryStreet, ringFlow],
+  medio: [between, blockStreet, walkEnds],
   dificil: [blockFlow, entryDrive],
 } as const
 

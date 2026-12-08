@@ -22,16 +22,20 @@ interface BaseShapesProps {
   zoomedIn: boolean
   buildings: boolean
   context: boolean
+  /** Capa "Puntos de referencia" (Fase 4, Paso 3). */
+  references: boolean
 }
 
 /** Las formas del fondo (memorizadas: solo se rehacen si cambian sus datos). */
-export const BaseShapes = memo(function BaseShapes({ model, scale, zoomedIn, buildings, context }: BaseShapesProps) {
+export const BaseShapes = memo(function BaseShapes({ model, scale, zoomedIn, buildings, context, references }: BaseShapesProps) {
   // Las rutas (en metros) no dependen de la cámara: se arman una sola vez.
   const paths = useMemo(() => {
     const pizarro = model.streets.find((s) => s.pedestrian)
     const [a, b] = pizarro?.points ?? [{ x: 0, y: 0 }, { x: 1, y: 0 }]
     return {
-      contextAreas: model.contextAreas.map((a) => ({ id: a.id, d: d(a.points, true) })),
+      refOutside: model.references.filter((r) => r.points && !r.inside && r.kind === 'building').map((r) => ({ id: r.id, d: d(r.points!, true) })),
+      refInside: model.references.filter((r) => r.points && r.inside && r.kind === 'building').map((r) => ({ id: r.id, d: d(r.points!, true) })),
+      wallRemains: model.references.filter((r) => r.points && r.kind !== 'building').map((r) => ({ id: r.id, d: d(r.points!, true) })),
       minor: model.contextLines.filter((c) => c.rank === 'minor').map((c) => d(c.points)).join(''),
       major: model.contextLines.filter((c) => c.rank === 'major').map((c) => d(c.points)).join(''),
       median: model.median ? d(model.median.outer, true) + d(model.median.inner, true) : '',
@@ -60,7 +64,7 @@ export const BaseShapes = memo(function BaseShapes({ model, scale, zoomedIn, bui
   const isHidden = (id: string) => hiddenAreaIds.some((h) => id === h || id.startsWith(`${h}-`))
   const areaFill = {
     park: MAP_STYLE.park, square: MAP_STYLE.squareFloor, median: MAP_STYLE.median, grass: MAP_STYLE.grass,
-    fountain: MAP_STYLE.fountain, monument: MAP_STYLE.monument, reference: MAP_STYLE.outsideArea,
+    fountain: MAP_STYLE.fountain, monument: MAP_STYLE.monument,
   }
   const areaOrder = ['park', 'square', 'median', 'grass', 'fountain', 'monument'] as const
   const blockStroke = WIDTHS.blockCorner * 2
@@ -80,9 +84,9 @@ export const BaseShapes = memo(function BaseShapes({ model, scale, zoomedIn, bui
           <path d="M 0 0.2 H 3 M 0 1.7 H 3 M 0.2 0.2 V 1.7 M 1.7 1.7 V 3.2" stroke={MAP_STYLE.pedestrianLine} strokeWidth={0.32} />
         </pattern>
       </defs>
+      {references && paths.refOutside.map((a) => <path key={`referencia-${a.id}`} d={a.d} fill={MAP_STYLE.outsideArea} />)}
       {context && (
         <g>
-          {paths.contextAreas.map((a) => <path key={a.id} d={a.d} fill={MAP_STYLE.outsideArea} />)}
           <path d={paths.minor} fill="none" stroke={MAP_STYLE.outsideMinor} strokeWidth={w(7, 1)} strokeLinecap="round" strokeLinejoin="round" />
           <path d={paths.major} fill="none" stroke={MAP_STYLE.outsideStreet} strokeWidth={w(13, 1.5)} strokeLinecap="round" strokeLinejoin="round" />
         </g>
@@ -97,6 +101,13 @@ export const BaseShapes = memo(function BaseShapes({ model, scale, zoomedIn, bui
           <path
             key={`edificio-${b.id}`} d={b.d} fill={MAP_STYLE.building}
             stroke={zoomedIn ? MAP_STYLE.buildingEdge : 'none'} strokeWidth={px(1.2)} strokeDasharray={`${px(4)} ${px(3)}`}
+          />
+        ))}
+      {references &&
+        paths.refInside.map((r) => (
+          <path
+            key={`referencia-${r.id}`} d={r.d} fill={MAP_STYLE.referenceBuilding}
+            stroke={zoomedIn ? MAP_STYLE.buildingEdge : 'none'} strokeWidth={px(1)} strokeOpacity={0.6}
           />
         ))}
       {areaOrder.flatMap((kind) =>
@@ -130,6 +141,13 @@ export const BaseShapes = memo(function BaseShapes({ model, scale, zoomedIn, bui
           strokeWidth={WIDTHS.carriageway} strokeLinejoin="round" strokeLinecap="round"
         />
       ))}
+      {references &&
+        paths.wallRemains.map((r) => (
+          <path
+            key={`muralla-${r.id}`} d={r.d} fill={MAP_STYLE.wallRemain}
+            stroke={MAP_STYLE.wallRemain} strokeWidth={w(1, 2.5)} strokeLinejoin="round"
+          />
+        ))}
     </>
   )
 })
@@ -158,6 +176,7 @@ export const Highlight = memo(function Highlight({ model, target, scale }: Highl
   }
   if (target.kind === 'landmark') {
     const l = model.landmarks.find((x) => x.id === target.id)
+    if (l?.path) return glow('paseo', d(l.path), Math.max(WIDTHS.pedestrian * 0.8, px(5)))
     if (!l || l.footprint.length < 3) return null
     return glow('manzana', d(l.footprint, true), px(3), true)
   }
@@ -173,6 +192,16 @@ export const Highlight = memo(function Highlight({ model, target, scale }: Highl
       <g>
         <circle cx={c.at.x} cy={c.at.y} r={Math.max(9, px(13))} fill={MAP_STYLE.highlightFill} stroke={MAP_STYLE.highlightEdge} strokeWidth={px(5)} />
         <circle cx={c.at.x} cy={c.at.y} r={Math.max(9, px(13))} fill="none" stroke={MAP_STYLE.highlight} strokeWidth={px(3)} />
+      </g>
+    )
+  }
+  if (target.kind === 'reference') {
+    const r = model.references.find((x) => x.id === target.id)
+    if (!r) return null
+    if (r.points) return glow('referencia', d(r.points, true), px(3), true)
+    return (
+      <g>
+        <circle cx={r.at.x} cy={r.at.y} r={Math.max(9, px(14))} fill={MAP_STYLE.highlightFill} stroke={MAP_STYLE.highlight} strokeWidth={px(3)} />
       </g>
     )
   }

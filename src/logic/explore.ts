@@ -1,7 +1,8 @@
-import type { EntryPoint, Intersection, Landmark, LandmarkCategory, RingAccess, Segment, SegmentFlow, Street } from '../data/types.ts'
+import type { EntryPoint, Intersection, Landmark, LandmarkCategory, ReferenceKind, ReferencePoint, RingAccess, Segment, SegmentFlow, Street } from '../data/types.ts'
 import type { CityMapModel, Pt } from './cityMap.ts'
 import { dist } from './cityMap.ts'
-import { blockSentence, orderBlockStreets } from './describe.ts'
+import { aboutMeters } from './accesses.ts'
+import { blockSentence, joinAnd, orderBlockStreets } from './describe.ts'
 
 // Lo que muestra el panel de "Explorar" al tocar una calle, un lugar o una esquina.
 // Solo datos y textos: nada visual.
@@ -14,6 +15,8 @@ export interface ExploreData {
   entries: EntryPoint[]
   /** Accesos a la Av. España (Fase 4, Paso 2). */
   accesses?: RingAccess[]
+  /** Puntos de referencia (Fase 4, Paso 3): no entran a las preguntas. */
+  referencePoints?: ReferencePoint[]
 }
 
 /** Lo que se puede tocar (o buscar) en el mapa. */
@@ -24,6 +27,8 @@ export type MapTarget =
   | { kind: 'entry'; id: string }
   /** Un acceso a la Av. España (no es portada). */
   | { kind: 'access'; id: string }
+  /** Un punto de referencia (estadio, centro comercial, resto de la muralla...). */
+  | { kind: 'reference'; id: string }
   /** Una manzana (id de model.blocks). Solo la usan las preguntas; Explorar no la selecciona. */
   | { kind: 'block'; id: string }
 
@@ -208,6 +213,19 @@ export function landmarkInfo(landmarkId: string, data: ExploreData, model: CityM
     (m, c) => (!m || dist(c.at, spot.at) < dist(m.at, spot.at) ? c : m),
     null,
   )
+  if (l.category === 'walk') {
+    // Paseo: su calle y las que lo cortan (por donde sí pasan autos).
+    const [own, ...cross] = l.streets
+    const [first, last] = [cross[0], cross.at(-1)!].map((id) => nameOf.get(id) ?? id)
+    const middle = cross.slice(1, -1).map((id) => nameOf.get(id) ?? id)
+    return {
+      id: l.id, name: l.name, category: l.category,
+      streets: l.streets.map((id) => ({ id, name: nameOf.get(id) ?? id })),
+      blockText: `Es el tramo peatonal de ${nameOf.get(own) ?? own}, de ${first} a ${last}.` +
+        (middle.length ? ` Lo cruzan ${joinAnd(middle)}, por donde sí pasan autos.` : ''),
+      nearestCorner: nearest ? { id: nearest.id, name: cornerName(nearest.id, data) } : null,
+    }
+  }
   return {
     id: l.id,
     name: l.name,
@@ -237,3 +255,49 @@ export function cornerInfo(cornerId: string, data: ExploreData, model: CityMapMo
     .map((l) => ({ id: l.id, name: l.name, category: l.category }))
   return { id: cornerId, name: cornerName(cornerId, data), entryName: entryAt(cornerId, data)?.name, landmarks }
 }
+
+// ── Puntos de referencia ───────────────────────────────────────────
+
+export interface ReferenceInfo {
+  id: string
+  name: string
+  kind: ReferenceKind
+  /** Qué es y dónde queda, en frases cortas. */
+  sentences: string[]
+  /** Esquina más cercana (para ir a ella). */
+  nearestCorner: { id: string; name: string } | null
+}
+
+const WALL_TEXT: Record<Exclude<ReferenceKind, 'building'>, string> = {
+  wall: 'Es un tramo que queda de la antigua muralla de Trujillo, construida entre 1687 y 1690.',
+  gate: 'Es lo que queda de una de las puertas de la antigua muralla de Trujillo, construida entre 1687 y 1690.',
+  bastion: 'Es un baluarte (una punta de defensa) de la antigua muralla de Trujillo, construida entre 1687 y 1690.',
+}
+
+/** Panel de un punto de referencia: qué es, dónde queda y que no entra a las preguntas. */
+export function referenceInfo(referenceId: string, data: ExploreData, model: CityMapModel): ReferenceInfo | null {
+  const ref = model.references.find((r) => r.id === referenceId)
+  if (!ref) return null
+  const nearest = model.corners.reduce((m, c) => (dist(c.at, ref.at) < dist(m.at, ref.at) ? c : m))
+  const sentences: string[] = []
+  if (ref.kind !== 'building') sentences.push(WALL_TEXT[ref.kind])
+  if (ref.inside) {
+    sentences.push(`Está dentro del óvalo, cerca de la esquina ${cornerName(nearest.id, data)} (${aboutMeters(dist(nearest.at, ref.at))}).`)
+  } else {
+    // Afuera: la portada o el acceso más cercano.
+    const gates = [
+      ...model.entries.map((e) => ({ name: e.name, at: e.from, what: 'la portada de' })),
+      ...model.accesses.map((a) => ({ name: a.name, at: a.from, what: 'el acceso de' })),
+    ]
+    const gate = gates.reduce((m, g) => (dist(g.at, ref.at) < dist(m.at, ref.at) ? g : m))
+    const onRing = dist(nearest.at, ref.at) < 120
+    sentences.push(
+      onRing
+        ? `Está junto a la Av. España, cerca de la esquina ${cornerName(nearest.id, data)} (${aboutMeters(dist(nearest.at, ref.at))}).`
+        : `Está afuera del óvalo; lo más cercano es ${gate.what} ${gate.name} (${aboutMeters(dist(gate.at, ref.at))}).`,
+    )
+  }
+  sentences.push('Es un punto de referencia: te ayuda a orientarte, pero no entra en las preguntas.')
+  return { id: ref.id, name: ref.name, kind: ref.kind, sentences, nearestCorner: { id: nearest.id, name: cornerName(nearest.id, data) } }
+}
+
