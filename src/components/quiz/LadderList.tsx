@@ -37,7 +37,7 @@ function LadderList({ items, order, onChange, ends, answer }: LadderListProps) {
 
   return (
     <div>
-      <p className="mb-1 text-xs font-semibold text-stone-500">▲ Primero: {ends[0]}</p>
+      <p className="mb-1 text-xs font-semibold text-muted">▲ Primero: {ends[0]}</p>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
           <ol className="flex flex-col gap-2">
@@ -51,7 +51,7 @@ function LadderList({ items, order, onChange, ends, answer }: LadderListProps) {
           </ol>
         </SortableContext>
       </DndContext>
-      <p className="mt-1 text-xs font-semibold text-stone-500">▼ Al final: {ends[1]}</p>
+      <p className="mt-1 text-xs font-semibold text-muted">▼ Al final: {ends[1]}</p>
     </div>
   )
 }
@@ -69,7 +69,7 @@ function Row({ id, index, label, locked, right, correctIndex }: RowProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: locked })
   const tone =
     right === undefined
-      ? 'border-stone-300 bg-white'
+      ? 'border-line bg-white'
       : right
         ? 'border-emerald-600 bg-emerald-50'
         : 'border-rose-500 bg-rose-50'
@@ -77,15 +77,15 @@ function Row({ id, index, label, locked, right, correctIndex }: RowProps) {
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex min-h-[48px] items-center gap-2 rounded-xl border-2 px-2 ${tone} ${isDragging ? 'relative z-10 shadow-lg' : ''}`}
+      className={`flex min-h-[48px] items-center gap-2 rounded-card border-2 px-2 ${tone} ${isDragging ? 'relative z-10 shadow-lg' : ''}`}
     >
-      <span className="w-6 text-center text-sm font-bold text-stone-400">{index + 1}</span>
-      <span className="flex-1 font-semibold text-stone-800">{label}</span>
+      <span className="w-6 text-center text-sm font-bold text-faint">{index + 1}</span>
+      <span className="flex-1 font-semibold text-ink">{label}</span>
       {right === undefined ? (
         <button
           type="button" ref={setActivatorNodeRef} {...attributes} {...listeners}
           aria-label={`Mover ${label}`} title="Arrastra para mover"
-          className="flex h-11 w-11 cursor-grab touch-none items-center justify-center rounded-lg text-xl text-stone-500 hover:bg-stone-100 active:cursor-grabbing"
+          className="flex h-11 w-11 cursor-grab touch-none items-center justify-center rounded-btn text-xl text-muted hover:bg-sand active:cursor-grabbing"
         >
           ⠿
         </button>

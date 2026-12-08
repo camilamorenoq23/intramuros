@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { TopBar } from '../components/identity/IdentityParts.tsx'
 import { LEVEL_LABELS, type SessionConfig, type SessionLevel } from '../logic/questions/engine.ts'
 import { QUESTION_TYPES, TYPE_DESCRIPTIONS, TYPE_LABELS } from '../logic/questions/types.ts'
 
@@ -26,53 +27,48 @@ function PracticeMenuScreen({ onStart, onBack }: PracticeMenuScreenProps) {
   ]
 
   return (
-    <main className="min-h-dvh bg-[#f4ecdf]">
-      <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-stone-300 bg-white px-2 py-1.5">
-        <button type="button" onClick={onBack} aria-label="Volver a la portada" title="Volver a la portada" className="flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold text-amber-900 hover:bg-amber-100">
-          ←
-        </button>
-        <h1 className="text-sm font-bold text-stone-800">Practicar</h1>
-      </header>
+    <main className="min-h-dvh bg-ground">
+      <div className="sticky top-0 z-40"><TopBar title="Practicar" onBack={onBack} /></div>
 
       <div className="mx-auto w-full max-w-2xl px-4 pb-28 pt-5">
-        <h2 className="font-bold text-stone-800">¿Qué quieres practicar?</h2>
-        <p className="text-sm text-stone-600">Cada ronda tiene 10 preguntas.</p>
+        <h2 className="font-bold text-ink">¿Qué quieres practicar?</h2>
+        <p className="text-sm text-muted">Cada ronda tiene 10 preguntas.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Qué practicar">
           {choices.map((c) => (
             <button
               key={c.id} type="button" role="radio" aria-checked={type === c.id} onClick={() => setType(c.id)}
-              className={`flex min-h-[64px] flex-col justify-center rounded-xl border-2 px-3 py-2 text-left ${
-                type === c.id ? 'border-[#1f2d4d] bg-[#1f2d4d] text-white' : 'border-stone-300 bg-white text-stone-800 hover:border-stone-400'
+              className={`flex min-h-[64px] flex-col justify-center rounded-card border-2 px-3 py-2 text-left ${
+                type === c.id ? 'border-wall bg-wall text-on-wall' : 'border-line bg-white text-ink hover:border-line-strong'
               } ${c.id === 'mezcla' ? 'sm:col-span-2' : ''}`}
             >
               <span className="font-bold">{c.label}</span>
-              <span className={`text-sm ${type === c.id ? 'text-white/80' : 'text-stone-600'}`}>{c.hint}</span>
+              <span className={`text-sm ${type === c.id ? 'text-on-wall/85' : 'text-muted'}`}>{c.hint}</span>
             </button>
           ))}
         </div>
 
-        <h2 className="mt-6 font-bold text-stone-800">Nivel</h2>
+        <h2 className="mt-6 font-bold text-ink">Nivel</h2>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Nivel">
           {LEVELS.map((l) => (
             <button
               key={l.id} type="button" role="radio" aria-checked={level === l.id} onClick={() => setLevel(l.id)}
-              className={`flex min-h-[56px] flex-col items-center justify-center rounded-xl border-2 px-2 ${
-                level === l.id ? 'border-amber-700 bg-amber-600 text-white' : 'border-stone-300 bg-white text-stone-800 hover:border-stone-400'
+              className={`flex min-h-[56px] flex-col items-center justify-center rounded-card border-2 px-2 ${
+                level === l.id ? 'border-almagre bg-almagre text-white' : 'border-line bg-white text-ink hover:border-line-strong'
               }`}
             >
               <span className="font-bold">{LEVEL_LABELS[l.id]}</span>
-              <span className={`text-xs ${level === l.id ? 'text-white/85' : 'text-stone-500'}`}>{l.hint}</span>
+              <span className={`text-xs ${level === l.id ? 'text-white/85' : 'text-muted'}`}>{l.hint}</span>
             </button>
           ))}
         </div>
       </div>
 
       {/* Botón para empezar, siempre a la vista */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-300 bg-white/95 p-3 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 p-3 backdrop-blur">
         <div className="mx-auto max-w-2xl">
           <button
             type="button" onClick={() => onStart({ type, level })}
-            className="min-h-[52px] w-full rounded-xl bg-[#1f2d4d] px-4 text-lg font-semibold text-white hover:bg-[#2c3e66]"
+            className="btn-wall min-h-[52px] w-full rounded-btn px-4 text-lg font-bold"
           >
             Empezar
           </button>

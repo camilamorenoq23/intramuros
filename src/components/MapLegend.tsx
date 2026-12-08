@@ -26,18 +26,18 @@ function MapLegend({ landmarks, defaultOpen = false }: MapLegendProps) {
   }).filter((g) => g.glyphs.length > 0)
 
   return (
-    <details open={defaultOpen} className="group rounded-lg border border-stone-200 bg-stone-50">
-      <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-semibold text-stone-800">
+    <details open={defaultOpen} className="group rounded-btn border border-line-soft bg-ground">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-semibold text-ink">
         Leyenda de íconos
-        <span className="text-stone-500 transition-transform group-open:rotate-180" aria-hidden="true">▾</span>
+        <span className="text-muted transition-transform group-open:rotate-180" aria-hidden="true">▾</span>
       </summary>
       <div className="space-y-2 px-3 pb-3">
         {groups.map((g) => (
           <section key={g.category}>
-            <h3 className="text-[10px] font-bold uppercase tracking-wide text-stone-500">{CATEGORY_LABELS[g.category]}</h3>
+            <h3 className="text-xs font-bold text-muted">{CATEGORY_LABELS[g.category]}</h3>
             <ul className="mt-0.5 grid grid-cols-2 gap-x-2 gap-y-0.5">
               {g.glyphs.map(([glyph, names]) => (
-                <li key={glyph} title={names.join(', ')} className="flex min-w-0 items-center gap-1.5 text-xs text-stone-700">
+                <li key={glyph} title={names.join(', ')} className="flex min-w-0 items-center gap-1.5 text-xs text-ink-soft">
                   <GlyphBadge glyph={glyph} size={18} />
                   <span className="truncate">{GLYPH_LABELS[glyph]}</span>
                 </li>

@@ -47,13 +47,13 @@ export function PanelHeader({ selection, data, onClose }: { selection: MapTarget
     <div className="flex h-10 items-center gap-2.5">
       {icon}
       <div className="min-w-0 flex-1">
-        <h2 className={`truncate font-bold text-stone-900 ${selection ? 'text-base' : 'text-sm'}`}>{title}</h2>
-        {subtitle && <p className="-mt-0.5 truncate text-xs text-stone-500">{subtitle}</p>}
+        <h2 className={`truncate font-bold text-ink ${selection ? 'text-base' : 'text-sm'}`}>{title}</h2>
+        {subtitle && <p className="-mt-0.5 truncate text-xs text-muted">{subtitle}</p>}
       </div>
       {selection && (
         <button
           type="button" onClick={onClose} aria-label="Quitar la selección" title="Cerrar"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg text-stone-500 hover:bg-stone-100"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-sand"
         >
           ✕
         </button>
@@ -64,7 +64,7 @@ export function PanelHeader({ selection, data, onClose }: { selection: MapTarget
 
 export function PanelBody({ selection, data, model, perspective, onSelect, onEnter }: PanelProps) {
   return (
-    <div className="space-y-4 text-sm text-stone-700">
+    <div className="space-y-4 text-sm text-ink-soft">
       {!selection && <Welcome />}
       {selection?.kind === 'street' && <StreetDetails id={selection.id} data={data} model={model} onSelect={onSelect} />}
       {selection?.kind === 'landmark' && <LandmarkDetails id={selection.id} data={data} model={model} onSelect={onSelect} />}
@@ -87,7 +87,7 @@ function Welcome() {
 }
 
 function Heading({ children }: { children: ReactNode }) {
-  return <h3 className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-stone-500">{children}</h3>
+  return <h3 className="mb-1.5 text-[13px] font-bold text-muted">{children}</h3>
 }
 
 /** Botón con forma de "chip" para ir a una calle, lugar o esquina. */
@@ -95,7 +95,7 @@ function Chip({ onClick, children }: { onClick: () => void; children: ReactNode 
   return (
     <button
       type="button" onClick={onClick}
-      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-left text-[13px] font-medium text-stone-800 hover:border-amber-400 hover:bg-amber-50"
+      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-line-soft bg-ground px-2.5 py-1 text-left text-[13px] font-medium text-ink hover:border-ochre hover:bg-ochre-soft"
     >
       {children}
     </button>
@@ -103,7 +103,7 @@ function Chip({ onClick, children }: { onClick: () => void; children: ReactNode 
 }
 
 function LandmarkChips({ items, onSelect }: { items: { id: string; name: string; category: Parameters<typeof glyphFor>[1] }[]; onSelect: PanelProps['onSelect'] }) {
-  if (items.length === 0) return <p className="text-stone-500">No hay lugares de referencia aquí.</p>
+  if (items.length === 0) return <p className="text-muted">No hay lugares de referencia aquí.</p>
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((l) => (
@@ -131,17 +131,17 @@ function StreetDetails({ id, data, model, onSelect }: { id: string; data: Explor
             <li key={`${c.cornerId}-${i}`}>
               <button
                 type="button" onClick={() => onSelect({ kind: 'corner', id: c.cornerId })}
-                className="-ml-1 flex min-h-[30px] w-full items-center gap-2 rounded px-1 text-left hover:bg-amber-50"
+                className="-ml-1 flex min-h-[30px] w-full items-center gap-2 rounded px-1 text-left hover:bg-ochre-soft"
               >
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-[#1f2d4d] bg-white" />
-                <span className="font-semibold text-stone-900">{c.name}</span>
-                {c.entryName && <span className="text-xs text-stone-500">· sale {c.entryName}</span>}
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-wall bg-white" />
+                <span className="font-semibold text-ink">{c.name}</span>
+                {c.entryName && <span className="text-xs text-muted">· sale {c.entryName}</span>}
               </button>
               {c.nextFlow && !info.isRing && (
-                <div className="ml-[9px] flex h-5 items-center gap-2 border-l-2 border-stone-300 pl-3 text-[11px] leading-none">
-                  {c.nextFlow === 'oneway' && <span className="text-stone-400" aria-label="un sentido">↓</span>}
-                  {c.nextFlow === 'twoway' && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">⇅ doble sentido</span>}
-                  {c.nextFlow === 'pedestrian' && <span className="rounded bg-orange-100 px-1.5 py-0.5 font-bold text-orange-900">peatonal</span>}
+                <div className="ml-[9px] flex h-5 items-center gap-2 border-l-2 border-line pl-3 text-[11px] leading-none">
+                  {c.nextFlow === 'oneway' && <span className="text-faint" aria-label="un sentido">↓</span>}
+                  {c.nextFlow === 'twoway' && <span className="rounded bg-almagre-soft px-1.5 py-0.5 font-bold text-almagre">⇅ doble sentido</span>}
+                  {c.nextFlow === 'pedestrian' && <span className="rounded bg-ochre-soft px-1.5 py-0.5 font-bold text-almagre">peatonal</span>}
                 </div>
               )}
             </li>
@@ -163,7 +163,7 @@ function LandmarkDetails({ id, data, model, onSelect }: { id: string; data: Expl
     <>
       <section>
         <Heading>Las calles de su manzana</Heading>
-        <p className="mb-2 text-stone-600">{info.blockText}</p>
+        <p className="mb-2 text-muted">{info.blockText}</p>
         <div className="flex flex-wrap gap-1.5">
           {info.streets.map((s) => (
             <Chip key={s.id} onClick={() => onSelect({ kind: 'street', id: s.id })}>{s.name}</Chip>
@@ -221,7 +221,7 @@ function EntryDetails(props: Omit<PanelProps, 'selection'> & { id: string }) {
   return (
     <>
       {active ? (
-        <section className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[15px] leading-relaxed text-stone-800">
+        <section className="rounded-card border border-ochre bg-ochre-soft p-3 text-[15px] leading-relaxed text-ink">
           <Heading>En primera persona</Heading>
           {orientation.sentences.map((s) => (
             <p key={s} className="mb-1.5 last:mb-0">{s}</p>
@@ -234,7 +234,7 @@ function EntryDetails(props: Omit<PanelProps, 'selection'> & { id: string }) {
           </p>
           <button
             type="button" onClick={() => onEnter(id)}
-            className="min-h-[40px] rounded-xl bg-[#1f2d4d] px-4 py-2 font-semibold text-white hover:bg-[#2c3e66]"
+            className="btn-wall min-h-[44px] rounded-btn px-4 py-2 font-bold"
           >
             Entrar por aquí
           </button>

@@ -33,12 +33,18 @@ No instales librerías fuera de esta lista sin preguntar.
 - Las 8 entradas son "portadas de la muralla" (Fase 4, Paso 1): una marca de portada sobre la Av. España donde llega la avenida y su nombre por fuera del óvalo, en la línea de la avenida (src/logic/portals.ts). Sin flechas sueltas. Los mapas de las preguntas encuadran el óvalo con sus 8 portadas (resaltan las que menciona la pregunta). En Explorar, una portada fuera de la pantalla tiene un letrero en el borde en su dirección REAL.
 
 ## Fases
-0 Preparación | 1 Datos del mapa | 2 Mapa interactivo + rotación + Explorar | 3 Motor de preguntas | 4 Identidad, Aprender y entradas | 5 Lugares públicos | 6 Publicar y compartir (PWA, "Acerca de", vista previa del link) | 7 Taxista y campaña
+0 Preparación | 1 Datos del mapa | 2 Mapa interactivo + rotación + Explorar | 3 Motor de preguntas | 4 Identidad, accesos, lugares y Aprender | 5 Fichas de lugares (foto y descripción) | 6 Publicar y compartir (PWA, "Acerca de", vista previa del link) | 7 Taxista y campaña
 Fases 0 a 3 cerradas. Se trabajan en orden: 4 → 5 → 6 → 7.
+
+## Identidad visual (Fase 4)
+- Estilo oficial: dirección A "Ciudad amurallada". Colores en src/components/identity/theme.ts y en src/index.css (@theme); una prueba revisa que coincidan y que el contraste sea accesible.
+- Tipografías gratuitas guardadas en src/assets/fonts (licencia SIL OFL): Cinzel solo para el logotipo y los títulos grandes; Atkinson Hyperlegible para todo lo demás.
+- Mayúsculas solo en el logotipo y los títulos grandes; títulos de paneles, instrucciones y preguntas con mayúscula solo al inicio.
+- Las propuestas B "Casonas" y C "Chan Chan" quedaron en el historial de Git (commit 0d05780).
 
 ## Estado actual y reglas de datos
 - Web: https://intramuros.vercel.app (se publica sola con cada push a main). Repo: github.com/camilamorenoq23/intramuros.
-- Fases 0, 1 y 2 cerradas (Fase 2 = pantalla Explorar, `#explorar`). Fase 3 cerrada (ronda de verdad: `#practicar`, 8 tipos de preguntas, intentos guardados en `intramuros-progreso`, versión 1). AHORA, Fase 4: Paso 1 (entradas como portadas) y Paso 3 (identidad visual: 3 propuestas en `#estilos`, esperar OK), en commits locales SIN push; Paso 2 (lugares, referencia/lugares-propuesta.md) y Paso 4 (plan de "Aprender") son propuestas para decidir.
+- Fases 0, 1 y 2 cerradas (Fase 2 = pantalla Explorar, `#explorar`). Fase 3 cerrada (ronda de verdad: `#practicar`, 8 tipos de preguntas, intentos guardados en `intramuros-progreso`, versión 1). Fase 4: hechas las portadas (8 entradas) y elegida la identidad A "Ciudad amurallada". AHORA, segunda parte de la Fase 4, un commit por paso y SIN push: Paso 1 identidad A en toda la app; Paso 2 accesos a la Av. España; Paso 3 lugares definitivos (decididos por Camila); Paso 4 construir "Aprender" (plan en referencia/aprender-plan.md).
 - Datos: 16 calles, 78 esquinas (x, y de la imagen + lat/lon de OSM), 141 cuadras, 39 lugares (todos del grupo "esenciales"; candidatos de OSM en referencia/lugares-candidatos.md, `npm run osm:candidates`, aún NO entran a la app), 8 entradas, 18 dudas resueltas (ver src/data/DUDAS.md). Fase 2 agrega en geometry.ts: plazas, pasto, monumento, pileta, caminos y calzadas dobles (Av. España y Gamarra), todo de OSM.
 - La imagen es un esquema: en el BORDE del óvalo manda OSM; en el CENTRO manda la imagen, salvo que Camila confirme otra cosa.
 - Cada dato tiene `source`: `mapa`, `osm` o `confirmado-camila`. Para ubicar un lugar manda la posición de su ÍCONO en la imagen.

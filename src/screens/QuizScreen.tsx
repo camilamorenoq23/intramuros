@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TopBar } from '../components/identity/IdentityParts.tsx'
 import QuestionView, { type QuestionResult } from '../components/quiz/QuestionView.tsx'
 import SessionSummary, { type SessionResult } from '../components/quiz/SessionSummary.tsx'
 import * as data from '../data/index.ts'
@@ -67,13 +68,12 @@ function QuizScreen({ config, seed, routeKey, onExit, onAnotherRound, onShowOnMa
   if (done) {
     const title = round.review ? 'Repaso de errores' : `${config.type === 'mezcla' ? 'Ronda mezclada' : TYPE_LABELS[config.type]} · ${LEVEL_LABELS[config.level]}`
     return (
-      <main className="min-h-dvh bg-[#f4ecdf]">
-        <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-stone-300 bg-white px-2 py-1.5">
-          <button type="button" onClick={onExit} aria-label="Volver a la portada" title="Volver a la portada" className="flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold text-amber-900 hover:bg-amber-100">
-            ←
-          </button>
-          <h1 className="text-sm font-bold text-stone-800">Resumen · {title}</h1>
-        </header>
+      <main className="min-h-dvh bg-ground">
+        <div className="sticky top-0 z-40">
+          <TopBar title="Resumen" onBack={onExit} backLabel="Volver a Practicar">
+            <p className="ml-1 min-w-0 truncate text-sm text-on-wall/85">{title}</p>
+          </TopBar>
+        </div>
         <SessionSummary
           ctx={ctx} results={results}
           onReviewMistakes={() => setRound(newRound(results.filter((r) => !r.correct).map((r) => r.question), true))}

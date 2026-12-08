@@ -64,14 +64,20 @@ export const BaseShapes = memo(function BaseShapes({ model, scale, zoomedIn, bui
   }
   const areaOrder = ['park', 'square', 'median', 'grass', 'fountain', 'monument'] as const
   const blockStroke = WIDTHS.blockCorner * 2
+  /** Tamaño del dibujo de adoquines (en metros): 3 m de cerca; de lejos, al menos 5 px. */
+  const cobble = Math.max(3, px(5))
 
   return (
     <>
       <defs>
-        {/* Adoquines de Pizarro peatonal: el dibujo va en metros y alineado con la calle. */}
-        <pattern id="adoquin" width={3} height={3} patternUnits="userSpaceOnUse" patternTransform={`rotate(${paths.pizarroAngle.toFixed(1)})`}>
+        {/* Adoquines del Pizarro peatonal, alineados con la calle. Cada adoquín mide 1,5 m,
+            pero de lejos se agrandan (nunca menos de ~2,5 px) para que se sigan viendo. */}
+        <pattern
+          id="adoquin" width={3} height={3} patternUnits="userSpaceOnUse"
+          patternTransform={`rotate(${paths.pizarroAngle.toFixed(1)}) scale(${(cobble / 3).toFixed(3)})`}
+        >
           <rect width={3} height={3} fill={MAP_STYLE.pedestrian} />
-          <path d="M 0 0.2 H 3 M 0 1.7 H 3 M 0.2 0.2 V 1.7 M 1.7 1.7 V 3.2" stroke="#c99f5d" strokeWidth={0.3} />
+          <path d="M 0 0.2 H 3 M 0 1.7 H 3 M 0.2 0.2 V 1.7 M 1.7 1.7 V 3.2" stroke={MAP_STYLE.pedestrianLine} strokeWidth={0.32} />
         </pattern>
       </defs>
       {context && (
@@ -113,13 +119,9 @@ export const BaseShapes = memo(function BaseShapes({ model, scale, zoomedIn, bui
       {paths.streets.map((s) => (
         <g key={`calle-${s.id}`}>
           <path
-            d={s.d} stroke={s.pedestrian ? (zoomedIn ? 'url(#adoquin)' : MAP_STYLE.pedestrian) : MAP_STYLE.street}
+            d={s.d} stroke={s.pedestrian ? 'url(#adoquin)' : MAP_STYLE.street}
             strokeWidth={s.width} strokeLinecap={s.pedestrian ? 'butt' : 'round'}
           />
-          {/* De lejos, una línea punteada al medio distingue la calle peatonal. */}
-          {s.pedestrian && !zoomedIn && (
-            <path d={s.d} stroke={MAP_STYLE.pedestrianLine} strokeWidth={w(1.6, 0.8)} strokeDasharray={`${w(5, 2)} ${w(4, 2)}`} />
-          )}
         </g>
       ))}
       {paths.carriageways.map((c) => (

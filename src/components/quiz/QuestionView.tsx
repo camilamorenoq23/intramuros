@@ -5,6 +5,7 @@ import type { MapTarget } from '../../logic/explore.ts'
 import { answerText } from '../../logic/questions/answers.ts'
 import { isCorrect, questionPoints } from '../../logic/questions/engine.ts'
 import { DIFFICULTY_LABELS, TYPE_LABELS, type Answer, type Question, type QuizContext } from '../../logic/questions/types.ts'
+import { TopBar } from '../identity/IdentityParts.tsx'
 import { WIDE_SCREEN, useMediaQuery } from '../useMediaQuery.ts'
 import LadderList from './LadderList.tsx'
 import { Mark } from './Mark.tsx'
@@ -92,36 +93,36 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
   const panel = (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
-        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-900">{TYPE_LABELS[q.type]}</span>
-        <span className="rounded-full bg-stone-100 px-2.5 py-1 text-stone-700">{DIFFICULTY_LABELS[q.difficulty]}</span>
+        <span className="rounded-btn bg-almagre-soft px-2.5 py-1 text-almagre">{TYPE_LABELS[q.type]}</span>
+        <span className="rounded-btn bg-sand px-2.5 py-1 text-ink-soft">{DIFFICULTY_LABELS[q.difficulty]}</span>
       </div>
-      <h2 className="text-lg font-bold leading-snug text-stone-900">{q.prompt}</h2>
+      <h2 className="text-lg font-bold leading-snug text-ink">{q.prompt}</h2>
       {tags.length > 0 && (
         <div className="-mt-1 flex flex-wrap gap-1.5">
           {tags.map((t) => (
-            <span key={t} className="rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 text-xs text-stone-600">{t}</span>
+            <span key={t} className="rounded-btn border border-line-soft bg-ground px-2 py-0.5 text-xs text-muted">{t}</span>
           ))}
         </div>
       )}
-      {q.hint && <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">💡 {q.hint}</p>}
+      {q.hint && <p className="rounded-btn bg-ochre-soft px-3 py-2 text-sm text-ink">💡 {q.hint}</p>}
 
       {/* Detective: las pistas aparecen una por una */}
       {q.clues && (
-        <div className="rounded-xl border border-stone-200 p-3">
-          <ol className="flex flex-col gap-1.5 text-sm text-stone-800">
+        <div className="rounded-card border border-line-soft p-3">
+          <ol className="flex flex-col gap-1.5 text-sm text-ink">
             {q.clues.slice(0, checked ? q.clues.length : cluesShown).map((clue, i) => (
-              <li key={clue} className={`flex gap-2 ${i >= cluesShown ? 'text-stone-400' : ''}`}>
-                <span className="font-bold text-amber-700">{i + 1}.</span> {clue}
+              <li key={clue} className={`flex gap-2 ${i >= cluesShown ? 'text-faint' : ''}`}>
+                <span className="font-bold text-almagre">{i + 1}.</span> {clue}
               </li>
             ))}
           </ol>
           {!checked && (
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-stone-600">
+              <span className="text-xs font-semibold text-muted">
                 Si aciertas ahora: +{pointsIfNow} {pointsIfNow === 1 ? 'punto' : 'puntos'}
               </span>
               {cluesShown < q.clues.length && (
-                <button type="button" onClick={() => setCluesShown(cluesShown + 1)} className="min-h-[40px] rounded-lg border-2 border-amber-600 px-3 text-sm font-semibold text-amber-800 hover:bg-amber-50">
+                <button type="button" onClick={() => setCluesShown(cluesShown + 1)} className="min-h-[40px] rounded-btn border-2 border-almagre px-3 text-sm font-semibold text-almagre hover:bg-ochre-soft">
                   Ver otra pista ({q.clues.length - cluesShown} más)
                 </button>
               )}
@@ -156,23 +157,23 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
         <LadderList items={body.items} order={order} onChange={setOrder} ends={body.ends} answer={checked ? body.answer : undefined} />
       )}
       {body.mode === 'map' && !checked && (
-        <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600">
+        <p className="rounded-card bg-ground p-3 text-sm text-muted">
           {tapped ? ACCEPT_TEXT[body.accept].chosen : ACCEPT_TEXT[body.accept].ask} Puedes acercar y girar el mapa con los dedos.
         </p>
       )}
 
       {result && (
-        <div className={`rounded-xl border-2 p-3 text-sm ${result.correct ? 'border-emerald-600 bg-emerald-50' : 'border-rose-400 bg-rose-50'}`} role="status">
+        <div className={`rounded-card border-2 p-3 text-sm ${result.correct ? 'border-emerald-600 bg-emerald-50' : 'border-rose-400 bg-rose-50'}`} role="status">
           <p className={`flex items-center gap-1.5 text-base font-bold ${result.correct ? 'text-emerald-800' : 'text-rose-800'}`}>
             <Mark ok={result.correct} className="h-5 w-5" /> {result.correct ? '¡Correcto!' : 'No era así'}
             {result.correct && <span className="ml-auto text-sm font-semibold">+{result.points} {result.points === 1 ? 'punto' : 'puntos'}</span>}
           </p>
           {!result.correct && body.mode !== 'order' && (
-            <p className="mt-1 text-stone-700">
+            <p className="mt-1 text-ink-soft">
               Respondiste: {answerText(ctx, q, result.answer)}. {body.mode === 'map' ? 'En el mapa está resaltada la respuesta correcta.' : `Era: ${answerText(ctx, q, body.answer)}.`}
             </p>
           )}
-          <p className="mt-1 text-stone-700">{q.explanation}</p>
+          <p className="mt-1 text-ink-soft">{q.explanation}</p>
         </div>
       )}
     </div>
@@ -180,11 +181,11 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
 
   // El botón queda siempre a la vista, abajo del panel.
   const action = (
-    <div className="border-t border-stone-200 bg-white p-3">
+    <div className="border-t border-line-soft bg-white p-3">
       <button
         type="button" disabled={!checked && !ready}
         onClick={checked ? onNext : check}
-        className="min-h-[48px] w-full rounded-xl bg-[#1f2d4d] px-4 font-semibold text-white hover:bg-[#2c3e66] disabled:bg-stone-300"
+        className="btn-wall min-h-[48px] w-full rounded-btn px-4 font-bold"
       >
         {checked ? (current === total ? 'Ver el resumen →' : 'Siguiente →') : 'Comprobar'}
       </button>
@@ -192,7 +193,7 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
   )
 
   return (
-    <main className="flex h-dvh flex-col bg-[#f4ecdf]">
+    <main className="flex h-dvh flex-col bg-ground">
       <QuizHeader current={current} total={total} onExit={onExit} />
       <div className={`flex min-h-0 flex-1 ${wide ? 'flex-row' : 'flex-col'}`}>
         {showMap && (
@@ -214,10 +215,10 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
           aria-label="Pregunta"
           className={`flex flex-col bg-white ${
             !showMap
-              ? 'mx-auto my-0 w-full max-w-xl flex-1 sm:my-6 sm:flex-none sm:rounded-2xl sm:border sm:border-stone-300 sm:shadow-sm'
+              ? 'mx-auto my-0 w-full max-w-xl flex-1 sm:my-6 sm:flex-none sm:rounded-card sm:border sm:border-line sm:shadow-sm'
               : wide
-                ? 'order-1 w-[400px] shrink-0 border-r border-stone-300'
-                : 'max-h-[64%] shrink-0 rounded-t-2xl border-t border-stone-300 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]'
+                ? 'order-1 w-[400px] shrink-0 border-r border-line'
+                : 'max-h-[64%] shrink-0 rounded-t-sheet border-t border-line shadow-[0_-4px_12px_rgba(0,0,0,0.08)]'
           }`}
         >
           <div className="min-h-0 flex-1 overflow-y-auto p-4">{panel}</div>
@@ -233,12 +234,12 @@ function OptionButton({ label, selected, disabled, state, onClick }: { label: st
   const tone =
     state === 'right' ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
     : state === 'wrong' ? 'border-rose-500 bg-rose-50 text-rose-900'
-    : selected ? 'border-[#1f2d4d] bg-[#1f2d4d] text-white'
-    : 'border-stone-300 bg-white text-stone-800 hover:border-stone-400'
+    : selected ? 'border-wall bg-wall text-on-wall'
+    : 'border-line bg-white text-ink hover:border-line-strong'
   return (
     <button
       type="button" role="radio" aria-checked={selected} disabled={disabled} onClick={onClick}
-      className={`flex min-h-[48px] items-center gap-2 rounded-xl border-2 px-3 text-left font-semibold ${tone}`}
+      className={`flex min-h-[48px] items-center gap-2 rounded-card border-2 px-3 text-left font-semibold ${tone}`}
     >
       <span className="flex-1">{label}</span>
       {state !== 'idle' && <Mark ok={state === 'right'} className="h-5 w-5" />}
@@ -249,17 +250,14 @@ function OptionButton({ label, selected, disabled, state, onClick }: { label: st
 /** Barra de arriba: salir, "Pregunta X de 10" y una barra de avance. */
 export function QuizHeader({ current, total, onExit }: { current: number; total: number; onExit: () => void }) {
   return (
-    <header className="relative z-40 flex items-center gap-3 border-b border-stone-300 bg-white px-2 py-1.5">
-      <button type="button" onClick={onExit} aria-label="Salir de la ronda" title="Salir de la ronda" className="flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold text-amber-900 hover:bg-amber-100">
-        ✕
-      </button>
-      <div className="flex-1">
-        <p className="text-xs font-semibold text-stone-600">Pregunta {current} de {total}</p>
-        <div className="mt-1 h-2 overflow-hidden rounded-full bg-stone-200" role="progressbar" aria-label="Avance de la ronda" aria-valuemin={0} aria-valuemax={total} aria-valuenow={current - 1}>
-          <div className="h-full rounded-full bg-amber-600" style={{ width: `${((current - 1) / total) * 100}%` }} />
+    <TopBar onBack={onExit} backLabel="Salir de la ronda" backIcon="✕">
+      <div className="mr-2 flex-1">
+        <p className="text-xs font-bold">Pregunta {current} de {total}</p>
+        <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/25" role="progressbar" aria-label="Avance de la ronda" aria-valuemin={0} aria-valuemax={total} aria-valuenow={current - 1}>
+          <div className="h-full rounded-full bg-ochre" style={{ width: `${((current - 1) / total) * 100}%` }} />
         </div>
       </div>
-    </header>
+    </TopBar>
   )
 }
 

@@ -1,12 +1,13 @@
-import { ICON_NAVY } from './glyphs.ts'
-
-// Colores del mapa (en el estilo de la imagen de referencia).
+// Colores del mapa, con la identidad "Ciudad amurallada" (Fase 4): manzanas de adobe rojizo,
+// calles de cal y portadas del color de la muralla. La prueba de contraste está en
+// src/components/identity/theme.test.ts.
 export const MAP_STYLE = {
-  background: '#f4ecdf',
-  street: '#fdfaf3',
-  pedestrian: '#e2bf82',
-  pedestrianLine: '#b88d4a',
-  block: '#a32f2a',
+  background: '#efe6d8',
+  street: '#fffaf2',
+  /** Pizarro peatonal: adoquines de piedra (no se destaca: solo cuando se selecciona). */
+  pedestrian: '#e8dcc8',
+  pedestrianLine: '#b9a283',
+  block: '#9c3d2a',
   squareFloor: '#efe4cc',
   grass: '#86b96a',
   park: '#a4cd85',
@@ -14,43 +15,29 @@ export const MAP_STYLE = {
   monument: '#ddd1b8',
   fountain: '#8fc6df',
   footway: '#f8f2e2',
-  arrow: '#1d1d1f',
-  text: '#17171a',
-  entryText: '#5d4c3b',
-  /** Marca de las portadas (entradas): tono de adobe oscuro. */
-  portal: '#6b4a2f',
-  /** Arco dibujado dentro de la marca de la portada. */
-  portalArch: '#ffffff',
-  icon: ICON_NAVY,
+  arrow: '#22180f',
+  text: '#22180f',
+  entryText: '#3a2a1e',
+  /** Marca de las portadas (entradas): el color de la muralla. */
+  portal: '#4a3426',
+  /** Arco dibujado dentro de la marca de la portada (ocre). */
+  portalArch: '#f2c879',
+  icon: '#4a3426',
   labelBox: '#ffffff',
-  building: '#c4574e',
-  buildingEdge: '#f0d2cc',
+  building: '#b55a44',
+  buildingEdge: '#f2d9cf',
   areaText: '#3f6b2f',
-  outsideStreet: '#faf6ee',
-  outsideMinor: '#f8f2e7',
-  outsideArea: '#e9dfcc',
-  outsideText: '#a8977f',
+  outsideStreet: '#f8f2e8',
+  outsideMinor: '#f4ede1',
+  outsideArea: '#e6dac7',
+  outsideText: '#9a8770',
   /** Lo seleccionado. */
-  highlight: '#ffc93c',
-  highlightEdge: '#1f2d4d',
-  highlightFill: 'rgba(255, 214, 102, 0.28)',
+  highlight: '#f2b134',
+  highlightEdge: '#22180f',
+  highlightFill: 'rgba(242, 177, 52, 0.3)',
   /** Espacio en blanco del modo fantasma. */
   ghost: '#ffffff',
-  ghostEdge: '#1f2d4d',
+  ghostEdge: '#4a3426',
 }
 
 export const MAP_FONT = "'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif"
-
-export type MapPalette = Partial<typeof MAP_STYLE>
-
-/**
- * Cambia los colores del mapa (lo usa la página interna #estilos para probar las
- * direcciones de identidad visual). Devuelve una función que deja los colores de antes.
- */
-export function setMapPalette(palette: MapPalette): () => void {
-  const before = { ...MAP_STYLE }
-  Object.assign(MAP_STYLE, palette)
-  return () => {
-    Object.assign(MAP_STYLE, before)
-  }
-}

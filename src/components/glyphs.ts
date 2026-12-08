@@ -61,8 +61,6 @@ export function glyphFor(landmarkId: string, category: LandmarkCategory): GlyphI
   return LANDMARK_GLYPH[landmarkId] ?? CATEGORY_GLYPH[category]
 }
 
-export const ICON_NAVY = '#1f2d4d'
-
 /** Qué significa cada símbolo, en palabras (para la leyenda). */
 export const GLYPH_LABELS: Record<GlyphId, string> = {
   monument: 'Plaza',

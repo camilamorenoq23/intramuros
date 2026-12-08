@@ -3,6 +3,7 @@ import BottomSheet from '../components/BottomSheet.tsx'
 import { CATEGORY_LABELS } from '../components/categories.ts'
 import { PanelBody, PanelHeader } from '../components/ExplorePanel.tsx'
 import MapCanvas, { type MapCanvasApi } from '../components/MapCanvas.tsx'
+import { TopBar } from '../components/identity/IdentityParts.tsx'
 import { LayersMenu, PerspectiveMenu, RoundButton } from '../components/MapMenus.tsx'
 import SearchBox from '../components/SearchBox.tsx'
 import { REDUCED_MOTION, WIDE_SCREEN, useMediaQuery } from '../components/useMediaQuery.ts'
@@ -241,14 +242,11 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
   const header = <PanelHeader selection={selection} data={data} onClose={() => select(null, false)} />
 
   return (
-    <main className="flex h-dvh flex-col bg-[#f4ecdf]">
-      <header className="relative z-40 flex items-center gap-2 border-b border-stone-300 bg-white px-2 py-1.5">
-        <button type="button" onClick={onBack} aria-label="Volver a la portada" title="Volver a la portada" className="flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold text-amber-900 hover:bg-amber-100">
-          ←
-        </button>
-        <h1 className="hidden shrink-0 text-sm font-bold text-stone-800 sm:block">Explorar</h1>
+    <main className="flex h-dvh flex-col bg-ground">
+      <TopBar onBack={onBack}>
+        <h1 className="title-display mr-2 hidden shrink-0 text-[19px] sm:block">Explorar</h1>
         <SearchBox index={searchIndex} onPick={(t) => select(t, true)} />
-      </header>
+      </TopBar>
 
       <div ref={boxRef} className="relative flex-1 overflow-hidden">
         {view && size && limits && (
@@ -273,12 +271,12 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
           type="button" data-ui onClick={() => setMenu(menu === 'perspective' ? null : 'perspective')}
           aria-haspopup="menu" aria-expanded={menu === 'perspective'}
           aria-hidden={hiddenUnderSheet(FLOAT.perspective) || undefined} tabIndex={hiddenUnderSheet(FLOAT.perspective) ? -1 : undefined}
-          className={`absolute top-2 z-20 flex min-h-[44px] max-w-[220px] items-center gap-2 rounded-full border border-stone-300 bg-white px-3.5 text-sm font-semibold text-stone-800 shadow transition-opacity ${hideClass(FLOAT.perspective)}`}
+          className={`absolute top-2 z-20 flex min-h-[44px] max-w-[220px] items-center gap-2 rounded-full border border-line bg-white px-3.5 text-sm font-semibold text-ink shadow transition-opacity ${hideClass(FLOAT.perspective)}`}
           style={{ left: wide ? CARD_WIDTH + 28 : 8 }}
         >
           <span aria-hidden="true">🧭</span>
           <span className="truncate">{perspectiveLabel(settings.perspective, data.entries)}</span>
-          <span aria-hidden="true" className="text-stone-400">▾</span>
+          <span aria-hidden="true" className="text-faint">▾</span>
         </button>
         {menu === 'perspective' && (
           <div className="absolute inset-0 z-30" style={{ left: wide ? CARD_WIDTH + 20 : 0 }}>
@@ -315,15 +313,15 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
         {ghost && (
           <div
             data-ui
-            className={`absolute top-[60px] z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-[#1f2d4d] bg-white py-1 pl-3 pr-1 text-xs font-semibold text-stone-800 shadow transition-opacity ${hideClass(FLOAT.ghostBanner)}`}
+            className={`absolute top-[60px] z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-wall bg-white py-1 pl-3 pr-1 text-xs font-semibold text-ink shadow transition-opacity ${hideClass(FLOAT.ghostBanner)}`}
             style={{ left: free.x + free.width / 2 }}
           >
             <span>👻 Toca un nombre oculto</span>
-            <button type="button" onClick={() => setRevealed(new Set(data.streets.map((s) => s.id)))} className="min-h-[32px] rounded-full bg-[#1f2d4d] px-3 text-white">
+            <button type="button" onClick={() => setRevealed(new Set(data.streets.map((s) => s.id)))} className="min-h-[32px] rounded-full bg-wall px-3 text-on-wall">
               Revelar todo
             </button>
             {revealed.size > 0 && (
-              <button type="button" onClick={() => setRevealed(new Set())} className="min-h-[32px] rounded-full px-2 text-stone-600 hover:bg-stone-100">
+              <button type="button" onClick={() => setRevealed(new Set())} className="min-h-[32px] rounded-full px-2 text-muted hover:bg-sand">
                 Ocultar
               </button>
             )}
@@ -332,22 +330,22 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
 
         {/* Giro libre en la compu (sin grados: no le dicen nada a quien recién empieza) */}
         {wide && view && (
-          <div data-ui className="absolute bottom-8 right-2 z-20 flex items-center gap-1 rounded-full border border-stone-300 bg-white py-1 pl-3 pr-1.5 shadow">
-            <span className="text-xs font-semibold text-stone-600">Girar</span>
-            <button type="button" onClick={() => rotateBy(-15)} aria-label="Girar a la izquierda" title="Girar a la izquierda" className="flex h-9 w-9 items-center justify-center rounded-full text-lg hover:bg-stone-100">⟲</button>
+          <div data-ui className="absolute bottom-8 right-2 z-20 flex items-center gap-1 rounded-full border border-line bg-white py-1 pl-3 pr-1.5 shadow">
+            <span className="text-xs font-semibold text-muted">Girar</span>
+            <button type="button" onClick={() => rotateBy(-15)} aria-label="Girar a la izquierda" title="Girar a la izquierda" className="flex h-9 w-9 items-center justify-center rounded-full text-lg hover:bg-sand">⟲</button>
             <input
               type="range" min={0} max={359} step={1} aria-label="Giro del mapa"
               aria-valuetext={rotationText(rotation, model, data.entries)} title={rotationText(rotation, model, data.entries)}
               value={Math.round(normalizeDeg(rotation))}
               onChange={(e) => rotateBy(angleDelta(rotation, Number(e.target.value)))}
-              className="w-32 accent-[#1f2d4d]"
+              className="w-32 accent-wall"
             />
-            <button type="button" onClick={() => rotateBy(15)} aria-label="Girar a la derecha" title="Girar a la derecha" className="flex h-9 w-9 items-center justify-center rounded-full text-lg hover:bg-stone-100">⟳</button>
+            <button type="button" onClick={() => rotateBy(15)} aria-label="Girar a la derecha" title="Girar a la derecha" className="flex h-9 w-9 items-center justify-center rounded-full text-lg hover:bg-sand">⟳</button>
           </div>
         )}
 
         <p
-          className="absolute right-1 z-10 rounded bg-white/85 px-1.5 py-0.5 text-[10px] text-stone-600"
+          className="absolute right-1 z-10 rounded bg-white/85 px-1.5 py-0.5 text-[10px] text-muted"
           style={{ bottom: (wide ? 0 : sheetHeight) + 4 }}
         >
           © <a href="https://www.openstreetmap.org/copyright" className="underline">OpenStreetMap</a> contributors
@@ -356,10 +354,10 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
         {wide ? (
           <aside
             data-ui
-            className="absolute bottom-3 left-3 top-3 z-20 flex flex-col overflow-hidden rounded-2xl border border-stone-300 bg-white shadow-lg"
+            className="absolute bottom-3 left-3 top-3 z-20 flex flex-col overflow-hidden rounded-card border border-line bg-white shadow-lg"
             style={{ width: CARD_WIDTH }}
           >
-            <div className="border-b border-stone-100 px-4 py-2">{header}</div>
+            <div className="border-b border-line-soft px-4 py-2">{header}</div>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{panel}</div>
           </aside>
         ) : (

@@ -82,12 +82,12 @@ function VerifyScreen({ onBack }: VerifyScreenProps) {
   const resolved = doubts.filter((d) => d.status === 'resolved')
 
   return (
-    <main className="min-h-dvh bg-stone-50 pb-10 text-stone-800">
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-stone-200 bg-stone-50/95 px-4 py-3 backdrop-blur">
+    <main className="min-h-dvh bg-ground pb-10 text-ink">
+      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-line-soft bg-ground/95 px-4 py-3 backdrop-blur">
         <button
           type="button"
           onClick={onBack}
-          className="rounded-lg px-2 py-1 text-amber-800 hover:bg-amber-100"
+          className="rounded-btn px-2 py-1 text-almagre hover:bg-almagre-soft"
         >
           ← Volver
         </button>
@@ -96,7 +96,7 @@ function VerifyScreen({ onBack }: VerifyScreenProps) {
 
       <section className="mx-auto max-w-4xl px-4 pt-4">
         {/* Selector de vista: dos botones que funcionan como interruptor */}
-        <div role="radiogroup" aria-label="Vista del mapa" className="inline-flex rounded-lg bg-stone-200 p-1">
+        <div role="radiogroup" aria-label="Vista del mapa" className="inline-flex rounded-btn bg-line-soft p-1">
           {(Object.keys(VIEW_LABELS) as ViewMode[]).map((mode) => (
             <button
               key={mode}
@@ -104,20 +104,20 @@ function VerifyScreen({ onBack }: VerifyScreenProps) {
               role="radio"
               aria-checked={view === mode}
               onClick={() => setView(mode)}
-              className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
-                view === mode ? 'bg-white text-amber-900 shadow' : 'text-stone-600'
+              className={`rounded-btn px-3 py-1.5 text-sm font-semibold ${
+                view === mode ? 'bg-white text-almagre shadow' : 'text-muted'
               }`}
             >
               {VIEW_LABELS[mode]}
             </button>
           ))}
         </div>
-        <p className="mt-2 text-sm text-stone-600">{VIEW_HELP[view]}</p>
+        <p className="mt-2 text-sm text-muted">{VIEW_HELP[view]}</p>
 
         <div className="relative mt-3">
           <div
             ref={scrollRef}
-            className="max-h-[70dvh] overflow-auto rounded-xl border border-stone-300 bg-white"
+            className="max-h-[70dvh] overflow-auto rounded-card border border-line bg-white"
           >
             <VerifyMap
               streets={streets}
@@ -132,7 +132,7 @@ function VerifyScreen({ onBack }: VerifyScreenProps) {
           <Compass northAngleDeg={layout.northAngleDeg} className="pointer-events-none absolute top-3 left-3" />
           {view === 'real' && (
             // Crédito obligatorio de OpenStreetMap (licencia ODbL): siempre visible en esta vista.
-            <p className="pointer-events-none absolute bottom-2 left-2 rounded bg-white/85 px-1.5 py-0.5 text-[11px] text-stone-700">
+            <p className="pointer-events-none absolute bottom-2 left-2 rounded bg-white/85 px-1.5 py-0.5 text-[11px] text-ink-soft">
               © OpenStreetMap contributors
             </p>
           )}
@@ -142,7 +142,7 @@ function VerifyScreen({ onBack }: VerifyScreenProps) {
               aria-label="Acercar"
               onClick={() => changeZoom(1)}
               disabled={zoomIndex === ZOOM_LEVELS.length - 1}
-              className="h-11 w-11 rounded-full bg-amber-800 text-2xl font-bold text-white shadow-lg disabled:opacity-40"
+              className="h-11 w-11 rounded-full bg-almagre text-2xl font-bold text-white shadow-lg disabled:opacity-40"
             >
               +
             </button>
@@ -151,7 +151,7 @@ function VerifyScreen({ onBack }: VerifyScreenProps) {
               aria-label="Alejar"
               onClick={() => changeZoom(-1)}
               disabled={zoomIndex === 0}
-              className="h-11 w-11 rounded-full bg-amber-800 text-2xl font-bold text-white shadow-lg disabled:opacity-40"
+              className="h-11 w-11 rounded-full bg-almagre text-2xl font-bold text-white shadow-lg disabled:opacity-40"
             >
               −
             </button>
@@ -160,14 +160,14 @@ function VerifyScreen({ onBack }: VerifyScreenProps) {
 
         <Legend />
 
-        <p className="mt-4 text-sm text-stone-600">
+        <p className="mt-4 text-sm text-muted">
           {streets.length} calles · {intersections.length} esquinas · {segments.length} cuadras ·{' '}
           {landmarks.length} lugares · {entries.length} entradas
         </p>
 
         <h2 className="mt-6 text-lg font-bold">Dudas pendientes ({pending.length})</h2>
         {pending.length === 0 ? (
-          <p className="mt-2 text-sm text-stone-600">No hay dudas pendientes.</p>
+          <p className="mt-2 text-sm text-muted">No hay dudas pendientes.</p>
         ) : (
           <ul className="mt-2 space-y-2">
             {pending.map((d) => (
@@ -201,20 +201,20 @@ function DoubtItem({ doubt }: { doubt: Doubt }) {
         ? 'Diferencia con OSM'
         : 'Pendiente'
   return (
-    <li className="rounded-lg border border-stone-200 bg-white p-3">
+    <li className="rounded-btn border border-line-soft bg-white p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-stone-500">{doubt.id}</span>
+        <span className="text-xs font-semibold text-muted">{doubt.id}</span>
         <span className={`rounded px-2 py-0.5 text-xs font-semibold ${badge}`}>{badgeText}</span>
         <span className="font-semibold">{doubt.title}</span>
       </div>
-      <p className="mt-1 text-sm text-stone-700">{doubt.detail}</p>
+      <p className="mt-1 text-sm text-ink-soft">{doubt.detail}</p>
       {doubt.reason && (
-        <p className="mt-1 text-sm text-stone-700">
+        <p className="mt-1 text-sm text-ink-soft">
           <span className="font-semibold">Por qué:</span> {doubt.reason}
         </p>
       )}
       {doubt.source && (
-        <p className="mt-1 text-xs text-stone-500">Fuente: {SOURCE_LABELS[doubt.source]}</p>
+        <p className="mt-1 text-xs text-muted">Fuente: {SOURCE_LABELS[doubt.source]}</p>
       )}
     </li>
   )
@@ -228,7 +228,7 @@ function Legend() {
     { swatch: 'bg-yellow-400', text: 'Diferencia con OSM' },
   ]
   return (
-    <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600">
+    <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
       <li className="flex items-center gap-1">
         {/* Triángulo dibujado en SVG (el carácter ▶ se ve como emoji en algunos celulares) */}
         <svg viewBox="-12 -12 24 24" className="h-3 w-3" aria-hidden="true">

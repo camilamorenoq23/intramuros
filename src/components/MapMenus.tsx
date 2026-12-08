@@ -10,7 +10,7 @@ export function Popover({ onClose, className = '', children }: { onClose: () => 
   return (
     <>
       <div data-ui className="fixed inset-0 z-30" onClick={onClose} aria-hidden="true" />
-      <div data-ui role="dialog" className={`absolute z-40 rounded-2xl border border-stone-200 bg-white p-2 shadow-xl ${className}`}>
+      <div data-ui role="dialog" className={`absolute z-40 rounded-card border border-line-soft bg-white p-2 shadow-xl ${className}`}>
         {children}
       </div>
     </>
@@ -32,22 +32,22 @@ export function PerspectiveMenu({ value, entries, onPick, onClose }: Perspective
         onPick(id)
         onClose()
       }}
-      className={`flex min-h-[40px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm ${
-        value === id ? 'bg-[#1f2d4d] font-semibold text-white' : 'text-stone-800 hover:bg-stone-100'
+      className={`flex min-h-[40px] w-full items-center justify-between gap-3 rounded-btn px-3 text-left text-sm ${
+        value === id ? 'bg-wall font-semibold text-on-wall' : 'text-ink hover:bg-sand'
       }`}
     >
       <span>{label}</span>
-      {hint && <span className={`text-xs ${value === id ? 'text-white/70' : 'text-stone-400'}`}>{hint}</span>}
+      {hint && <span className={`text-xs ${value === id ? 'text-on-wall/80' : 'text-muted'}`}>{hint}</span>}
     </button>
   )
   return (
     <Popover onClose={onClose} className="left-2 top-14 max-h-[70vh] w-64 overflow-y-auto">
       <div role="menu" aria-label="Perspectiva">
         {option('north', 'Norte arriba', 'como los mapas del celular')}
-        <p className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wide text-stone-500">Entrar por…</p>
+        <p className="px-3 pb-1 pt-3 text-[13px] font-bold text-muted">Entrar por…</p>
         {entries.map((e) => option(`entry:${e.id}`, e.name))}
         {/* El giro libre no se elige de la lista: se hace con los dedos o con "Girar". */}
-        <p className={`mx-1 mt-2 rounded-lg px-2 py-2 text-xs ${value === 'free' ? 'bg-[#1f2d4d] font-semibold text-white' : 'bg-stone-50 text-stone-600'}`}>
+        <p className={`mx-1 mt-2 rounded-btn px-2 py-2 text-xs ${value === 'free' ? 'bg-wall font-semibold text-on-wall' : 'bg-ground text-muted'}`}>
           <span className="font-semibold">Giro libre:</span> gira el mapa con dos dedos (en la compu, con el control "Girar").
         </p>
       </div>
@@ -76,18 +76,18 @@ const LAYER_LABELS: [keyof MapLayers, string][] = [
 export function LayersMenu({ layers, reducedMotion, ghost, onLayer, onGhost, onClose }: LayersMenuProps) {
   return (
     <Popover onClose={onClose} className="right-2 top-14 w-64">
-      <p className="px-2 pb-1 pt-1 text-[11px] font-bold uppercase tracking-wide text-stone-500">Capas</p>
+      <p className="px-2 pb-1 pt-1 text-[13px] font-bold text-muted">Capas</p>
       {LAYER_LABELS.map(([key, label]) => {
         const disabled = key === 'traffic' && reducedMotion
         return (
           <Switch key={key} label={label} checked={layers[key] && !disabled} disabled={disabled} onChange={(on) => onLayer(key, on)}>
-            {disabled && <span className="block text-[11px] text-stone-400">Apagado: tu dispositivo pide reducir el movimiento.</span>}
+            {disabled && <span className="block text-[11px] text-faint">Apagado: tu dispositivo pide reducir el movimiento.</span>}
           </Switch>
         )
       })}
-      <div className="my-1 border-t border-stone-200" />
+      <div className="my-1 border-t border-line-soft" />
       <Switch label="Modo fantasma" checked={ghost} onChange={onGhost}>
-        <span className="block text-[11px] text-stone-500">Oculta los nombres de las calles para practicar.</span>
+        <span className="block text-[11px] text-muted">Oculta los nombres de las calles para practicar.</span>
       </Switch>
     </Popover>
   )
@@ -95,15 +95,15 @@ export function LayersMenu({ layers, reducedMotion, ghost, onLayer, onGhost, onC
 
 function Switch({ label, checked, disabled, onChange, children }: { label: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void; children?: ReactNode }) {
   return (
-    <label className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-lg px-2 ${disabled ? 'opacity-60' : 'hover:bg-stone-50'}`}>
-      <span className="text-sm text-stone-800">
+    <label className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-btn px-2 ${disabled ? 'opacity-60' : 'hover:bg-ground'}`}>
+      <span className="text-sm text-ink">
         {label}
         {children}
       </span>
       <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
       <span
         aria-hidden="true"
-        className="relative h-5 w-9 shrink-0 rounded-full bg-stone-300 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-[#1f2d4d] peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-600"
+        className="relative h-5 w-9 shrink-0 rounded-full bg-line transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-wall peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-almagre"
       />
     </label>
   )
@@ -120,13 +120,13 @@ export function RoundButton({ label, active, onClick, children }: { label: strin
     <button
       type="button" data-ui onClick={onClick} aria-label={label} aria-pressed={active}
       className={`group relative flex h-11 w-11 items-center justify-center rounded-full border shadow ${
-        active ? 'border-[#1f2d4d] bg-[#1f2d4d] text-white' : 'border-stone-300 bg-white text-[#1f2d4d] hover:bg-stone-50'
+        active ? 'border-wall bg-wall text-on-wall' : 'border-line bg-white text-wall hover:bg-ground'
       }`}
     >
       {children}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute right-full mr-2 hidden whitespace-nowrap rounded-md bg-[#1f2d4d] px-2 py-1 text-xs font-semibold text-white shadow group-hover:block group-focus-visible:block"
+        className="pointer-events-none absolute right-full mr-2 hidden whitespace-nowrap rounded-btn bg-wall px-2 py-1 text-xs font-semibold text-on-wall shadow group-hover:block group-focus-visible:block"
       >
         {label}
       </span>

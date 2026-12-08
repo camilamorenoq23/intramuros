@@ -326,7 +326,7 @@ function MapCanvas(props: MapCanvasProps) {
             key={c.entryId} type="button" data-ui
             onClick={() => latest.current.onTap({ kind: 'entry', id: c.entryId })}
             aria-label={`Entrada ${c.name}, fuera de la pantalla, en esa dirección`}
-            className="absolute flex h-6 items-center gap-1 whitespace-nowrap rounded-full border border-stone-300 bg-white/95 px-2 text-[11px] font-bold leading-none text-stone-700 shadow"
+            className="absolute flex h-6 items-center gap-1 whitespace-nowrap rounded-full border border-line bg-white/95 px-2 text-[11px] font-bold leading-none text-ink-soft shadow"
             // Centrada en su punto; en los costados, girada para leerse de abajo hacia arriba.
             style={{ left: c.x, top: c.y, transform: `translate(-50%, -50%) rotate(${c.vertical ? -90 : 0}deg)` }}
           >

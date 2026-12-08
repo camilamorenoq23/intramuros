@@ -43,21 +43,21 @@ function SearchBox({ index, onPick }: SearchBoxProps) {
           else if (e.key === 'Enter' && results[active]) pick(results[active])
           else if (e.key === 'Escape') setQuery('')
         }}
-        className="h-9 w-full rounded-full border border-stone-300 bg-stone-50 px-3.5 text-sm text-stone-900 outline-none placeholder:text-stone-400 focus:border-amber-500 focus:bg-white"
+        className="h-10 w-full rounded-btn border border-transparent bg-ground px-3.5 text-[15px] text-ink outline-none placeholder:text-muted focus:border-ochre focus:bg-white"
       />
       {open && query.trim() && (
-        <ul className="absolute left-0 right-0 top-11 z-40 max-h-[60vh] overflow-y-auto rounded-xl border border-stone-200 bg-white py-1 shadow-xl" role="listbox">
-          {results.length === 0 && <li className="px-3 py-2 text-sm text-stone-500">No encontré nada con “{query}”.</li>}
+        <ul className="absolute left-0 right-0 top-11 z-40 max-h-[60vh] overflow-y-auto rounded-card border border-line-soft bg-white py-1 shadow-xl" role="listbox">
+          {results.length === 0 && <li className="px-3 py-2 text-sm text-muted">No encontré nada con “{query}”.</li>}
           {results.map((r, i) => (
             <li key={`${r.target.kind}-${r.target.id}`} role="option" aria-selected={i === active}>
               <button
                 type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(r)}
-                className={`flex min-h-[44px] w-full items-center gap-3 px-3 text-left ${i === active ? 'bg-amber-50' : 'hover:bg-stone-50'}`}
+                className={`flex min-h-[44px] w-full items-center gap-3 px-3 text-left ${i === active ? 'bg-ochre-soft' : 'hover:bg-ground'}`}
               >
-                <span className="w-4 text-center text-xs text-[#1f2d4d]" aria-hidden="true">{KIND_MARK[r.target.kind]}</span>
+                <span className="w-4 text-center text-xs text-wall" aria-hidden="true">{KIND_MARK[r.target.kind]}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-stone-900">{r.label}</span>
-                  <span className="block truncate text-xs text-stone-500">{r.detail}</span>
+                  <span className="block truncate text-sm font-semibold text-ink">{r.label}</span>
+                  <span className="block truncate text-xs text-muted">{r.detail}</span>
                 </span>
               </button>
             </li>

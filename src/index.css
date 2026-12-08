@@ -1,6 +1,92 @@
 /* Carga Tailwind CSS: estilos mediante clases utilitarias en el HTML/JSX */
 @import "tailwindcss";
 
+/* ── Tipografías de la identidad "Ciudad amurallada" (gratuitas, licencia SIL OFL) ──
+   Los archivos están en src/assets/fonts (copiados de Google Fonts, solo letras latinas:
+   incluyen tildes, ñ, ¿ y ¡). No hace falta instalar nada. */
+@font-face {
+  font-family: 'Cinzel';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('./assets/fonts/cinzel-variable-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/atkinson-400-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/atkinson-400-italic-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/atkinson-700-latin.woff2') format('woff2');
+}
+
+/* ── Colores, letras y bordes oficiales ──
+   Deben coincidir con src/components/identity/theme.ts (una prueba lo revisa).
+   Con esto existen clases como bg-wall, text-ink, border-line, font-display, rounded-card. */
+@theme {
+  --color-ground: #fbf8f3;
+  --color-surface: #ffffff;
+  --color-sand: #f3ece1;
+  --color-line: #d9ccba;
+  --color-line-soft: #ebe3d6;
+  --color-line-strong: #c4b39c;
+  --color-ink: #22180f;
+  --color-ink-soft: #43352a;
+  --color-muted: #6b5a4a;
+  --color-faint: #a89884;
+  --color-wall: #4a3426;
+  --color-wall-hover: #5e4434;
+  --color-on-wall: #f6efe4;
+  --color-almagre: #a8391b;
+  --color-almagre-soft: #f6e4dc;
+  --color-ochre: #d9ad5f;
+  --color-ochre-soft: #f8eedb;
+
+  --font-sans: 'Atkinson Hyperlegible', 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+
+  /* Bordes casi rectos, como la piedra labrada. */
+  --radius-btn: 3px;
+  --radius-card: 4px;
+  --radius-sheet: 10px;
+}
+
+/* Los títulos grandes van en Cinzel (sus minúsculas son versalitas: se ve en mayúsculas). */
+.title-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+}
+
+/* Botón principal: muralla con un borde ocre abajo, como la piedra de una portada. */
+.btn-wall {
+  background: var(--color-wall);
+  color: var(--color-on-wall);
+  box-shadow: inset 0 -3px 0 var(--color-ochre);
+}
+.btn-wall:hover:not(:disabled) {
+  background: var(--color-wall-hover);
+}
+.btn-wall:disabled {
+  background: var(--color-line);
+  color: var(--color-muted);
+  box-shadow: none;
+}
+
 /* Tránsito animado del mapa (ver src/components/TrafficLayer.tsx).
    El desplazamiento de la animación debe ser igual a la separación entre puntos. */
 @keyframes traffic-cars {

@@ -121,7 +121,7 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
           </span>
         )
       })()}
-      <p className="absolute bottom-1 right-1 z-10 rounded bg-white/85 px-1.5 py-0.5 text-[10px] text-stone-600">
+      <p className="absolute bottom-1 right-1 z-10 rounded bg-white/85 px-1.5 py-0.5 text-[10px] text-muted">
         © <a href="https://www.openstreetmap.org/copyright" className="underline">OpenStreetMap</a> contributors
       </p>
     </div>
