@@ -4,7 +4,6 @@ import { CATEGORY_LABELS } from '../components/categories.ts'
 import { PanelBody, PanelHeader } from '../components/ExplorePanel.tsx'
 import MapCanvas, { type MapCanvasApi } from '../components/MapCanvas.tsx'
 import { LayersMenu, PerspectiveMenu, RoundButton } from '../components/MapMenus.tsx'
-import type { ScreenRect } from '../components/mapOverlay.tsx'
 import SearchBox from '../components/SearchBox.tsx'
 import { REDUCED_MOTION, WIDE_SCREEN, useMediaQuery } from '../components/useMediaQuery.ts'
 import * as data from '../data/index.ts'
@@ -12,10 +11,14 @@ import type { LandmarkCategory } from '../data/types.ts'
 import { buildCityMap, type Pt } from '../logic/cityMap.ts'
 import type { MapTarget } from '../logic/explore.ts'
 import {
-  angleDelta, clampView, fitView, focusView, lerpView, rotateAt, zoomAt, type MapView, type Padding, type ViewLimits,
+  angleDelta, clampView, fitView, focusView, lerpView, rotateAt, zoomAt, type MapView, type ViewLimits,
 } from '../logic/mapView.ts'
 import { normalizeDeg, perspectiveLabel, rotationText, perspectiveRotation, type PerspectiveId } from '../logic/perspective.ts'
 import { buildSearchIndex } from '../logic/search.ts'
+import type { ScreenRect } from '../logic/screenBox.ts'
+import {
+  CARD_WIDTH, freeFor, overviewView as exploreOverview, paddingFor, reservedFor, sheetSnaps,
+} from '../logic/exploreLayout.ts'
 import { useSettings } from '../logic/settingsStore.ts'
 
 // Pantalla "Explorar" (Fase 2, Pasos C y D): el mapa interactivo y giratorio.
@@ -29,8 +32,6 @@ const model = buildCityMap({
 })
 const searchIndex = buildSearchIndex(data, (c) => CATEGORY_LABELS[c as LandmarkCategory])
 
-const PEEK = 58 // alto del panel asomado (celular)
-const CARD_WIDTH = 320 // ancho de la tarjeta (compu)
 const FLY_MS = 650 // duración de los viajes y giros animados
 
 /** Dónde termina cada control flotante (px desde arriba del mapa), para saber si el panel lo taparía. */
@@ -63,28 +64,9 @@ function pointsOf(target: MapTarget): Pt[] {
   return [e.from, e.to]
 }
 
-// ── Cuentas de la pantalla (funciones puras: reciben el tamaño y devuelven números) ──
-
-/** Alturas del panel del celular: asomado, a media altura y abierto. */
-const sheetSnaps = (H: number) => [PEEK, Math.round(H * 0.44), Math.round(H * 0.78)]
-
-/** Márgenes para encuadrar: lo tapado por el panel y los botones. */
-function paddingFor(wide: boolean, H: number, sheetIndex: number): Padding {
-  return wide
-    ? { top: 64, right: 70, bottom: 16, left: CARD_WIDTH + 28 }
-    : // 30 px a los costados: ahí van las etiquetas de las entradas, que no pueden tapar el óvalo.
-      { top: 60, right: 30, bottom: sheetSnaps(H)[Math.min(sheetIndex, 1)] + 30, left: 30 }
-}
-
-/**
- * Todo el óvalo (en la compu también las avenidas de entrada). Si se entra por
- * una avenida, también su tramo de afuera, para que se vea por dónde llegas.
- */
-function overviewView(wide: boolean, W: number, H: number, rotationDeg: number, sheetIndex: number, perspective?: PerspectiveId): MapView {
-  const entry = perspective?.startsWith('entry:') ? model.entries.find((e) => `entry:${e.id}` === perspective) : undefined
-  const pts = [...(wide ? model.extent : model.ovalExtent), ...(entry ? [entry.to] : [])]
-  return fitView(pts, rotationDeg, W, H, paddingFor(wide, H, sheetIndex))
-}
+// ── Cuentas de la pantalla: en src/logic/exploreLayout.ts ──
+const overviewView = (wide: boolean, W: number, H: number, rotationDeg: number, sheetIndex: number, perspective?: PerspectiveId) =>
+  exploreOverview(model, wide, W, H, rotationDeg, sheetIndex, perspective)
 
 /** Límites para no perderse fuera del mapa. */
 function viewLimits(W: number, H: number): ViewLimits {
@@ -161,26 +143,8 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
   const H = size?.height ?? 0
   const snaps = useMemo(() => sheetSnaps(H), [H])
   const sheetHeight = wide ? 0 : snaps[sheet]
-  const free: ScreenRect = useMemo(
-    () => (wide ? { x: CARD_WIDTH + 24, y: 0, width: W - CARD_WIDTH - 24, height: H } : { x: 0, y: 0, width: W, height: H - sheetHeight }),
-    [wide, W, H, sheetHeight],
-  )
-  const reserved: ScreenRect[] = useMemo(() => {
-    const r: ScreenRect[] = [
-      { x: 0, y: 0, width: 230, height: 54 }, // botón de perspectiva
-      { x: W - 60, y: 0, width: 60, height: 60 }, // brújula
-      { x: W - 56, y: 60, width: 56, height: 160 }, // botones de la derecha
-    ]
-    if (ghost) r.push({ x: W / 2 - 150, y: 54, width: 300, height: 44 })
-    if (wide) {
-      r.push({ x: 0, y: 0, width: CARD_WIDTH + 20, height: H }) // tarjeta
-      r.push({ x: W - 300, y: H - 84, width: 300, height: 84 }) // giro y crédito
-    } else {
-      r.push({ x: 0, y: H - sheetHeight, width: W, height: sheetHeight }) // panel
-      r.push({ x: W - 200, y: H - sheetHeight - 22, width: 200, height: 22 }) // crédito
-    }
-    return r
-  }, [W, H, wide, sheetHeight, ghost])
+  const free: ScreenRect = useMemo(() => freeFor(wide, W, H, sheetHeight), [wide, W, H, sheetHeight])
+  const reserved: ScreenRect[] = useMemo(() => reservedFor(wide, W, H, sheetHeight, ghost), [W, H, wide, sheetHeight, ghost])
 
   // En el celular, el panel de abajo puede subir hasta los botones flotantes.
   // Un botón que quedaría debajo del panel se esconde (con un fundido) en vez de

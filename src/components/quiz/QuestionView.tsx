@@ -72,6 +72,12 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
   const perspective = spec?.perspective ?? 'north'
   const highlights = checked ? q.reveal : spec?.highlight ? [spec.highlight] : []
   const entryName = perspective.startsWith('entry:') ? data.entries.find((e) => `entry:${e.id}` === perspective)?.name : undefined
+  // Portadas que menciona la pregunta (la de la perspectiva y las que se nombran en el texto, por
+  // ejemplo "más cercana a la Av. Moche" o "hacia el lado de Mansiche"): se resaltan en el mapa.
+  const texts = [q.prompt, q.hint ?? '', ...(q.clues?.slice(0, checked ? q.clues.length : cluesShown) ?? [])].join(' ')
+  const focusEntries = data.entries
+    .filter((e) => `entry:${e.id}` === perspective || texts.includes(e.name.replace(/^(Av|Jr)\.\s*/, '')))
+    .map((e) => e.id)
 
   // ── Etiquetas pequeñas: cómo se ve el mapa mientras respondes ──
   const tags: string[] = []
@@ -197,7 +203,7 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
               names={checked || !!spec?.names} places={checked || !!spec?.places}
               onlyNames={checked && body.mode === 'order' ? body.answer : undefined}
               selection={!checked ? (tapped?.target ?? null) : null}
-              highlights={highlights}
+              highlights={highlights} focusEntries={focusEntries}
               missedAt={result && !result.correct && body.mode === 'map' ? tapped?.at : null}
               accept={body.mode === 'map' && !checked ? body.accept : undefined}
               onTap={(target, at) => setTapped({ target, at })}

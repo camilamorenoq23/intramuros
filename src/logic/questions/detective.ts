@@ -120,7 +120,7 @@ export const detective: Generator = (ctx, rng, difficulty) => {
     id: `detective:${target.id}:${clues.map((c) => c.fact.kind).join('+')}`,
     type: 'detective',
     difficulty,
-    prompt: '¿Qué esquina es? Las pistas aparecen una por una. Toca la esquina cuando estés seguro.',
+    prompt: '¿Qué esquina es? Las pistas aparecen una por una. Toca la esquina cuando lo tengas claro.',
     clues: clues.map((c) => c.text),
     body: { mode: 'map', accept: 'corner', answer: { kind: 'corner', id: target.id } },
     explanation: `Es la esquina ${name}: allí se cruzan ${joinAnd(target.streets.map((id) => inPhrase(nameOf(ctx, id))))}, y es la única que cumple todas las pistas.`,

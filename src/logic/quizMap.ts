@@ -1,21 +1,23 @@
 import type { CityMapModel } from './cityMap.ts'
-import { fitView, type MapView } from './mapView.ts'
+import type { MapView } from './mapView.ts'
+import { fitWithPortals } from './portals.ts'
+import type { ScreenRect } from './screenBox.ts'
 
-// Encuadre del mapa de las preguntas (Fase 3). Se deja un margen alrededor del óvalo
-// para que los nombres de las entradas quepan en el borde SIN quedar encima del óvalo.
+// Encuadre del mapa de las preguntas. La cámara SIEMPRE muestra el óvalo completo
+// con sus 8 portadas y sus nombres (por eso nunca hacen falta letreros en el borde).
 
-/** Margen alrededor del óvalo: lo justo para una etiqueta del borde (24 px) y su separación. */
-export const QUIZ_MAP_MARGIN = 34
-
-/** El óvalo completo, girado según la perspectiva de la pregunta. */
-export function quizMapView(model: CityMapModel, rotationDeg: number, width: number, height: number): MapView {
-  return fitView(model.ovalExtent, rotationDeg, width, height, QUIZ_MAP_MARGIN)
-}
+/** Margen mínimo alrededor de todo (px). */
+export const QUIZ_MAP_MARGIN = 6
 
 /** Zonas del mapa de las preguntas donde no van nombres: la brújula y el crédito de OpenStreetMap. */
-export function quizReserved(width: number, height: number) {
+export function quizReserved(width: number, height: number): ScreenRect[] {
   return [
-    { x: width - 60, y: 0, width: 60, height: 60 },
+    { x: width - 56, y: 0, width: 56, height: 56 },
     { x: width - 200, y: height - 22, width: 200, height: 22 },
   ]
+}
+
+/** El óvalo completo y sus portadas, girado según la perspectiva de la pregunta. */
+export function quizMapView(model: CityMapModel, rotationDeg: number, width: number, height: number): MapView {
+  return fitWithPortals(model, rotationDeg, width, height, QUIZ_MAP_MARGIN, quizReserved(width, height))
 }

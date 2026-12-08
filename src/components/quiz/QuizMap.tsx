@@ -15,7 +15,8 @@ import { Mark } from './Mark.tsx'
 // - los nombres de las calles y los íconos se pueden esconder (para no regalar la respuesta);
 // - un toque no abre un panel: le avisa a la pregunta qué se tocó, y solo cuenta la clase
 //   de cosa que pide (esquina, calle o manzana);
-// - puede resaltar varias cosas a la vez (la respuesta) y marcar con ✗ dónde tocaste mal.
+// - puede resaltar varias cosas a la vez (la respuesta) y marcar con ✗ dónde tocaste mal;
+// - se ven las 8 portadas; las que menciona la pregunta se resaltan y las demás se atenúan.
 
 const NONE: ReadonlySet<string> = new Set()
 
@@ -34,12 +35,14 @@ interface QuizMapProps {
   highlights?: MapTarget[]
   /** Dónde tocó la persona si se equivocó (se marca con una ✗ roja). */
   missedAt?: Pt | null
+  /** Portadas que menciona la pregunta: se resaltan y las demás se atenúan. */
+  focusEntries?: string[]
   /** Qué se puede tocar; sin esto, tocar no hace nada. */
   accept?: 'corner' | 'street' | 'block'
   onTap?: (target: MapTarget, at: Pt) => void
 }
 
-function QuizMap({ model, perspective, names, places, onlyNames, selection, highlights, missedAt, accept, onTap }: QuizMapProps) {
+function QuizMap({ model, perspective, names, places, onlyNames, selection, highlights, missedAt, focusEntries, accept, onTap }: QuizMapProps) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<MapCanvasApi>(null)
   const [view, setView] = useState<MapView | null>(null)
@@ -76,6 +79,8 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
   const reserved: ScreenRect[] = useMemo(() => quizReserved(W, H), [W, H])
   const free: ScreenRect = useMemo(() => ({ x: 0, y: 0, width: W, height: H }), [W, H])
   const only = useMemo(() => (onlyNames ? new Set(onlyNames) : undefined), [onlyNames])
+  const focusKey = focusEntries?.join() ?? ''
+  const focus = useMemo(() => (focusKey ? new Set(focusKey.split(',')) : undefined), [focusKey])
 
   // Qué se tocó, según lo que pide la pregunta. Se recuerda también el punto (para la ✗).
   const tapPoint = useRef<Pt | null>(null)
@@ -93,7 +98,7 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
         <MapCanvas
           model={model} streets={data.streets} view={view} limits={limits}
           layers={{ names, arrows: true, places, buildings: true, context: true, traffic: false }}
-          ghost={false} revealed={NONE} onlyNames={only} highlights={highlights}
+          ghost={false} revealed={NONE} onlyNames={only} highlights={highlights} portalFocus={focus}
           selection={selection} reserved={reserved} free={free} apiRef={canvas}
           pickTap={pickTap}
           onCommit={(next) => setView(next)}

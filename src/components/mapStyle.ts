@@ -17,6 +17,8 @@ export const MAP_STYLE = {
   arrow: '#1d1d1f',
   text: '#17171a',
   entryText: '#5d4c3b',
+  /** Marca de las portadas (entradas): tono de adobe oscuro. */
+  portal: '#6b4a2f',
   icon: ICON_NAVY,
   labelBox: '#ffffff',
   building: '#c4574e',

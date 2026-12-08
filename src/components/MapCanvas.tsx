@@ -7,7 +7,7 @@ import {
   angleDelta, clampView, panBy, rotateAt, screenMatrix, worldMatrix, zoomAt, type MapView, type ViewLimits,
 } from '../logic/mapView.ts'
 import { BaseShapes, Highlight } from './BaseMap.tsx'
-import { contextLabels, layoutOverlay, pointInBox, type ScreenRect } from './mapOverlay.tsx'
+import { contextLabels, layoutOverlay, pointInBox, portalArchPath, type ScreenRect } from './mapOverlay.tsx'
 import { MAP_STYLE } from './mapStyle.ts'
 import TrafficLayer from './TrafficLayer.tsx'
 
@@ -61,6 +61,8 @@ interface MapCanvasProps {
   compassHidden?: boolean
   /** Si viene, solo se escriben los nombres de estas calles. */
   onlyNames?: ReadonlySet<string>
+  /** Portadas que se resaltan (las demás se atenúan): las que menciona la pregunta. */
+  portalFocus?: ReadonlySet<string>
   /** Más cosas resaltadas además de la selección (las respuestas de las preguntas). */
   highlights?: MapTarget[]
   /**
@@ -101,10 +103,11 @@ function MapCanvas(props: MapCanvasProps) {
         selectedLandmarkId: selection?.kind === 'landmark' ? selection.id : undefined,
         selectedCorner: selection?.kind === 'corner' ? model.corners.find((c) => c.id === selection.id)?.at : undefined,
         onlyNames: props.onlyNames,
+        portalFocus: props.portalFocus,
       }),
-    [model, view, streets, reserved, free, ghost, revealed, layers.names, layers.arrows, layers.places, selection, props.onlyNames],
+    [model, view, streets, reserved, free, ghost, revealed, layers.names, layers.arrows, layers.places, selection, props.onlyNames, props.portalFocus],
   )
-  const contextText = useMemo(() => (layers.context ? contextLabels(model, view) : null), [model, view, layers.context])
+  const contextText = useMemo(() => (layers.context ? contextLabels(model, view, overlay.keepClear) : null), [model, view, layers.context, overlay.keepClear])
 
   /** Aplica una cámara en vivo: solo cambia transformaciones (rápido). */
   const applyLive = (next: MapView) => {
@@ -322,13 +325,16 @@ function MapCanvas(props: MapCanvasProps) {
           <button
             key={c.entryId} type="button" data-ui
             onClick={() => latest.current.onTap({ kind: 'entry', id: c.entryId })}
-            aria-label={`Entrada ${c.name}, fuera de la pantalla`}
+            aria-label={`Entrada ${c.name}, fuera de la pantalla, en esa dirección`}
             className="absolute flex h-6 items-center gap-1 whitespace-nowrap rounded-full border border-stone-300 bg-white/95 px-2 text-[11px] font-bold leading-none text-stone-700 shadow"
             // Centrada en su punto; en los costados, girada para leerse de abajo hacia arriba.
             style={{ left: c.x, top: c.y, transform: `translate(-50%, -50%) rotate(${c.vertical ? -90 : 0}deg)` }}
           >
-            {/* La flecha apunta hacia la avenida (compensando el giro de la etiqueta). */}
-            <span aria-hidden="true" className="inline-block" style={{ transform: `rotate(${(c.angleDeg + (c.vertical ? 90 : 0)).toFixed(0)}deg)` }}>➜</span>
+            {/* Una portada chiquita (la misma marca del mapa): el letrero está en la dirección de esa entrada. */}
+            <svg viewBox="-8 -8 16 16" className="h-3.5 w-3.5 shrink-0" aria-hidden="true" style={{ transform: c.vertical ? 'rotate(90deg)' : undefined }}>
+              <rect x={-8} y={-8} width={16} height={16} rx={3} fill={MAP_STYLE.portal} />
+              <path d={portalArchPath(8)} fill="none" stroke="#ffffff" strokeWidth={1.6} strokeLinecap="round" />
+            </svg>
             {c.name}
           </button>
         ))}

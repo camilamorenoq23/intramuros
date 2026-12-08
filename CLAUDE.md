@@ -29,26 +29,27 @@ No instales librerías fuera de esta lista sin preguntar.
 - Referencia visual: referencia/mapa-centro.png (privada, no se publica).
 - En esa imagen el NORTE apunta hacia ABAJO-DERECHA (ver brújula de la imagen).
 - El mapa se dibuja como SVG propio generado desde los datos, NO usando la imagen.
-- Debe poder ROTARSE: puntos de entrada (Av. Larco, Av. Perú, Av. Mansiche, etc.), "Norte arriba", "Vista clásica" (como la imagen original) y giro libre. Los nombres de calles siempre legibles. "Izquierda/derecha" en los juegos son relativas a la perspectiva elegida.
+- Debe poder ROTARSE: puntos de entrada (Av. Larco, Av. Perú, Av. Mansiche, etc.), "Norte arriba" y giro libre. Los nombres de calles siempre legibles. "Izquierda/derecha" en los juegos son relativas a la perspectiva elegida.
+- Las 8 entradas son "portadas de la muralla" (Fase 4, Paso 1): una marca de portada sobre la Av. España donde llega la avenida y su nombre por fuera del óvalo, en la línea de la avenida (src/logic/portals.ts). Sin flechas sueltas. Los mapas de las preguntas encuadran el óvalo con sus 8 portadas (resaltan las que menciona la pregunta). En Explorar, una portada fuera de la pantalla tiene un letrero en el borde en su dirección REAL.
 
 ## Fases
-0 Preparación | 1 Datos del mapa | 2 Mapa interactivo + rotación + Explorar | 3 Motor de preguntas | 4 Juegos sobre el mapa + Taxista + Cambio de perspectiva | 5 Campaña, niveles, racha, progreso | 6 PWA + publicación
-ORDEN de trabajo desde ahora: 3 → 6 → 4 → 5.
+0 Preparación | 1 Datos del mapa | 2 Mapa interactivo + rotación + Explorar | 3 Motor de preguntas | 4 Identidad, Aprender y entradas | 5 Lugares públicos | 6 Publicar y compartir (PWA, "Acerca de", vista previa del link) | 7 Taxista y campaña
+Fases 0 a 3 cerradas. Se trabajan en orden: 4 → 5 → 6 → 7.
 
 ## Estado actual y reglas de datos
 - Web: https://intramuros.vercel.app (se publica sola con cada push a main). Repo: github.com/camilamorenoq23/intramuros.
-- Fases 0, 1 y 2 cerradas (Fase 2 = pantalla Explorar, `#explorar`). Fase 3 Paso A publicado. AHORA: Paso F (perspectivas sin "Vista clásica") y Fase 3 Paso B (ronda de verdad: `#practicar`, 8 tipos de preguntas, intentos guardados en `intramuros-progreso`, versión 1), en commit local SIN push; esperar OK de Camila.
+- Fases 0, 1 y 2 cerradas (Fase 2 = pantalla Explorar, `#explorar`). Fase 3 cerrada (ronda de verdad: `#practicar`, 8 tipos de preguntas, intentos guardados en `intramuros-progreso`, versión 1). AHORA, Fase 4: Paso 1 (entradas como portadas) y Paso 3 (identidad visual: 3 propuestas en `#estilos`, esperar OK), en commits locales SIN push; Paso 2 (lugares, referencia/lugares-propuesta.md) y Paso 4 (plan de "Aprender") son propuestas para decidir.
 - Datos: 16 calles, 78 esquinas (x, y de la imagen + lat/lon de OSM), 141 cuadras, 39 lugares (todos del grupo "esenciales"; candidatos de OSM en referencia/lugares-candidatos.md, `npm run osm:candidates`, aún NO entran a la app), 8 entradas, 18 dudas resueltas (ver src/data/DUDAS.md). Fase 2 agrega en geometry.ts: plazas, pasto, monumento, pileta, caminos y calzadas dobles (Av. España y Gamarra), todo de OSM.
 - La imagen es un esquema: en el BORDE del óvalo manda OSM; en el CENTRO manda la imagen, salvo que Camila confirme otra cosa.
 - Cada dato tiene `source`: `mapa`, `osm` o `confirmado-camila`. Para ubicar un lugar manda la posición de su ÍCONO en la imagen.
 - En la imagen el norte apunta a 135° (abajo a la derecha).
 - src/data/geometry.ts se GENERA con `npm run osm:geometry`; no editar a mano. Los datos crudos de OSM están en referencia/osm/ (privado).
-- Pantalla "Verificar" = herramienta interna. Explorar: src/screens/ExploreScreen.tsx (estado), src/components/MapCanvas.tsx (gestos; fondo en metros en BaseMap.tsx, nombres/flechas/íconos en mapOverlay.tsx) y la lógica en src/logic (cityMap, explore, perspective, search, hitTest, mapView, settingsStore). Preferencias guardadas con Zustand en localStorage (`intramuros-explorar`).
+- Pantalla "Verificar" = herramienta interna. Explorar: src/screens/ExploreScreen.tsx (estado), src/components/MapCanvas.tsx (gestos; fondo en metros en BaseMap.tsx, nombres/flechas/íconos en mapOverlay.tsx) y la lógica en src/logic (cityMap, explore, exploreLayout, perspective, portals, search, hitTest, mapView, settingsStore). Preferencias guardadas con Zustand en localStorage (`intramuros-explorar`).
 - Crédito obligatorio visible en el mapa: "© OpenStreetMap contributors".
 - Pendiente para el final, no ahora: falsas alarmas conocidas de scripts/osm-compare.ts.
 - Ideas aprobadas para fases futuras (no hacerlas antes):
-  - Fase 4: "Vista previa del Taxista": un autito recorre la ruta respetando los sentidos, con una flecha de giro en cada esquina.
-  - Fase 5: "Mapa de calor de progreso": calles y lugares pintados de claro a intenso según cuánto los domina cada persona.
+  - Fase 7: "Vista previa del Taxista": un autito recorre la ruta respetando los sentidos, con una flecha de giro en cada esquina.
+  - Fase 7: "Mapa de calor de progreso": calles y lugares pintados de claro a intenso según cuánto los domina cada persona.
 
 ## Reglas de trabajo
 - Muestra tu plan antes de cambios grandes.

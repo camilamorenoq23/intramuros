@@ -5,6 +5,8 @@ import { ALL_PLACES_SCALE, centroid, dist, landmarkVisible, pointInPolygon, WIDT
 import { readableAngle, toScreen, type MapView } from '../logic/mapView.ts'
 import { glyphFor } from './glyphs.ts'
 import { GlyphIcon } from './mapIcons.tsx'
+import { markBox, placePortal, portalsOf, portalMarkRadius, type PortalSpot } from '../logic/portals.ts'
+import { boxesOverlap, boxPoints, rectToBox, type Box, type ScreenRect } from '../logic/screenBox.ts'
 import { MAP_FONT as FONT, MAP_STYLE } from './mapStyle.ts'
 
 // Capa de arriba del mapa: nombres de calles, flechas, íconos y nombres de lugares.
@@ -13,22 +15,8 @@ import { MAP_FONT as FONT, MAP_STYLE } from './mapStyle.ts'
 // Devuelve el dibujo y, además, dónde quedó cada nombre (para tocarlo en el modo
 // fantasma) y qué entradas no cupieron (para mostrarlas en el borde).
 
-/** Rectángulo de pantalla reservado para otra cosa (brújula, botones, panel). */
-export interface ScreenRect {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-/** Rectángulo girado: centro, medio ancho, medio alto y ángulo (radianes). */
-export interface Box {
-  cx: number
-  cy: number
-  hw: number
-  hh: number
-  angle: number
-}
+export type { Box, ScreenRect }
+export { boxesOverlap }
 
 export interface OverlayOptions {
   streets: Street[]
@@ -46,14 +34,17 @@ export interface OverlayOptions {
   selectedCorner?: Pt
   /** Si viene, solo se escriben los nombres de estas calles (preguntas ya respondidas). */
   onlyNames?: ReadonlySet<string>
+  /** Si viene, estas portadas se resaltan y las demás se atenúan (mapas de las preguntas). */
+  portalFocus?: ReadonlySet<string>
 }
 
+/** Letrero en el borde para una portada que quedó fuera de la pantalla. */
 export interface EdgeChip {
   entryId: string
   name: string
   x: number
   y: number
-  /** Hacia dónde está la avenida (grados de pantalla). */
+  /** Hacia dónde está la portada de verdad, visto desde el centro del espacio libre (grados de pantalla). */
   angleDeg: number
   /** En los bordes de los costados va vertical (de abajo hacia arriba), para no tapar el mapa. */
   vertical: boolean
@@ -64,30 +55,15 @@ export interface OverlayLayout {
   /** Dónde quedó cada nombre de calle (sirve para tocar los espacios en blanco). */
   nameBoxes: { streetId: string; box: Box }[]
   edgeChips: EdgeChip[]
-  /** Dónde quedó el nombre de cada entrada escrito sobre su avenida (para las pruebas). */
+  /** Dónde quedó el nombre de cada portada (para las pruebas). */
   entryBoxes: { entryId: string; box: Box }[]
+  /** Dónde quedó la marca de cada portada que se ve (para las pruebas). */
+  portalMarks: { entryId: string; at: Pt; r: number }[]
+  /** Lo que los nombres de afuera (estadio, coliseo…) no pueden tapar: portadas, letreros y botones. */
+  keepClear: readonly Box[]
 }
 
 // ── Espacios ocupados (para que nada se encime) ───────────────────
-export function boxesOverlap(a: Box, b: Box): boolean {
-  // Prueba de los ejes separadores: si en algún eje no se tocan, no se encuentran.
-  const axes = [a.angle, a.angle + Math.PI / 2, b.angle, b.angle + Math.PI / 2]
-  for (const t of axes) {
-    const [ux, uy] = [Math.cos(t), Math.sin(t)]
-    const project = (box: Box) => {
-      const c = box.cx * ux + box.cy * uy
-      const r =
-        box.hw * Math.abs(Math.cos(box.angle) * ux + Math.sin(box.angle) * uy) +
-        box.hh * Math.abs(-Math.sin(box.angle) * ux + Math.cos(box.angle) * uy)
-      return [c - r, c + r]
-    }
-    const [a0, a1] = project(a)
-    const [b0, b1] = project(b)
-    if (a1 < b0 || b1 < a0) return false
-  }
-  return true
-}
-
 /** ¿El punto está dentro del rectángulo girado (agrandado hasta tener al menos 44 px de alto)? */
 export function pointInBox(p: Pt, box: Box): boolean {
   const [dx, dy] = [p.x - box.cx, p.y - box.cy]
@@ -102,6 +78,9 @@ class Occupancy {
   }
   add(box: Box) {
     this.boxes.push(box)
+  }
+  list(): readonly Box[] {
+    return this.boxes
   }
 }
 
@@ -199,77 +178,89 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
     : []
   for (const l of landmarkSpots) occupied.add({ cx: l.s.x, cy: l.s.y, hw: iconRadius + 1, hh: iconRadius + 1, angle: 0 })
 
-  // ── Nombres de las entradas (avenidas de afuera) ────────────────
-  const entryLabels: ReactNode[] = []
+  // ── Portadas: las 8 entradas (marca sobre la Av. España + nombre afuera) ──
+  const portalNodes: ReactNode[] = []
   const edgeChips: EdgeChip[] = []
   const entryBoxes: OverlayLayout['entryBoxes'] = []
-  const entryFont = streetFont * 0.85
-  // Lo que una etiqueta del borde NUNCA puede tapar: botones, panel y otras etiquetas.
+  const portalMarks: OverlayLayout['portalMarks'] = []
+  // Lo que un nombre de portada o un letrero del borde NUNCA puede tapar: botones, panel, marcas y otros nombres.
   const hard = new Occupancy()
-  for (const r of o.reserved) hard.add({ cx: r.x + r.width / 2, cy: r.y + r.height / 2, hw: r.width / 2, hh: r.height / 2, angle: 0 })
-  // Ningún nombre de entrada puede quedar encima del óvalo (taparía calles de adentro).
+  for (const r of o.reserved) hard.add(rectToBox(r))
+  // Ningún nombre puede quedar encima del óvalo (taparía calles de adentro).
   const oval = model.ovalExtent.map(S)
   const onOval = (box: Box) => boxPoints(box).some((p) => pointInPolygon(p, oval))
-  for (const e of model.entries) {
-    const [a, b] = [S(e.from), S(e.to)]
-    const len = dist(a, b)
-    const text = e.name.toUpperCase()
-    const textLen = textWidth(text, entryFont, 0)
-    const angleDeg = readableAngle(b.x - a.x, b.y - a.y)
-    const [ux, uy] = len ? [((b.x - a.x) / len) * (textLen / 2), ((b.y - a.y) / len) * (textLen / 2)] : [0, 0]
-    // El nombre va sobre la avenida, cerca de su punta; si choca, prueba más adentro o más afuera.
-    const base = Math.max(0.55, 1 - (textLen / 2 + 6) / Math.max(len, 1))
-    let placed: { at: Pt; box: Box } | null = null
-    // (Puede pasarse de la punta del tramo dibujado: queda sobre el fondo, junto a la avenida.)
-    for (const t of [base, (base + 0.55) / 2, 0.55, Math.min(0.95, base + 0.1)]) {
-      if (len < 1) break
-      const at = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
-      const box: Box = { cx: at.x, cy: at.y, hw: textLen / 2, hh: entryFont * 0.6, angle: (angleDeg * Math.PI) / 180 }
-      // El nombre tiene que caber entero en la parte libre de la pantalla.
-      const fits = [{ x: at.x - ux, y: at.y - uy }, { x: at.x + ux, y: at.y + uy }].every((p) => inside(p, o.free, 4) && inView(p, 4))
-      if (fits && !occupied.collides(box) && !onOval(box)) {
-        placed = { at, box }
+  const fitsFree = (box: Box) => boxPoints(box).every((p) => inside(p, o.free, 2) && inView(p, 2))
+  const markR = portalMarkRadius(model, view)
+  const marks = portalsOf(model).map((p) => ({ p, at: S(p.at) }))
+  const allMarkBoxes = marks.map((m) => markBox({ mark: m.at, markR }))
+  const shown = marks.map((m) => inside(m.at, o.free, 2) && inView(m.at, 2))
+  const focus = o.portalFocus
+  marks.forEach((m, i) => {
+    if (!shown[i]) return
+    for (const occ of [occupied, textsOnly, hard]) occ.add(allMarkBoxes[i])
+    portalMarks.push({ entryId: m.p.id, at: m.at, r: markR })
+  })
+  const needChip: { id: string; name: string; at: Pt }[] = []
+  marks.forEach((m, i) => {
+    if (!shown[i]) {
+      // Fuera de la pantalla: con el mapa alejado, un letrero en el borde, en su dirección real.
+      // (Acercado no se ponen, para no llenar de letreros la calle que estás mirando.)
+      if (view.scale < ALL_PLACES_SCALE) needChip.push({ id: m.p.id, name: m.p.name, at: m.at })
+      return
+    }
+    // El nombre se aleja por la avenida hasta no chocar; si no cabe, prueba el nombre corto.
+    const avoid = [...hard.list(), ...allMarkBoxes]
+    const shortName = m.p.name.replace(/^(Av|Jr)\.\s*/, '')
+    let spot: PortalSpot | null = null
+    for (const name of shortName !== m.p.name ? [m.p.name, shortName] : [m.p.name]) {
+      const s = placePortal(model, view, m.p, name, oval, avoid)
+      if (!s.crowded && fitsFree(s.label)) {
+        spot = s
         break
       }
     }
-    if (!placed) {
-      // No cupo: va como etiqueta en el borde. Con el mapa alejado se muestran las 8
-      // (aunque su esquina quede fuera o debajo del panel); acercado, solo las que tienen
-      // su esquina a la vista, para no llenar de etiquetas la calle que estás mirando.
-      const rawChip = edgeChipFor(e.id, e.name, a, b, o.free, view.scale < ALL_PLACES_SCALE)
-      // Si con el nombre completo no cabe en ningún borde, se prueba el nombre corto
-      // ("Unión" en vez de "Jr. Unión"): la flecha ya dice que es una entrada.
-      const shortName = e.name.replace(/^(Av|Jr)\.\s*/, '')
-      const chip =
-        rawChip &&
-        (placeEdgeChip(rawChip, o.free, [hard, textsOnly, occupied], onOval) ??
-          (shortName !== e.name ? placeEdgeChip({ ...rawChip, name: shortName }, o.free, [hard, textsOnly, occupied], onOval) : null))
-      if (chip) {
-        const [hw, hh] = chipHalfSize(chip)
-        const chipBox: Box = { cx: chip.x, cy: chip.y, hw: hw + 2, hh: hh + 2, angle: 0 }
-        hard.add(chipBox)
-        occupied.add(chipBox)
-        textsOnly.add(chipBox)
-        edgeChips.push(chip)
-      }
-      continue
+    if (!spot) {
+      // Se ve la marca, pero su nombre no cabe: letrero en el borde, en su misma dirección.
+      needChip.push({ id: m.p.id, name: m.p.name, at: m.at })
+      return
     }
-    const { at, box } = placed
-    entryBoxes.push({ entryId: e.id, box })
-    occupied.add(box)
-    textsOnly.add(box)
-    hard.add(box)
-    entryLabels.push(
+    for (const occ of [occupied, textsOnly, hard]) occ.add(spot.label)
+    entryBoxes.push({ entryId: spot.id, box: spot.label })
+    const dim = focus && !focus.has(spot.id)
+    const strong = focus?.has(spot.id)
+    const { cx, cy } = spot.label
+    const { font, lines } = spot
+    portalNodes.push(
       <text
-        key={`entrada-nombre-${e.id}`} x={at.x} y={at.y}
-        transform={`rotate(${angleDeg.toFixed(2)} ${at.x.toFixed(1)} ${at.y.toFixed(1)})`}
+        key={`entrada-nombre-${spot.id}`} x={cx} y={cy - ((lines.length - 1) / 2) * font * 1.2}
         textAnchor="middle" dominantBaseline="central"
-        fontFamily={FONT} fontSize={entryFont} fontWeight={700}
-        fill={MAP_STYLE.entryText} stroke={MAP_STYLE.street} strokeWidth={3} paintOrder="stroke"
+        fontFamily={FONT} fontSize={font} fontWeight={strong ? 800 : 700}
+        fill={strong ? MAP_STYLE.text : MAP_STYLE.entryText} stroke={MAP_STYLE.background} strokeWidth={3.5} paintOrder="stroke"
+        opacity={dim ? 0.5 : 1}
       >
-        {text}
+        {lines.map((t, k) => (
+          <tspan key={k} x={cx} dy={k ? font * 1.2 : 0}>{t}</tspan>
+        ))}
       </text>,
     )
+  })
+  marks.forEach((m, i) => {
+    if (!shown[i]) return
+    portalNodes.push(
+      <PortalMark key={`portada-${m.p.id}`} at={m.at} r={markR} strong={focus?.has(m.p.id)} dim={focus && !focus.has(m.p.id)} />,
+    )
+  })
+  for (const c of needChip) {
+    const shortName = c.name.replace(/^(Av|Jr)\.\s*/, '')
+    const levels = [hard, textsOnly, occupied]
+    const chip =
+      edgeChipToward(c.id, c.name, c.at, o.free, levels, onOval) ??
+      (shortName !== c.name ? edgeChipToward(c.id, shortName, c.at, o.free, levels, onOval) : null)
+    if (!chip) continue
+    const [hw, hh] = chipHalfSize(chip)
+    const chipBox: Box = { cx: chip.x, cy: chip.y, hw: hw + 2, hh: hh + 2, angle: 0 }
+    for (const occ of levels) occ.add(chipBox)
+    edgeChips.push(chip)
   }
 
   // ── Nombres de calles ───────────────────────────────────────────
@@ -564,22 +555,30 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
         <g>{areaTexts}</g>
         <g>{icons}</g>
         <g>{landmarkLabels}</g>
-        <g>{entryLabels}</g>
         <g>{labels}</g>
+        <g>{portalNodes}</g>
       </>
     ),
     nameBoxes,
     edgeChips,
     entryBoxes,
+    portalMarks,
+    keepClear: hard.list(),
   }
 }
 
-/** Nombres de las referencias de afuera (estadio, coliseo, universidad): van con la capa de contexto. */
-export function contextLabels(model: CityMapModel, view: MapView): ReactNode {
+/**
+ * Nombres de las referencias de afuera (estadio, coliseo, universidad): van con la capa de
+ * contexto. Ceden su lugar: si chocan con algo de `avoid` (portadas, sus nombres, botones), no se escriben.
+ */
+export function contextLabels(model: CityMapModel, view: MapView, avoid: readonly Box[] = []): ReactNode {
   const size = Math.max(9, Math.min(13, 7.5 + view.scale * 6) * 0.85)
   return model.contextAreas.map((a) => {
     const at = toScreen(view, centroid(a.points.slice(0, -1)))
     const lines = splitName((a.name ?? '').toUpperCase())
+    const longest = lines.reduce((m, l) => (l.length > m.length ? l : m), '')
+    const box: Box = { cx: at.x, cy: at.y, angle: 0, hw: textWidth(longest, size, 0) / 2, hh: (lines.length * size * 1.15) / 2 }
+    if (avoid.some((b) => boxesOverlap(b, box))) return null
     return (
       <text
         key={a.id} x={at.x} y={at.y - ((lines.length - 1) / 2) * size * 1.15}
@@ -603,93 +602,57 @@ function chipHalfSize(chip: { name: string; vertical: boolean }): [number, numbe
 }
 
 /**
- * Etiqueta en el borde para una entrada cuyo nombre no cabe en el mapa:
- * - si su esquina se ve, se sigue la avenida hacia afuera hasta el borde del espacio libre;
- * - si no se ve (fuera de la pantalla o debajo del panel) y el mapa está alejado, se va desde el centro de la
- *   pantalla hacia la esquina, y la etiqueta queda en el borde, en esa dirección.
- * La flecha de la etiqueta apunta hacia donde está (o hacia donde sale) la entrada.
+ * Letrero en el borde para una portada que no se ve: va en la dirección REAL en la que
+ * está (desde el centro del espacio libre hacia la portada), donde esa línea toca el borde.
+ * Si ahí choca con algo, se desliza a lo largo de ESE borde (o del borde vecino hacia el
+ * mismo lado, si está en una esquina); nunca salta al lado contrario.
+ * Prueba primero sin tapar nada; si no hay sitio, sin tapar textos; y al final solo sin
+ * tapar botones, panel, marcas ni otros letreros.
  */
-function edgeChipFor(entryId: string, name: string, a: Pt, b: Pt, free: ScreenRect, offscreen: boolean): EdgeChip | null {
+function edgeChipToward(
+  entryId: string, name: string, target: Pt, free: ScreenRect, levels: Occupancy[], blocked: (box: Box) => boolean,
+): EdgeChip | null {
   const margin = 4
-  const visible = inside(a, free, margin)
-  if (!visible && !offscreen) return null
-  const center = { x: free.x + free.width / 2, y: free.y + free.height / 2 }
-  const [from, to] = visible ? [a, b] : [center, a]
-  const len = Math.max(dist(from, to), 1e-6)
-  const dir = { x: (to.x - from.x) / len, y: (to.y - from.y) / len }
-  // Hasta dónde se puede avanzar en esa dirección sin salir del espacio libre (derecha, izquierda, abajo, arriba).
-  const limits = [
-    dir.x > 0 ? (free.x + free.width - margin - from.x) / dir.x : Infinity,
-    dir.x < 0 ? (free.x + margin - from.x) / dir.x : Infinity,
-    dir.y > 0 ? (free.y + free.height - margin - from.y) / dir.y : Infinity,
-    dir.y < 0 ? (free.y + margin - from.y) / dir.y : Infinity,
+  const c = { x: free.x + free.width / 2, y: free.y + free.height / 2 }
+  const len = dist(c, target) || 1
+  const dir = { x: (target.x - c.x) / len, y: (target.y - c.y) / len }
+  const angleDeg = (Math.atan2(dir.y, dir.x) * 180) / Math.PI
+  // Los bordes que la línea toca, del primero al segundo (el suyo y el vecino en esa dirección).
+  const hits = [
+    { vertical: true, side: 1, t: dir.x > 1e-6 ? (free.x + free.width - c.x) / dir.x : Infinity },
+    { vertical: true, side: -1, t: dir.x < -1e-6 ? (free.x - c.x) / dir.x : Infinity },
+    { vertical: false, side: 1, t: dir.y > 1e-6 ? (free.y + free.height - c.y) / dir.y : Infinity },
+    { vertical: false, side: -1, t: dir.y < -1e-6 ? (free.y - c.y) / dir.y : Infinity },
   ]
-  const reach = Math.min(...limits)
-  const vertical = limits.indexOf(reach) < 2 // queda en un costado
-  // Si la avenida entera se ve (pero su nombre no cupo), la etiqueta va en su punta.
-  const s = visible ? Math.min(reach, len) : reach
-  const [hw, hh] = chipHalfSize({ name, vertical })
-  return {
-    entryId,
-    name,
-    vertical,
-    // Pegada al borde, metida hacia adentro solo lo justo para que quepa entera.
-    x: clamp(from.x + dir.x * s, free.x + margin + hw, free.x + free.width - margin - hw),
-    y: clamp(from.y + dir.y * s, free.y + margin + hh, free.y + free.height - margin - hh),
-    angleDeg: (Math.atan2(dir.y, dir.x) * 180) / Math.PI,
-  }
-}
-
-/**
- * Busca un lugar libre para la etiqueta del borde deslizándola A LO LARGO del borde
- * (0, +1, −1, +2, −2… pasos); si esa fila se llena, usa otra fila más adentro (hasta 4).
- * Prueba primero sin tapar nada; si no hay, sin tapar textos; y al final solo sin tapar
- * botones, panel ni otras etiquetas. Si su borde está lleno, prueba los otros bordes
- * (la flecha sigue apuntando hacia la entrada). Devuelve null solo en pantallas diminutas.
- */
-function placeEdgeChip(chip: EdgeChip, free: ScreenRect, levels: Occupancy[], blocked: (box: Box) => boolean): EdgeChip | null {
-  const margin = 4
-  const center = { x: free.x + free.width / 2, y: free.y + free.height / 2 }
-  // Los 4 bordes: primero el suyo, después los demás, del más cercano al más lejano.
-  const edges = [
-    { vertical: true, side: -1 }, { vertical: true, side: 1 },
-    { vertical: false, side: -1 }, { vertical: false, side: 1 },
-  ]
-  const ownSide = chip.vertical ? Math.sign(chip.x - center.x) : Math.sign(chip.y - center.y)
-  const edgeDistance = (e: { vertical: boolean; side: number }) => {
-    if (e.vertical === chip.vertical && e.side === ownSide) return -1
-    if (e.vertical) return Math.abs((e.side > 0 ? free.x + free.width : free.x) - chip.x)
-    return Math.abs((e.side > 0 ? free.y + free.height : free.y) - chip.y)
-  }
-  edges.sort((p, q) => edgeDistance(p) - edgeDistance(q))
-
-  // Primero su propio borde (con todos los niveles); solo si ahí no hay sitio, los otros bordes.
-  for (const group of [edges.slice(0, 1), edges.slice(1)]) for (let level = levels.length; level >= 1; level--) {
-    for (const edge of group) {
-      const own = edge.vertical === chip.vertical && edge.side === ownSide
-      const [hw, hh] = chipHalfSize({ name: chip.name, vertical: edge.vertical })
-      const step = (edge.vertical ? hh : hw) * 0.5 + 4
-      const [lo, hi] = edge.vertical
-        ? [free.y + margin + hh, free.y + free.height - margin - hh]
-        : [free.x + margin + hw, free.x + free.width - margin - hw]
-      // Fila pegada al borde y el paso hacia adentro.
-      const first = edge.vertical
-        ? (edge.side > 0 ? free.x + free.width - margin - hw : free.x + margin + hw)
-        : (edge.side > 0 ? free.y + free.height - margin - hh : free.y + margin + hh)
-      const inward = -edge.side * (edge.vertical ? 2 * hw + 8 : 2 * hh + 8)
-      const start = clamp(edge.vertical ? chip.y : chip.x, lo, hi)
-      const tries = Math.ceil((hi - lo) / step) + 1
-      for (let row = 0; row < 4; row++) {
+    .filter((h) => Number.isFinite(h.t))
+    .sort((p, q) => p.t - q.t)
+  for (const edge of hits) {
+    const [hw, hh] = chipHalfSize({ name, vertical: edge.vertical })
+    const [lo, hi] = edge.vertical
+      ? [free.y + margin + hh, free.y + free.height - margin - hh]
+      : [free.x + margin + hw, free.x + free.width - margin - hw]
+    const first = edge.vertical
+      ? (edge.side > 0 ? free.x + free.width - margin - hw : free.x + margin + hw)
+      : (edge.side > 0 ? free.y + free.height - margin - hh : free.y + margin + hh)
+    const inward = -edge.side * (edge.vertical ? 2 * hw + 8 : 2 * hh + 8)
+    const hit = { x: c.x + dir.x * edge.t, y: c.y + dir.y * edge.t }
+    const start = clamp(edge.vertical ? hit.y : hit.x, lo, hi)
+    const step = (edge.vertical ? hh : hw) * 0.5 + 4
+    const tries = Math.ceil((hi - lo) / step) + 1
+    for (let level = levels.length; level >= 1; level--) {
+      for (let row = 0; row < 3; row++) {
         for (let k = 0; k <= tries; k++) {
           for (const sign of k ? [1, -1] : [1]) {
             const pos = start + sign * k * step
             if (pos < lo - 0.5 || pos > hi + 0.5) continue
-            const across = (own && row === 0 ? (edge.vertical ? chip.x : chip.y) : first) + row * inward
-            const moved = edge.vertical
-              ? { ...chip, vertical: true, x: across, y: pos }
-              : { ...chip, vertical: false, x: pos, y: across }
-            const box: Box = { cx: moved.x, cy: moved.y, hw: hw + 2, hh: hh + 2, angle: 0 }
-            if (!blocked(box) && levels.slice(0, level).every((occ) => !occ.collides(box))) return moved
+            const across = first + row * inward
+            const chip: EdgeChip = edge.vertical
+              ? { entryId, name, angleDeg, vertical: true, x: across, y: pos }
+              : { entryId, name, angleDeg, vertical: false, x: pos, y: across }
+            const box: Box = { cx: chip.x, cy: chip.y, hw: hw + 2, hh: hh + 2, angle: 0 }
+            // Deslizarlo no puede alejarlo de su dirección real (más de 50°).
+            if (angleOff(chip.x - c.x, chip.y - c.y, dir) > 50) continue
+            if (!blocked(box) && levels.slice(0, level).every((occ) => !occ.collides(box))) return chip
           }
         }
       }
@@ -698,17 +661,26 @@ function placeEdgeChip(chip: EdgeChip, free: ScreenRect, levels: Occupancy[], bl
   return null
 }
 
-/** Puntos de control de un rectángulo (girado): centro, esquinas y medios de los lados. */
-function boxPoints(box: Box): Pt[] {
-  const [c, sn] = [Math.cos(box.angle), Math.sin(box.angle)]
-  const out: Pt[] = []
-  for (const fx of [-1, 0, 1]) {
-    for (const fy of [-1, 0, 1]) {
-      const [dx, dy] = [fx * box.hw, fy * box.hh]
-      out.push({ x: box.cx + dx * c - dy * sn, y: box.cy + dx * sn + dy * c })
-    }
-  }
-  return out
+/** Ángulo (grados) entre el vector (x, y) y la dirección `dir` (de largo 1). */
+function angleOff(x: number, y: number, dir: Pt): number {
+  return (Math.abs(Math.atan2(x * dir.y - y * dir.x, x * dir.x + y * dir.y)) * 180) / Math.PI
+}
+
+/** Arco de la portada (una puerta de la muralla), dentro de un cuadrado de medio lado r. */
+export function portalArchPath(r: number): string {
+  const [w, base, spring] = [r * 0.46, r * 0.58, r * 0.02]
+  return `M${-w} ${base} V${spring} A${w} ${w} 0 0 1 ${w} ${spring} V${base} M${-r * 0.7} ${base} H${r * 0.7}`
+}
+
+/** Marca de una portada sobre la Av. España. */
+function PortalMark({ at, r, strong, dim }: { at: Pt; r: number; strong?: boolean; dim?: boolean }) {
+  return (
+    <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`} opacity={dim ? 0.45 : 1}>
+      {strong && <circle r={r * 1.45} fill={MAP_STYLE.highlight} stroke={MAP_STYLE.highlightEdge} strokeWidth={1.5} />}
+      <rect x={-r} y={-r} width={2 * r} height={2 * r} rx={r * 0.3} fill={MAP_STYLE.portal} stroke="#ffffff" strokeWidth={1.5} />
+      <path d={portalArchPath(r)} fill="none" stroke="#ffffff" strokeWidth={Math.max(1.4, r * 0.17)} strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  )
 }
 
 /** Distancia de un punto a un segmento (en las mismas unidades). */

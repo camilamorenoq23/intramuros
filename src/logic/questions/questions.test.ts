@@ -439,6 +439,11 @@ describe('Textos según las reglas de la app', () => {
     }
   })
 
+  it('formas neutras: nada de "seguro/segura", "listo/lista", "bienvenido/a"… dichos a la persona', () => {
+    const gendered = /\b(segur|list|bienvenid|equivocad|perdid|preparad|confundid|atent|ubicad)[oa]s?\b/i
+    for (const q of all) expect(texts(q), q.id).not.toMatch(gendered)
+  })
+
   it('las listas terminan con "y" (nunca "A, B, C.")', () => {
     for (const q of all) {
       // Se quitan los puntos de las abreviaturas ("Av.", "Jr.", "D. de Almagro", "A. Ugarte") para no cortar ahí.

@@ -1,18 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import * as data from '../data/index.ts'
-import { buildCityMap, pointInPolygon, type Pt } from '../logic/cityMap.ts'
-import { fitView, toScreen, type Padding } from '../logic/mapView.ts'
+import { ALL_PLACES_SCALE, buildCityMap, pointInPolygon, type Pt } from '../logic/cityMap.ts'
+import { freeFor, overviewView, reservedFor, sheetSnaps } from '../logic/exploreLayout.ts'
+import { toScreen, type MapView } from '../logic/mapView.ts'
 import { perspectiveRotation, type PerspectiveId } from '../logic/perspective.ts'
-import { boxesOverlap, layoutOverlay, type Box, type ScreenRect } from './mapOverlay.tsx'
+import { portalsOf } from '../logic/portals.ts'
 import { quizMapView, quizReserved } from '../logic/quizMap.ts'
+import { boxesOverlap, rectToBox, type Box, type ScreenRect } from '../logic/screenBox.ts'
+import { layoutOverlay } from './mapOverlay.tsx'
 
-// Pruebas de la capa de nombres: las 8 entradas tienen que verse siempre
-// (con su nombre sobre el mapa o como etiqueta en el borde), sin tapar los botones,
-// el panel ni otras etiquetas. Se usan las mismas medidas que la pantalla Explorar.
+// Pruebas de las portadas (las 8 entradas): para las 10 perspectivas, en el celular y
+// en la compu, cada portada o letrero queda del lado correcto, ninguno se encima con
+// otro, ninguno cae dentro del óvalo y ninguno tapa botones. Se usan las mismas cuentas
+// que las pantallas (src/logic/exploreLayout.ts y src/logic/quizMap.ts).
 
 const model = buildCityMap({ ...data, areas: data.mapAreas })
-const CARD_WIDTH = 320
+const FREE_ROTATION = 200 // un giro libre cualquiera
+const PERSPECTIVES: PerspectiveId[] = ['north', ...data.entries.map((e) => `entry:${e.id}` as PerspectiveId), 'free']
+const rotationOf = (p: PerspectiveId) => perspectiveRotation(p, model, FREE_ROTATION)
+const ALL = data.entries.map((e) => e.id).sort()
 
 /** Lo que dibuja la capa, aplanado (para buscar los nombres de las entradas). */
 function elements(node: ReactNode, out: ReactElement[] = []): ReactElement[] {
@@ -24,136 +31,169 @@ function elements(node: ReactNode, out: ReactElement[] = []): ReactElement[] {
   return out
 }
 
-interface Screen {
-  name: string
-  W: number
-  H: number
-  wide: boolean
-  /** Alto del panel de abajo (celular). */
-  sheet: number
+/** Rectángulo de un letrero del borde (igual que en mapOverlay). */
+const chipBox = (c: { name: string; vertical: boolean; x: number; y: number }): Box => {
+  const along = c.name.length * 3.2 + 16
+  const [hw, hh] = c.vertical ? [12, along] : [along, 12]
+  return { cx: c.x, cy: c.y, hw: hw - 1, hh: hh - 1, angle: 0 }
+}
+const corners = (b: Box): Pt[] => {
+  const [c, s] = [Math.cos(b.angle), Math.sin(b.angle)]
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0], [0, -1], [0, 1], [-1, 0], [1, 0]].map(([fx, fy]) => ({
+    x: b.cx + fx * b.hw * c - fy * b.hh * s,
+    y: b.cy + fx * b.hw * s + fy * b.hh * c,
+  }))
+}
+const angleBetween = (u: Pt, v: Pt) => {
+  const a = Math.abs(Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y))
+  return (a * 180) / Math.PI
 }
 
-const SCREENS: Screen[] = [
-  { name: 'celular 390, panel cerrado', W: 390, H: 790, wide: false, sheet: 58 },
-  { name: 'celular 390, panel a la mitad', W: 390, H: 790, wide: false, sheet: Math.round(0.44 * 790) },
-  { name: 'celular chico 360', W: 360, H: 590, wide: false, sheet: 58 },
-  { name: 'compu 1280', W: 1280, H: 750, wide: true, sheet: 0 },
-]
+interface Case {
+  name: string
+  view: MapView
+  free: ScreenRect
+  reserved: ScreenRect[]
+  /** ¿Tienen que verse las 8 con su nombre junto a la portada (sin letreros del borde)? */
+  all8Labels: boolean
+}
 
-function layoutFor(screen: Screen, perspective: PerspectiveId) {
-  const { W, H, wide, sheet } = screen
-  const padding: Padding = wide
-    ? { top: 64, right: 70, bottom: 16, left: CARD_WIDTH + 28 }
-    : { top: 60, right: 30, bottom: Math.min(sheet, Math.round(0.44 * H)) + 30, left: 30 }
-  const rot = perspectiveRotation(perspective, model)
-  const entry = model.entries.find((e) => `entry:${e.id}` === perspective)
-  const view = fitView([...(wide ? model.extent : model.ovalExtent), ...(entry ? [entry.to] : [])], rot, W, H, padding)
-  const free: ScreenRect = wide
-    ? { x: CARD_WIDTH + 24, y: 0, width: W - CARD_WIDTH - 24, height: H }
-    : { x: 0, y: 0, width: W, height: H - sheet }
-  const reserved: ScreenRect[] = [
-    { x: 0, y: 0, width: 230, height: 54 },
-    { x: W - 60, y: 0, width: 60, height: 60 },
-    { x: W - 56, y: 60, width: 56, height: 160 },
-    ...(wide
-      ? [{ x: 0, y: 0, width: CARD_WIDTH + 20, height: H }, { x: W - 300, y: H - 84, width: 300, height: 84 }]
-      : [{ x: 0, y: H - sheet, width: W, height: sheet }, { x: W - 200, y: H - sheet - 22, width: 200, height: 22 }]),
-  ]
+function check({ name, view, free, reserved, all8Labels }: Case) {
   const layout = layoutOverlay(model, view, {
     streets: data.streets, reserved, free, names: true, arrows: true, places: true, ghost: false, revealed: new Set(),
   })
-  return { layout, reserved }
+  const S = (p: Pt) => toScreen(view, p)
+  const oval = model.ovalExtent.map(S)
+  const ovalCenter = oval.reduce((m, p) => ({ x: m.x + p.x / oval.length, y: m.y + p.y / oval.length }), { x: 0, y: 0 })
+  const portals = new Map(portalsOf(model).map((p) => [p.id, p]))
+  const labels = layout.entryBoxes
+  const chips = layout.edgeChips
+  const marks = new Map(layout.portalMarks.map((m) => [m.entryId, m]))
+
+  // Los nombres dibujados son los mismos que dice la capa.
+  const drawn = elements(layout.content).map((e) => String(e.key ?? '')).filter((k) => k.startsWith('entrada-nombre-'))
+  expect(drawn.map((k) => k.replace('entrada-nombre-', '')).sort(), name).toEqual(labels.map((l) => l.entryId).sort())
+
+  const seen = [...labels.map((l) => l.entryId), ...chips.map((c) => c.entryId)].sort()
+  expect(new Set(seen).size, `${name}: una entrada aparece dos veces`).toBe(seen.length)
+  if (all8Labels) {
+    expect(labels.map((l) => l.entryId).sort(), `${name}: faltan nombres · letreros: ${chips.map((c) => c.entryId).join(', ')}`).toEqual(ALL)
+    expect(chips, `${name}: no debe haber letreros en el borde`).toEqual([])
+  } else {
+    // Toda portada que se ve tiene su nombre (o, si no cupo, su letrero en el borde)…
+    // …salvo que esté pegada al borde de la pantalla y su nombre se saldría (al acercarse,
+    // el óvalo llena la pantalla y no queda lugar afuera para un letrero).
+    for (const [id, m] of marks) {
+      if (seen.includes(id)) continue
+      const edge = Math.min(m.at.x - free.x, free.x + free.width - m.at.x, m.at.y - free.y, free.y + free.height - m.at.y)
+      expect(edge, `${name}: ${id} se ve sin nombre lejos del borde`).toBeLessThan(130)
+    }
+  }
+
+  // ── Lado correcto ──
+  for (const l of labels) {
+    const m = marks.get(l.entryId)
+    expect(m, `${name}: el nombre de ${l.entryId} está sin su marca`).toBeDefined()
+    const p = portals.get(l.entryId)!
+    const dir = { x: S({ x: p.at.x + p.dir.x, y: p.at.y + p.dir.y }).x - m!.at.x, y: S({ x: p.at.x + p.dir.x, y: p.at.y + p.dir.y }).y - m!.at.y }
+    const toLabel = { x: l.box.cx - m!.at.x, y: l.box.cy - m!.at.y }
+    // El nombre está en la línea de su avenida, hacia afuera…
+    expect(angleBetween(toLabel, dir), `${name}: el nombre de ${l.entryId} no sigue su avenida hacia afuera`).toBeLessThan(3)
+    // …y del mismo lado del óvalo que su portada.
+    const out = { x: m!.at.x - ovalCenter.x, y: m!.at.y - ovalCenter.y }
+    expect(out.x * (l.box.cx - ovalCenter.x) + out.y * (l.box.cy - ovalCenter.y), `${name}: ${l.entryId} del otro lado`).toBeGreaterThan(0)
+  }
+  const fc = { x: free.x + free.width / 2, y: free.y + free.height / 2 }
+  for (const c of chips) {
+    // El letrero del borde está en la dirección REAL de su portada (vista desde el centro).
+    const real = S(portals.get(c.entryId)!.at)
+    const a = angleBetween({ x: c.x - fc.x, y: c.y - fc.y }, { x: real.x - fc.x, y: real.y - fc.y })
+    expect(a, `${name}: el letrero de ${c.entryId} está a ${a.toFixed(0)}° de su dirección real`).toBeLessThan(60)
+  }
+
+  // ── Nada dentro del óvalo, nada encimado, nada sobre los botones ──
+  const boxes = [
+    ...labels.map((l) => ({ id: `nombre ${l.entryId}`, box: l.box })),
+    ...chips.map((c) => ({ id: `letrero ${c.entryId}`, box: chipBox(c) })),
+  ]
+  for (const { id, box } of boxes) {
+    expect(corners(box).some((p) => pointInPolygon(p, oval)), `${name}: ${id} cae dentro del óvalo`).toBe(false)
+    for (const r of reserved) expect(boxesOverlap(box, rectToBox(r)), `${name}: ${id} tapa un botón`).toBe(false)
+  }
+  const all = [
+    ...boxes,
+    ...[...marks.values()].map((m) => ({ id: `portada ${m.entryId}`, box: { cx: m.at.x, cy: m.at.y, hw: m.r, hh: m.r, angle: 0 } })),
+  ]
+  all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect(boxesOverlap(a.box, b.box), `${name}: ${a.id} y ${b.id} se enciman`).toBe(false)))
 }
 
-const PERSPECTIVES: PerspectiveId[] = ['north', ...data.entries.map((e) => `entry:${e.id}` as PerspectiveId)]
+// ── Explorar ───────────────────────────────────────────────────────
+const EXPLORE = [
+  { name: 'celular 390, panel cerrado', W: 390, H: 790, wide: false, sheetIndex: 0 },
+  { name: 'celular 390, panel a la mitad', W: 390, H: 790, wide: false, sheetIndex: 1 },
+  { name: 'celular chico 360', W: 360, H: 590, wide: false, sheetIndex: 0 },
+  { name: 'compu 1280', W: 1280, H: 750, wide: true, sheetIndex: 0 },
+]
 
-/** Rectángulo aproximado de una etiqueta del borde (igual que en mapOverlay). */
-const chipRect = (c: { name: string; vertical: boolean; x: number; y: number }) => {
-  const along = c.name.length * 3.2 + 16
-  const [hw, hh] = c.vertical ? [12, along] : [along, 12]
-  return { x0: c.x - hw, x1: c.x + hw, y0: c.y - hh, y1: c.y + hh }
-}
-const overlaps = (a: { x0: number; x1: number; y0: number; y1: number }, b: { x0: number; x1: number; y0: number; y1: number }) =>
-  a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
-
-describe('Las 8 entradas siempre se ven', () => {
-  for (const screen of SCREENS) {
-    it(`${screen.name}: en todas las perspectivas`, () => {
-      for (const perspective of PERSPECTIVES) {
-        const { layout, reserved } = layoutFor(screen, perspective)
-        const named = elements(layout.content)
-          .map((e) => String(e.key ?? ''))
-          .filter((k) => k.startsWith('entrada-nombre-'))
-          .map((k) => k.replace('entrada-nombre-', ''))
-        const chips = layout.edgeChips.map((c) => c.entryId)
-        expect([...named, ...chips].sort(), `${perspective}: faltan ${data.entries.map((e) => e.id).filter((id) => ![...named, ...chips].includes(id)).join(', ')} · etiquetas: ${layout.edgeChips.map((c) => `${c.entryId}@${c.x.toFixed(0)},${c.y.toFixed(0)}${c.vertical ? 'v' : 'h'}`).join(' ')}`).toEqual(data.entries.map((e) => e.id).sort())
-
-        // Las etiquetas del borde no tapan botones, panel ni otras etiquetas.
-        const rects = layout.edgeChips.map(chipRect)
-        rects.forEach((r, i) => {
-          for (const q of reserved) {
-            expect(overlaps(r, { x0: q.x, x1: q.x + q.width, y0: q.y, y1: q.y + q.height }), `${perspective} ${layout.edgeChips[i].entryId} tapa un botón`).toBe(false)
-          }
-          rects.slice(i + 1).forEach((q) => expect(overlaps(r, q), `${perspective}: etiquetas encimadas`).toBe(false))
-        })
+describe('Portadas en Explorar (mapa completo)', () => {
+  for (const sc of EXPLORE) {
+    it(`${sc.name}: las 8 con su nombre, en las 10 perspectivas`, () => {
+      const sheet = sc.wide ? 0 : sheetSnaps(sc.H)[sc.sheetIndex]
+      for (const p of PERSPECTIVES) {
+        const view = overviewView(model, sc.wide, sc.W, sc.H, rotationOf(p), sc.sheetIndex, p)
+        check({ name: `${sc.name} · ${p}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet), all8Labels: true })
       }
     })
   }
 })
 
-// ── Mapa de las preguntas: el óvalo llena casi todo el espacio ─────
-// (En el celular, el mapa de la pregunta mide unos 390 × 330 px; en la compu, 880 × 750.)
-const QUIZ_SCREENS = [
+describe('Portadas en Explorar con zoom: los letreros del borde van en la dirección real', () => {
+  // Se acerca a distintos puntos del óvalo: algunas portadas quedan fuera de la pantalla.
+  const spots = ['plaza-de-armas', 'iglesia-santo-domingo', 'mercado-central', 'plazuela-el-recreo']
+  for (const sc of EXPLORE.filter((e) => e.sheetIndex === 0)) {
+    it(sc.name, () => {
+      const sheet = sc.wide ? 0 : sheetSnaps(sc.H)[0]
+      for (const p of PERSPECTIVES) {
+        const base = overviewView(model, sc.wide, sc.W, sc.H, rotationOf(p), 0, p)
+        for (const id of spots) {
+          for (const zoom of [1.6, 2.2]) {
+            const at = model.landmarks.find((l) => l.id === id)!.at
+            const view: MapView = { ...base, center: at, scale: Math.min(base.scale * zoom, ALL_PLACES_SCALE * 0.99) }
+            check({ name: `${sc.name} · ${p} · ${id} ×${zoom}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet), all8Labels: false })
+          }
+        }
+      }
+    })
+  }
+})
+
+// ── Mapas de las preguntas: siempre las 8 portadas con su nombre ──
+// (En el celular, el mapa de la pregunta mide unos 390 × 330–430 px; en la compu, 880 × 750.)
+const QUIZ = [
   { name: 'pregunta en celular', W: 390, H: 330 },
   { name: 'pregunta en celular alto', W: 390, H: 430 },
   { name: 'pregunta en la compu', W: 880, H: 750 },
 ]
 
-describe('Nombres de las entradas: nunca sobre el óvalo ni encimados', () => {
-  const oval = (view: Parameters<typeof toScreen>[0]) => model.ovalExtent.map((p) => toScreen(view, p))
-  const corners = (b: Box): Pt[] => {
-    const [c, s] = [Math.cos(b.angle), Math.sin(b.angle)]
-    return [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([fx, fy]) => ({ x: b.cx + fx * b.hw * c - fy * b.hh * s, y: b.cy + fx * b.hw * s + fy * b.hh * c }))
-  }
-  const check = (name: string, view: Parameters<typeof toScreen>[0], layout: ReturnType<typeof layoutOverlay>, all8: boolean) => {
-    const poly = oval(view)
-    const chipBoxes: Box[] = layout.edgeChips.map((c) => {
-      const r = chipRect(c)
-      return { cx: (r.x0 + r.x1) / 2, cy: (r.y0 + r.y1) / 2, hw: (r.x1 - r.x0) / 2 - 2, hh: (r.y1 - r.y0) / 2 - 2, angle: 0 }
+describe('Portadas en los mapas de las preguntas', () => {
+  for (const sc of QUIZ) {
+    it(`${sc.name}: las 8 se ven con su nombre, sin letreros del borde`, () => {
+      for (const p of PERSPECTIVES) {
+        const view = quizMapView(model, rotationOf(p), sc.W, sc.H)
+        check({ name: `${sc.name} · ${p}`, view, free: { x: 0, y: 0, width: sc.W, height: sc.H }, reserved: quizReserved(sc.W, sc.H), all8Labels: true })
+      }
     })
-    const boxes = [...layout.entryBoxes.map((e) => ({ id: e.entryId, box: e.box })), ...layout.edgeChips.map((c, i) => ({ id: c.entryId, box: chipBoxes[i] }))]
-    for (const { id, box } of boxes) {
-      expect(corners(box).some((p) => pointInPolygon(p, poly)), `${name}: ${id} queda sobre el óvalo`).toBe(false)
+  }
+
+  it('el óvalo sigue siendo grande: ocupa al menos la mitad del lado corto del mapa', () => {
+    for (const sc of QUIZ) {
+      for (const p of PERSPECTIVES) {
+        const view = quizMapView(model, rotationOf(p), sc.W, sc.H)
+        const pts = model.ovalExtent.map((q) => toScreen(view, q))
+        const w = Math.max(...pts.map((q) => q.x)) - Math.min(...pts.map((q) => q.x))
+        const h = Math.max(...pts.map((q) => q.y)) - Math.min(...pts.map((q) => q.y))
+        expect(Math.max(w / sc.W, h / sc.H), `${sc.name} · ${p}`).toBeGreaterThan(0.5)
+      }
     }
-    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(boxesOverlap(a.box, b.box), `${name}: ${a.id} y ${b.id} se enciman`).toBe(false)))
-    if (all8) expect(boxes.map((b) => b.id).sort(), `${name}: faltan entradas · ${boxes.map((b) => `${b.id}@${b.box.cx.toFixed(0)},${b.box.cy.toFixed(0)}`).join(' ')}`).toEqual(data.entries.map((e) => e.id).sort())
-  }
-
-  for (const screen of SCREENS) {
-    it(`Explorar · ${screen.name}`, () => {
-      for (const perspective of PERSPECTIVES) {
-        const { layout } = layoutFor(screen, perspective)
-        const { W, H, wide, sheet } = screen
-        const padding: Padding = wide
-          ? { top: 64, right: 70, bottom: 16, left: CARD_WIDTH + 28 }
-          : { top: 60, right: 30, bottom: Math.min(sheet, Math.round(0.44 * H)) + 30, left: 30 }
-        const entry = model.entries.find((e) => `entry:${e.id}` === perspective)
-        const view = fitView([...(wide ? model.extent : model.ovalExtent), ...(entry ? [entry.to] : [])], perspectiveRotation(perspective, model), W, H, padding)
-        check(`${screen.name} · ${perspective}`, view, layout, false)
-      }
-    })
-  }
-
-  for (const screen of QUIZ_SCREENS) {
-    it(`${screen.name}: las 8 se ven, fuera del óvalo y sin encimarse`, () => {
-      for (const perspective of PERSPECTIVES.filter((p) => p !== 'north')) {
-        const view = quizMapView(model, perspectiveRotation(perspective, model), screen.W, screen.H)
-        const free: ScreenRect = { x: 0, y: 0, width: screen.W, height: screen.H }
-        const layout = layoutOverlay(model, view, {
-          streets: data.streets, reserved: quizReserved(screen.W, screen.H), free, names: false, arrows: true, places: true, ghost: false, revealed: new Set(),
-        })
-        check(`${screen.name} · ${perspective}`, view, layout, true)
-      }
-    })
-  }
+  })
 })
