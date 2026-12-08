@@ -678,7 +678,7 @@ function PortalMark({ at, r, strong, dim }: { at: Pt; r: number; strong?: boolea
     <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`} opacity={dim ? 0.45 : 1}>
       {strong && <circle r={r * 1.45} fill={MAP_STYLE.highlight} stroke={MAP_STYLE.highlightEdge} strokeWidth={1.5} />}
       <rect x={-r} y={-r} width={2 * r} height={2 * r} rx={r * 0.3} fill={MAP_STYLE.portal} stroke="#ffffff" strokeWidth={1.5} />
-      <path d={portalArchPath(r)} fill="none" stroke="#ffffff" strokeWidth={Math.max(1.4, r * 0.17)} strokeLinecap="round" strokeLinejoin="round" />
+      <path d={portalArchPath(r)} fill="none" stroke={MAP_STYLE.portalArch} strokeWidth={Math.max(1.4, r * 0.17)} strokeLinecap="round" strokeLinejoin="round" />
     </g>
   )
 }

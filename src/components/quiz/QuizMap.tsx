@@ -8,6 +8,7 @@ import { perspectiveRotation, type PerspectiveId } from '../../logic/perspective
 import { quizMapView, quizReserved } from '../../logic/quizMap.ts'
 import MapCanvas, { type MapCanvasApi } from '../MapCanvas.tsx'
 import type { ScreenRect } from '../mapOverlay.tsx'
+import { MAP_STYLE } from '../mapStyle.ts'
 import { Mark } from './Mark.tsx'
 
 // Mapa de las preguntas (Fase 3). Es el mismo mapa de Explorar, con estas diferencias:
@@ -93,7 +94,7 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
   }
 
   return (
-    <div ref={box} className="relative h-full w-full overflow-hidden bg-[#f4ecdf]">
+    <div ref={box} className="relative h-full w-full overflow-hidden" style={{ background: MAP_STYLE.background }}>
       {view && limits && (
         <MapCanvas
           model={model} streets={data.streets} view={view} limits={limits}

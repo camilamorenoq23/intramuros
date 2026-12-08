@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { ICON_NAVY, type GlyphId } from './glyphs.ts'
+import type { GlyphId } from './glyphs.ts'
+import { MAP_STYLE } from './mapStyle.ts'
 
 // Símbolos propios (dibujados para Intramuros). Cada lugar tiene el suyo: el
 // símbolo es una PISTA DE MEMORIA (Bomberos = llama, Hotel = cama...).
@@ -241,9 +242,9 @@ interface GlyphIconProps {
 export function GlyphIcon({ glyph, x, y, radius }: GlyphIconProps) {
   const k = (radius * 0.66) / 12
   return (
-    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`} style={{ color: ICON_NAVY }}>
+    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`} style={{ color: MAP_STYLE.icon }}>
       <circle r={radius + 1.5} fill="#ffffff" />
-      <circle r={radius} fill={ICON_NAVY} />
+      <circle r={radius} fill={MAP_STYLE.icon} />
       <g transform={`scale(${k.toFixed(3)})`}>{GLYPHS[glyph]}</g>
     </g>
   )

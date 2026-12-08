@@ -333,7 +333,7 @@ function MapCanvas(props: MapCanvasProps) {
             {/* Una portada chiquita (la misma marca del mapa): el letrero está en la dirección de esa entrada. */}
             <svg viewBox="-8 -8 16 16" className="h-3.5 w-3.5 shrink-0" aria-hidden="true" style={{ transform: c.vertical ? 'rotate(90deg)' : undefined }}>
               <rect x={-8} y={-8} width={16} height={16} rx={3} fill={MAP_STYLE.portal} />
-              <path d={portalArchPath(8)} fill="none" stroke="#ffffff" strokeWidth={1.6} strokeLinecap="round" />
+              <path d={portalArchPath(8)} fill="none" stroke={MAP_STYLE.portalArch} strokeWidth={1.6} strokeLinecap="round" />
             </svg>
             {c.name}
           </button>

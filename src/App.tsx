@@ -7,6 +7,7 @@ import ExploreScreen, { type ExploreInitial } from './screens/ExploreScreen.tsx'
 import HomeScreen from './screens/HomeScreen.tsx'
 import PracticeMenuScreen from './screens/PracticeMenuScreen.tsx'
 import QuizScreen from './screens/QuizScreen.tsx'
+import StylesScreen from './screens/StylesScreen.tsx'
 import VerifyScreen from './screens/VerifyScreen.tsx'
 
 // Componente raíz: decide qué pantalla mostrar.
@@ -19,10 +20,13 @@ import VerifyScreen from './screens/VerifyScreen.tsx'
 // Practicar (Fase 3): #practicar es el menú; una ronda es #practicar/<tipo>/<nivel>/<semilla>,
 // por ejemplo #practicar/mezcla/medio/1234 o #practicar/detective/dificil/7 (la semilla
 // decide qué preguntas salen: la misma semilla da la misma ronda).
+// Estilos (Fase 4, interna, sin botón): #estilos compara las 3 propuestas de identidad;
+// #estilos/<a|b|c>/<portada|explorar|pregunta> muestra una maqueta.
 
 type Route =
   | { screen: 'home' }
   | { screen: 'verify' }
+  | { screen: 'styles'; direction?: string; page?: string; key: string }
   | { screen: 'practice' }
   | { screen: 'quiz'; config: SessionConfig; seed: number; key: string }
   | { screen: 'explore'; initial: ExploreInitial; key: string }
@@ -38,6 +42,7 @@ function readRoute(): Route {
   const hash = window.location.hash.replace(/^#\/?/, '')
   const [screen, kind, id] = hash.split('/')
   if (screen === 'verificar') return { screen: 'verify' }
+  if (screen === 'estilos') return { screen: 'styles', direction: kind, page: id, key: hash }
   if (screen === 'practicar') {
     const levels: SessionLevel[] = ['facil', 'medio', 'dificil', 'mezcla']
     const type = kind === 'mezcla' ? 'mezcla' : QUESTION_TYPES.find((t) => t === kind)
@@ -91,6 +96,7 @@ function App() {
     )
   }
   if (route.screen === 'verify') return <VerifyScreen onBack={() => go('')} />
+  if (route.screen === 'styles') return <StylesScreen key={route.key} direction={route.direction} screen={route.page} />
   if (route.screen === 'explore') {
     const back = () => {
       const to = sessionStorage.getItem(BACK_KEY)

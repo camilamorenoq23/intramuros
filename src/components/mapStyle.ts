@@ -19,6 +19,8 @@ export const MAP_STYLE = {
   entryText: '#5d4c3b',
   /** Marca de las portadas (entradas): tono de adobe oscuro. */
   portal: '#6b4a2f',
+  /** Arco dibujado dentro de la marca de la portada. */
+  portalArch: '#ffffff',
   icon: ICON_NAVY,
   labelBox: '#ffffff',
   building: '#c4574e',
@@ -38,3 +40,17 @@ export const MAP_STYLE = {
 }
 
 export const MAP_FONT = "'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif"
+
+export type MapPalette = Partial<typeof MAP_STYLE>
+
+/**
+ * Cambia los colores del mapa (lo usa la página interna #estilos para probar las
+ * direcciones de identidad visual). Devuelve una función que deja los colores de antes.
+ */
+export function setMapPalette(palette: MapPalette): () => void {
+  const before = { ...MAP_STYLE }
+  Object.assign(MAP_STYLE, palette)
+  return () => {
+    Object.assign(MAP_STYLE, before)
+  }
+}
