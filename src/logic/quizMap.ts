@@ -17,7 +17,11 @@ export function quizReserved(width: number, height: number): ScreenRect[] {
   ]
 }
 
-/** El óvalo completo y sus portadas, girado según la perspectiva de la pregunta. */
-export function quizMapView(model: CityMapModel, rotationDeg: number, width: number, height: number): MapView {
-  return fitWithPortals(model, rotationDeg, width, height, QUIZ_MAP_MARGIN, quizReserved(width, height))
+/**
+ * El óvalo completo y sus portadas, girado según la perspectiva de la pregunta.
+ * `withAccesses`: si el mapa muestra también los accesos a la Av. España (las lecciones de
+ * Aprende sí; las preguntas no, para que el mapa quede más limpio).
+ */
+export function quizMapView(model: CityMapModel, rotationDeg: number, width: number, height: number, withAccesses = false): MapView {
+  return fitWithPortals(model, rotationDeg, width, height, QUIZ_MAP_MARGIN, quizReserved(width, height), [], withAccesses)
 }

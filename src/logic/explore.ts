@@ -1,4 +1,4 @@
-import type { EntryPoint, Intersection, Landmark, LandmarkCategory, Segment, SegmentFlow, Street } from '../data/types.ts'
+import type { EntryPoint, Intersection, Landmark, LandmarkCategory, RingAccess, Segment, SegmentFlow, Street } from '../data/types.ts'
 import type { CityMapModel, Pt } from './cityMap.ts'
 import { dist } from './cityMap.ts'
 import { blockSentence, orderBlockStreets } from './describe.ts'
@@ -12,6 +12,8 @@ export interface ExploreData {
   segments: Segment[]
   landmarks: Landmark[]
   entries: EntryPoint[]
+  /** Accesos a la Av. España (Fase 4, Paso 2). */
+  accesses?: RingAccess[]
 }
 
 /** Lo que se puede tocar (o buscar) en el mapa. */
@@ -20,6 +22,8 @@ export type MapTarget =
   | { kind: 'landmark'; id: string }
   | { kind: 'corner'; id: string }
   | { kind: 'entry'; id: string }
+  /** Un acceso a la Av. España (no es portada). */
+  | { kind: 'access'; id: string }
   /** Una manzana (id de model.blocks). Solo la usan las preguntas; Explorar no la selecciona. */
   | { kind: 'block'; id: string }
 

@@ -8,7 +8,10 @@ import { orderedSegments, positionAlong, type ExploreData } from './explore.ts'
 // SUR (como una pantalla con el norte arriba). Girar el mapa "rotationDeg" grados
 // en sentido horario es lo que hace la cámara (ver mapView.ts).
 
-/** "Norte arriba", una entrada ("entry:av-peru") o un giro libre. */
+/**
+ * "Norte arriba", una entrada ("entry:av-peru") o un giro libre. Los accesos a la Av. España
+ * también son perspectivas ("entry:av-28-de-julio"): llegar por ellos hacia el centro.
+ */
 export type PerspectiveId = 'north' | `entry:${string}` | 'free'
 
 /** Perspectiva de la primera visita y a la que vuelve la brújula. */
@@ -42,7 +45,8 @@ export function entryRotation(entry: { from: Pt; to: Pt }): number {
 export function perspectiveRotation(id: PerspectiveId, model: CityMapModel, freeRotation = 0): number {
   if (id === 'north') return 0
   if (id === 'free') return normalizeDeg(freeRotation)
-  const entry = model.entries.find((e) => e.id === id.slice('entry:'.length))
+  const key = id.slice('entry:'.length)
+  const entry = model.entries.find((e) => e.id === key) ?? model.accesses.find((a) => a.id === key)
   return entry ? entryRotation(entry) : 0
 }
 
@@ -53,21 +57,25 @@ export function perspectiveRotation(id: PerspectiveId, model: CityMapModel, free
 export function rotationText(rotationDeg: number, model: CityMapModel, entries: { id: string; name: string }[]): string {
   const off = (a: number, b: number) => Math.abs(((normalizeDeg(a - b) + 180) % 360) - 180)
   if (off(rotationDeg, 0) < 8) return 'Norte arriba'
-  let best: { name: string; d: number } | null = null
-  for (const e of model.entries) {
+  let best: { name: string; d: number; access: boolean } | null = null
+  for (const e of [...model.entries, ...model.accesses]) {
     const d = off(rotationDeg, entryRotation(e))
     const name = entries.find((x) => x.id === e.id)?.name
-    if (name && d < 12 && (!best || d < best.d)) best = { name, d }
+    const access = model.accesses.includes(e as (typeof model.accesses)[number])
+    if (name && d < 12 && (!best || d < best.d)) best = { name, d, access }
   }
-  return best ? `Como si entraras por ${best.name}` : 'Giro libre'
+  if (!best) return 'Giro libre'
+  return best.access ? `Como si llegaras por ${best.name}` : `Como si entraras por ${best.name}`
 }
 
-/** Nombre de la perspectiva para mostrar: "Norte arriba", "Entrada Av. Perú"... */
-export function perspectiveLabel(id: PerspectiveId, entries: { id: string; name: string }[]): string {
+/** Nombre de la perspectiva para mostrar: "Norte arriba", "Entrada Av. Perú", "Acceso Av. 28 de Julio"... */
+export function perspectiveLabel(id: PerspectiveId, entries: { id: string; name: string }[], accesses: { id: string; name: string }[] = []): string {
   if (id === 'north') return 'Norte arriba'
   if (id === 'free') return 'Giro libre'
   const e = entries.find((x) => `entry:${x.id}` === id)
-  return e ? `Entrada ${e.name}` : 'Perspectiva'
+  if (e) return `Entrada ${e.name}`
+  const a = accesses.find((x) => `entry:${x.id}` === id)
+  return a ? `Acceso ${a.name}` : 'Perspectiva'
 }
 
 export type Side = 'left' | 'right'

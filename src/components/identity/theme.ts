@@ -67,6 +67,7 @@ export interface MapColors {
   block: string
   street: string
   entryText: string
+  accessText: string
   highlight: string
   portal: string
   portalArch: string
@@ -96,6 +97,7 @@ export function contrastPairs(map: MapColors): { what: string; fg: string; bg: s
     { what: 'Mapa: calles y manzanas', fg: map.street, bg: map.block, min: 3 },
     { what: 'Mapa: manzanas y fondo', fg: map.block, bg: map.background, min: 3 },
     { what: 'Mapa: nombres de las portadas', fg: map.entryText, bg: map.background, min: 4.5 },
+    { what: 'Mapa: nombres de los accesos a la Av. España', fg: map.accessText, bg: map.background, min: 4.5 },
     { what: 'Mapa: resaltado sobre las manzanas', fg: map.highlight, bg: map.block, min: 3 },
     { what: 'Mapa: arco de la portada', fg: map.portalArch, bg: map.portal, min: 3 },
     { what: 'Mapa: portada sobre el fondo', fg: map.portal, bg: map.background, min: 3 },

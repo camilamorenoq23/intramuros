@@ -14,7 +14,7 @@ import VerifyScreen from './screens/VerifyScreen.tsx'
 // así cada pantalla tiene su propio enlace. Explorar acepta además un estado
 // inicial (sirve para compartir un enlace y para las capturas):
 //   #explorar/calle/pizarro · #explorar/lugar/catedral-de-trujillo
-//   #explorar/esquina/junin-pizarro · #explorar/entrada/av-peru
+//   #explorar/esquina/junin-pizarro · #explorar/entrada/av-peru · #explorar/acceso/av-28-de-julio
 //   #explorar/perspectiva/norte (o av-peru, u otra entrada) · #explorar/fantasma
 // Practicar (Fase 3): #practicar es el menú; una ronda es #practicar/<tipo>/<nivel>/<semilla>,
 // por ejemplo #practicar/mezcla/medio/1234 o #practicar/detective/dificil/7 (la semilla
@@ -31,7 +31,7 @@ type Route =
 const BACK_KEY = 'intramuros-volver'
 
 const TARGET_KINDS: Record<string, MapTarget['kind']> = {
-  calle: 'street', lugar: 'landmark', esquina: 'corner', entrada: 'entry',
+  calle: 'street', lugar: 'landmark', esquina: 'corner', entrada: 'entry', acceso: 'access',
 }
 
 function readRoute(): Route {

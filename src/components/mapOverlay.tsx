@@ -5,7 +5,7 @@ import { ALL_PLACES_SCALE, centroid, dist, landmarkVisible, pointInPolygon, WIDT
 import { readableAngle, toScreen, type MapView } from '../logic/mapView.ts'
 import { glyphFor } from './glyphs.ts'
 import { GlyphIcon } from './mapIcons.tsx'
-import { markBox, placePortal, portalsOf, portalMarkRadius, type PortalSpot } from '../logic/portals.ts'
+import { accessMarkRadius, markBox, placePortal, portalsOf, portalMarkRadius, visibleAccesses, type PortalSpot } from '../logic/portals.ts'
 import { boxesOverlap, boxPoints, rectToBox, type Box, type ScreenRect } from '../logic/screenBox.ts'
 import { MAP_FONT as FONT, MAP_STYLE } from './mapStyle.ts'
 
@@ -36,6 +36,8 @@ export interface OverlayOptions {
   onlyNames?: ReadonlySet<string>
   /** Si viene, estas portadas se resaltan y las demás se atenúan (mapas de las preguntas). */
   portalFocus?: ReadonlySet<string>
+  /** ¿Se dibujan los accesos a la Av. España? (Sí en Explorar y Aprende; no en las preguntas.) */
+  accesses?: boolean
 }
 
 /** Letrero en el borde para una portada que quedó fuera de la pantalla. */
@@ -55,10 +57,10 @@ export interface OverlayLayout {
   /** Dónde quedó cada nombre de calle (sirve para tocar los espacios en blanco). */
   nameBoxes: { streetId: string; box: Box }[]
   edgeChips: EdgeChip[]
-  /** Dónde quedó el nombre de cada portada (para las pruebas). */
-  entryBoxes: { entryId: string; box: Box }[]
-  /** Dónde quedó la marca de cada portada que se ve (para las pruebas). */
-  portalMarks: { entryId: string; at: Pt; r: number }[]
+  /** Dónde quedó el nombre de cada portada y de cada acceso (para las pruebas). */
+  entryBoxes: { entryId: string; box: Box; kind: 'portal' | 'access' }[]
+  /** Dónde quedó la marca de cada portada y de cada acceso que se ve (para las pruebas). */
+  portalMarks: { entryId: string; at: Pt; r: number; kind: 'portal' | 'access' }[]
   /** Lo que los nombres de afuera (estadio, coliseo…) no pueden tapar: portadas, letreros y botones. */
   keepClear: readonly Box[]
 }
@@ -190,7 +192,7 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
   const oval = model.ovalExtent.map(S)
   const onOval = (box: Box) => boxPoints(box).some((p) => pointInPolygon(p, oval))
   const fitsFree = (box: Box) => boxPoints(box).every((p) => inside(p, o.free, 2) && inView(p, 2))
-  const markR = portalMarkRadius(model, view)
+  const markR = portalMarkRadius(model, view, o.accesses !== false)
   const marks = portalsOf(model).map((p) => ({ p, at: S(p.at) }))
   const allMarkBoxes = marks.map((m) => markBox({ mark: m.at, markR }))
   const shown = marks.map((m) => inside(m.at, o.free, 2) && inView(m.at, 2))
@@ -198,7 +200,17 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
   marks.forEach((m, i) => {
     if (!shown[i]) return
     for (const occ of [occupied, textsOnly, hard]) occ.add(allMarkBoxes[i])
-    portalMarks.push({ entryId: m.p.id, at: m.at, r: markR })
+    portalMarks.push({ entryId: m.p.id, at: m.at, r: markR, kind: 'portal' })
+  })
+  // Las marcas de los accesos también se reservan desde ya (ningún nombre de portada las tapa).
+  const accessR = accessMarkRadius(model, view)
+  const accessMarks = o.accesses === false ? [] : visibleAccesses(model, view).map((p) => ({ p, at: S(p.at) }))
+  const accessBoxes = accessMarks.map((m) => markBox({ mark: m.at, markR: accessR }))
+  const accessShown = accessMarks.map((m) => inside(m.at, o.free, 2) && inView(m.at, 2))
+  accessMarks.forEach((m, i) => {
+    if (!accessShown[i]) return
+    for (const occ of [occupied, textsOnly, hard]) occ.add(accessBoxes[i])
+    portalMarks.push({ entryId: m.p.id, at: m.at, r: accessR, kind: 'access' })
   })
   const needChip: { id: string; name: string; at: Pt }[] = []
   marks.forEach((m, i) => {
@@ -209,11 +221,11 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
       return
     }
     // El nombre se aleja por la avenida hasta no chocar; si no cabe, prueba el nombre corto.
-    const avoid = [...hard.list(), ...allMarkBoxes]
+    const avoid = [...hard.list(), ...allMarkBoxes, ...accessBoxes]
     const shortName = m.p.name.replace(/^(Av|Jr)\.\s*/, '')
     let spot: PortalSpot | null = null
     for (const name of shortName !== m.p.name ? [m.p.name, shortName] : [m.p.name]) {
-      const s = placePortal(model, view, m.p, name, oval, avoid)
+      const s = placePortal(model, view, m.p, name, oval, avoid, o.accesses !== false)
       if (!s.crowded && fitsFree(s.label)) {
         spot = s
         break
@@ -225,7 +237,7 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
       return
     }
     for (const occ of [occupied, textsOnly, hard]) occ.add(spot.label)
-    entryBoxes.push({ entryId: spot.id, box: spot.label })
+    entryBoxes.push({ entryId: spot.id, box: spot.label, kind: 'portal' })
     const dim = focus && !focus.has(spot.id)
     const strong = focus?.has(spot.id)
     const { cx, cy } = spot.label
@@ -244,11 +256,49 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
       </text>,
     )
   })
+  // ── Accesos a la Av. España: marca chica y nombre más chico; ceden el lugar a las portadas ──
+  // (Si su nombre no cabe, no se escribe: los accesos no llevan letreros en el borde.)
+  accessMarks.forEach((m, i) => {
+    if (!accessShown[i]) return
+    const avoid = [...hard.list(), ...allMarkBoxes, ...accessBoxes]
+    const shortName = m.p.name.replace(/^(Av|Jr)\.\s*/, '')
+    let spot: PortalSpot | null = null
+    for (const name of [m.p.name, shortName]) {
+      const s = placePortal(model, view, m.p, name, oval, avoid)
+      if (!s.crowded && fitsFree(s.label)) {
+        spot = s
+        break
+      }
+    }
+    if (!spot) return
+    for (const occ of [occupied, textsOnly, hard]) occ.add(spot.label)
+    entryBoxes.push({ entryId: spot.id, box: spot.label, kind: 'access' })
+    const strong = focus?.has(spot.id)
+    const { cx, cy } = spot.label
+    const { font, lines } = spot
+    portalNodes.push(
+      <text
+        key={`entrada-nombre-${spot.id}`} x={cx} y={cy - ((lines.length - 1) / 2) * font * 1.15}
+        textAnchor="middle" dominantBaseline="central"
+        fontFamily={FONT} fontSize={font} fontWeight={strong ? 800 : 600}
+        fill={strong ? MAP_STYLE.text : MAP_STYLE.accessText} stroke={MAP_STYLE.background} strokeWidth={3} paintOrder="stroke"
+        opacity={focus && !strong ? 0.5 : 1}
+      >
+        {lines.map((t, k) => (
+          <tspan key={k} x={cx} dy={k ? font * 1.15 : 0}>{t}</tspan>
+        ))}
+      </text>,
+    )
+  })
   marks.forEach((m, i) => {
     if (!shown[i]) return
     portalNodes.push(
       <PortalMark key={`portada-${m.p.id}`} at={m.at} r={markR} strong={focus?.has(m.p.id)} dim={focus && !focus.has(m.p.id)} />,
     )
+  })
+  accessMarks.forEach((m, i) => {
+    if (!accessShown[i]) return
+    portalNodes.push(<AccessMark key={`acceso-${m.p.id}`} at={m.at} r={accessR} strong={focus?.has(m.p.id)} dim={focus && !focus.has(m.p.id)} />)
   })
   for (const c of needChip) {
     const shortName = c.name.replace(/^(Av|Jr)\.\s*/, '')
@@ -670,6 +720,20 @@ function angleOff(x: number, y: number, dir: Pt): number {
 export function portalArchPath(r: number): string {
   const [w, base, spring] = [r * 0.46, r * 0.58, r * 0.02]
   return `M${-w} ${base} V${spring} A${w} ${w} 0 0 1 ${w} ${spring} V${base} M${-r * 0.7} ${base} H${r * 0.7}`
+}
+
+/**
+ * Marca de un acceso a la Av. España: más chica que la portada y sin arco (no es una
+ * puerta del óvalo): un círculo del color de la muralla con un punto ocre.
+ */
+function AccessMark({ at, r, strong, dim }: { at: Pt; r: number; strong?: boolean; dim?: boolean }) {
+  return (
+    <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`} opacity={dim ? 0.45 : 1}>
+      {strong && <circle r={r * 1.6} fill={MAP_STYLE.highlight} stroke={MAP_STYLE.highlightEdge} strokeWidth={1.5} />}
+      <circle r={r} fill={MAP_STYLE.portal} stroke="#ffffff" strokeWidth={1.3} />
+      <circle r={r * 0.38} fill={MAP_STYLE.portalArch} />
+    </g>
+  )
 }
 
 /** Marca de una portada sobre la Av. España. */

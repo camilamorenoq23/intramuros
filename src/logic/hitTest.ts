@@ -9,7 +9,7 @@ import { pointInPolygon } from './blocks.ts'
 // - íconos y calles: un círculo / una franja de 44 px (22 px a cada lado);
 // - esquinas: hasta 44 px, pero si de lejos las calles están muy juntas, la zona
 //   se achica para no tapar las calles (nunca menos de 20 px); al acercar, vuelve a 44 px.
-// Prioridad: ícono > esquina > calle > entrada.
+// Prioridad: ícono > acceso a la Av. España (su marca) > esquina > calle > entrada.
 
 /** Medio tamaño mínimo de una zona táctil (44 px de ancho en total). */
 export const TOUCH_RADIUS = 22
@@ -35,6 +35,11 @@ export function pickTarget(model: CityMapModel, view: MapView, at: Pt, options: 
     if (best) return { kind: 'landmark', id: best.id }
   }
 
+  // La marca de un acceso (pequeña, sobre la Av. España) gana a la esquina que tenga al lado.
+  for (const a of model.accesses) {
+    if (dist(S(a.from), at) <= 12) return { kind: 'access', id: a.id }
+  }
+
   // Largo en pantalla de la cuadra más corta que llega a cada esquina.
   const shortest = new Map<string, number>()
   for (const c of model.labelCandidates) {
@@ -48,6 +53,11 @@ export function pickTarget(model: CityMapModel, view: MapView, at: Pt, options: 
     if (d <= radius && (!corner || d < corner.d)) corner = { id: c.id, d }
   }
   if (corner) return { kind: 'corner', id: corner.id }
+
+  // El tramo de afuera de un acceso (la avenida que se aleja).
+  for (const a of model.accesses) {
+    if (distToSegment(at, S(a.from), S(a.to)) <= TOUCH_RADIUS * 0.7) return { kind: 'access', id: a.id }
+  }
 
   let street: { id: string; d: number } | null = null
   for (const c of model.labelCandidates) {

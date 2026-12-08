@@ -56,7 +56,7 @@ export function overviewView(
   sheetIndex: number,
   perspective?: PerspectiveId,
 ): MapView {
-  const entry = perspective?.startsWith('entry:') ? model.entries.find((e) => `entry:${e.id}` === perspective) : undefined
+  const entry = perspective?.startsWith('entry:') ? [...model.entries, ...model.accesses].find((e) => `entry:${e.id}` === perspective) : undefined
   const sheetHeight = wide ? 0 : sheetSnaps(H)[Math.min(sheetIndex, 1)]
   return fitWithPortals(model, rotationDeg, W, H, paddingFor(wide, H, sheetIndex), reservedFor(wide, W, H, sheetHeight), entry ? [entry.to] : [])
 }

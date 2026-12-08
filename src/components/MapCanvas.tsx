@@ -63,6 +63,8 @@ interface MapCanvasProps {
   onlyNames?: ReadonlySet<string>
   /** Portadas que se resaltan (las demás se atenúan): las que menciona la pregunta. */
   portalFocus?: ReadonlySet<string>
+  /** ¿Se dibujan los accesos a la Av. España? (Por defecto, sí.) */
+  accesses?: boolean
   /** Más cosas resaltadas además de la selección (las respuestas de las preguntas). */
   highlights?: MapTarget[]
   /**
@@ -104,8 +106,9 @@ function MapCanvas(props: MapCanvasProps) {
         selectedCorner: selection?.kind === 'corner' ? model.corners.find((c) => c.id === selection.id)?.at : undefined,
         onlyNames: props.onlyNames,
         portalFocus: props.portalFocus,
+        accesses: props.accesses !== false,
       }),
-    [model, view, streets, reserved, free, ghost, revealed, layers.names, layers.arrows, layers.places, selection, props.onlyNames, props.portalFocus],
+    [model, view, streets, reserved, free, ghost, revealed, layers.names, layers.arrows, layers.places, selection, props.onlyNames, props.portalFocus, props.accesses],
   )
   const contextText = useMemo(() => (layers.context ? contextLabels(model, view, overlay.keepClear) : null), [model, view, layers.context, overlay.keepClear])
 

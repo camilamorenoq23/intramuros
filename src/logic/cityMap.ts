@@ -8,6 +8,7 @@ import type {
   MapArea,
   LandmarkBuilding,
   MapLine,
+  RingAccess,
   Segment,
   SegmentFlow,
   Street,
@@ -115,6 +116,11 @@ export interface EntryShape {
   to: Pt
 }
 
+/** Acceso a la Av. España (no es portada): dónde la toca y hacia dónde se aleja. */
+export interface AccessShape extends EntryShape {
+  flow: RingAccess['flow']
+}
+
 /** Tramo donde puede ir el nombre de una calle (una cuadra o un arco del anillo). */
 export interface LabelCandidate {
   streetId: string
@@ -137,6 +143,8 @@ export interface CityMapModel {
   /** Berma central de la Av. España: entre la calzada exterior y la interior. */
   median: { outer: Pt[]; inner: Pt[] } | null
   entries: EntryShape[]
+  /** Accesos a la Av. España (Fase 4, Paso 2): vías que llegan a ella sin seguir al centro. */
+  accesses: AccessShape[]
   landmarks: LandmarkSpot[]
   corners: CornerSpot[]
   /** Una línea por cuadra (también las del anillo, por el medio de la avenida). */
@@ -161,6 +169,7 @@ export interface CityMapInput {
   segments: Segment[]
   landmarks: Landmark[]
   entries: EntryPoint[]
+  accesses?: RingAccess[]
   areas: MapArea[]
   footways: MapLine[]
   carriageways: MapLine[]
@@ -318,6 +327,14 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
     to: toPlan({ lat: e.outerLat, lon: e.outerLon }),
   }))
 
+  const accesses: AccessShape[] = (data.accesses ?? []).map((a) => ({
+    id: a.id,
+    name: a.name,
+    from: toPlan(a),
+    to: toPlan({ lat: a.outerLat, lon: a.outerLon }),
+    flow: a.flow,
+  }))
+
   // ── Dónde pueden ir los nombres ────────────────────────────────
   const labelCandidates: LabelCandidate[] = []
   for (const s of data.segments) {
@@ -356,7 +373,7 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
     .map((a) => ({ id: a.id, name: a.name!, at: centroid(a.points.slice(0, -1)) }))
 
   const ovalExtent = ringOuter?.points ?? [...node.values()]
-  const extent = [...ovalExtent, ...node.values(), ...entries.map((e) => e.to)]
+  const extent = [...ovalExtent, ...node.values(), ...entries.map((e) => e.to), ...accesses.map((a) => a.to)]
 
   return {
     blocks,
@@ -367,6 +384,7 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
     splitSegmentIds,
     median: ringInner && ringOuter ? { outer: ringOuter.points, inner: ringInner.points } : null,
     entries,
+    accesses,
     landmarks,
     corners: data.intersections.map((n) => ({ id: n.id, at: node.get(n.id)!, streetIds: n.streets })),
     labelCandidates,

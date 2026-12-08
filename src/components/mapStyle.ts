@@ -18,6 +18,8 @@ export const MAP_STYLE = {
   arrow: '#22180f',
   text: '#22180f',
   entryText: '#3a2a1e',
+  /** Nombres de los accesos a la Av. España: más suaves que los de las portadas. */
+  accessText: '#6b5a4a',
   /** Marca de las portadas (entradas): el color de la muralla. */
   portal: '#4a3426',
   /** Arco dibujado dentro de la marca de la portada (ocre). */

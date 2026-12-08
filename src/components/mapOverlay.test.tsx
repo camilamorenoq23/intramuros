@@ -5,21 +5,29 @@ import { ALL_PLACES_SCALE, buildCityMap, pointInPolygon, type Pt } from '../logi
 import { freeFor, overviewView, reservedFor, sheetSnaps } from '../logic/exploreLayout.ts'
 import { toScreen, type MapView } from '../logic/mapView.ts'
 import { perspectiveRotation, type PerspectiveId } from '../logic/perspective.ts'
-import { portalsOf } from '../logic/portals.ts'
+import { accessesOf, portalsOf } from '../logic/portals.ts'
 import { quizMapView, quizReserved } from '../logic/quizMap.ts'
 import { boxesOverlap, rectToBox, type Box, type ScreenRect } from '../logic/screenBox.ts'
 import { layoutOverlay } from './mapOverlay.tsx'
 
-// Pruebas de las portadas (las 8 entradas): para las 10 perspectivas, en el celular y
-// en la compu, cada portada o letrero queda del lado correcto, ninguno se encima con
-// otro, ninguno cae dentro del óvalo y ninguno tapa botones. Se usan las mismas cuentas
-// que las pantallas (src/logic/exploreLayout.ts y src/logic/quizMap.ts).
+// Pruebas de las portadas (las 8 entradas) y de los accesos a la Av. España: para todas
+// las perspectivas (Norte arriba, las 8 entradas, los 6 accesos y un giro libre), en el
+// celular y en la compu, cada marca, nombre o letrero queda del lado correcto, ninguno se
+// encima con otro, ninguno cae dentro del óvalo y ninguno tapa botones. Se usan las mismas
+// cuentas que las pantallas (src/logic/exploreLayout.ts y src/logic/quizMap.ts).
+// En los mapas de las preguntas no se dibujan los accesos (solo las 8 portadas).
 
 const model = buildCityMap({ ...data, areas: data.mapAreas })
 const FREE_ROTATION = 200 // un giro libre cualquiera
-const PERSPECTIVES: PerspectiveId[] = ['north', ...data.entries.map((e) => `entry:${e.id}` as PerspectiveId), 'free']
+const PERSPECTIVES: PerspectiveId[] = [
+  'north',
+  ...data.entries.map((e) => `entry:${e.id}` as PerspectiveId),
+  ...data.accesses.map((a) => `entry:${a.id}` as PerspectiveId),
+  'free',
+]
 const rotationOf = (p: PerspectiveId) => perspectiveRotation(p, model, FREE_ROTATION)
-const ALL = data.entries.map((e) => e.id).sort()
+const PORTALS = data.entries.map((e) => e.id).sort()
+const WITH_ACCESSES = [...PORTALS, ...data.accesses.map((a) => a.id)].sort()
 
 /** Lo que dibuja la capa, aplanado (para buscar los nombres de las entradas). */
 function elements(node: ReactNode, out: ReactElement[] = []): ReactElement[] {
@@ -54,18 +62,25 @@ interface Case {
   view: MapView
   free: ScreenRect
   reserved: ScreenRect[]
-  /** ¿Tienen que verse las 8 con su nombre junto a la portada (sin letreros del borde)? */
+  /** ¿Tienen que verse todas con su nombre junto a la marca (sin letreros del borde)? */
   all8Labels: boolean
+  /** ¿El mapa muestra los accesos a la Av. España? (Explorar sí; las preguntas no.) */
+  accesses: boolean
+  /**
+   * ¿Tienen que estar los nombres de TODOS los accesos? (En 390 y 1280 px, sí. En un celular
+   * chico, un acceso puede ir sin nombre o sin marca si no cabe sin achicar mucho el óvalo.)
+   */
+  allAccesses?: boolean
 }
 
-function check({ name, view, free, reserved, all8Labels }: Case) {
+function check({ name, view, free, reserved, all8Labels, accesses, allAccesses = true }: Case) {
   const layout = layoutOverlay(model, view, {
-    streets: data.streets, reserved, free, names: true, arrows: true, places: true, ghost: false, revealed: new Set(),
+    streets: data.streets, reserved, free, names: true, arrows: true, places: true, ghost: false, revealed: new Set(), accesses,
   })
   const S = (p: Pt) => toScreen(view, p)
   const oval = model.ovalExtent.map(S)
   const ovalCenter = oval.reduce((m, p) => ({ x: m.x + p.x / oval.length, y: m.y + p.y / oval.length }), { x: 0, y: 0 })
-  const portals = new Map(portalsOf(model).map((p) => [p.id, p]))
+  const portals = new Map([...portalsOf(model), ...accessesOf(model)].map((p) => [p.id, p]))
   const labels = layout.entryBoxes
   const chips = layout.edgeChips
   const marks = new Map(layout.portalMarks.map((m) => [m.entryId, m]))
@@ -77,7 +92,9 @@ function check({ name, view, free, reserved, all8Labels }: Case) {
   const seen = [...labels.map((l) => l.entryId), ...chips.map((c) => c.entryId)].sort()
   expect(new Set(seen).size, `${name}: una entrada aparece dos veces`).toBe(seen.length)
   if (all8Labels) {
-    expect(labels.map((l) => l.entryId).sort(), `${name}: faltan nombres · letreros: ${chips.map((c) => c.entryId).join(', ')}`).toEqual(ALL)
+    const expected = accesses && allAccesses ? WITH_ACCESSES : PORTALS
+    const got = labels.map((l) => l.entryId).filter((id) => expected.includes(id)).sort()
+    expect(got, `${name}: faltan los nombres de ${expected.filter((id) => !got.includes(id)).join(', ')} · letreros: ${chips.map((c) => c.entryId).join(', ')}`).toEqual(expected)
     expect(chips, `${name}: no debe haber letreros en el borde`).toEqual([])
   } else {
     // Toda portada que se ve tiene su nombre (o, si no cupo, su letrero en el borde)…
@@ -97,8 +114,10 @@ function check({ name, view, free, reserved, all8Labels }: Case) {
     const p = portals.get(l.entryId)!
     const dir = { x: S({ x: p.at.x + p.dir.x, y: p.at.y + p.dir.y }).x - m!.at.x, y: S({ x: p.at.x + p.dir.x, y: p.at.y + p.dir.y }).y - m!.at.y }
     const toLabel = { x: l.box.cx - m!.at.x, y: l.box.cy - m!.at.y }
-    // El nombre está en la línea de su avenida, hacia afuera…
-    expect(angleBetween(toLabel, dir), `${name}: el nombre de ${l.entryId} no sigue su avenida hacia afuera`).toBeLessThan(3)
+    // El nombre está en la línea de su avenida, hacia afuera (el de un acceso puede correrse
+    // un poco hacia un costado si la línea está ocupada)…
+    const maxOff = l.kind === 'access' ? 36 : 3
+    expect(angleBetween(toLabel, dir), `${name}: el nombre de ${l.entryId} no sigue su avenida hacia afuera`).toBeLessThan(maxOff)
     // …y del mismo lado del óvalo que su portada.
     const out = { x: m!.at.x - ovalCenter.x, y: m!.at.y - ovalCenter.y }
     expect(out.x * (l.box.cx - ovalCenter.x) + out.y * (l.box.cy - ovalCenter.y), `${name}: ${l.entryId} del otro lado`).toBeGreaterThan(0)
@@ -122,26 +141,27 @@ function check({ name, view, free, reserved, all8Labels }: Case) {
   }
   const all = [
     ...boxes,
-    ...[...marks.values()].map((m) => ({ id: `portada ${m.entryId}`, box: { cx: m.at.x, cy: m.at.y, hw: m.r, hh: m.r, angle: 0 } })),
+    ...[...marks.values()].map((m) => ({ id: `${m.kind === 'access' ? 'acceso' : 'portada'} ${m.entryId}`, box: { cx: m.at.x, cy: m.at.y, hw: m.r, hh: m.r, angle: 0 } })),
   ]
   all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect(boxesOverlap(a.box, b.box), `${name}: ${a.id} y ${b.id} se enciman`).toBe(false)))
 }
 
 // ── Explorar ───────────────────────────────────────────────────────
 const EXPLORE = [
-  { name: 'celular 390, panel cerrado', W: 390, H: 790, wide: false, sheetIndex: 0 },
-  { name: 'celular 390, panel a la mitad', W: 390, H: 790, wide: false, sheetIndex: 1 },
-  { name: 'celular chico 360', W: 360, H: 590, wide: false, sheetIndex: 0 },
-  { name: 'compu 1280', W: 1280, H: 750, wide: true, sheetIndex: 0 },
+  { name: 'celular 390, panel cerrado', W: 390, H: 790, wide: false, sheetIndex: 0, allAccesses: true },
+  // (Con el panel a medio abrir el mapa es una franja: un acceso puede quedar sin nombre si no cabe.)
+  { name: 'celular 390, panel a la mitad', W: 390, H: 790, wide: false, sheetIndex: 1, allAccesses: false },
+  { name: 'celular chico 360', W: 360, H: 590, wide: false, sheetIndex: 0, allAccesses: false },
+  { name: 'compu 1280', W: 1280, H: 750, wide: true, sheetIndex: 0, allAccesses: true },
 ]
 
 describe('Portadas en Explorar (mapa completo)', () => {
   for (const sc of EXPLORE) {
-    it(`${sc.name}: las 8 con su nombre, en las 10 perspectivas`, () => {
+    it(`${sc.name}: las 8 portadas y los 6 accesos con su nombre, en todas las perspectivas`, () => {
       const sheet = sc.wide ? 0 : sheetSnaps(sc.H)[sc.sheetIndex]
       for (const p of PERSPECTIVES) {
         const view = overviewView(model, sc.wide, sc.W, sc.H, rotationOf(p), sc.sheetIndex, p)
-        check({ name: `${sc.name} · ${p}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet), all8Labels: true })
+        check({ name: `${sc.name} · ${p}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet), all8Labels: true, accesses: true, allAccesses: sc.allAccesses })
       }
     })
   }
@@ -159,7 +179,7 @@ describe('Portadas en Explorar con zoom: los letreros del borde van en la direcc
           for (const zoom of [1.6, 2.2]) {
             const at = model.landmarks.find((l) => l.id === id)!.at
             const view: MapView = { ...base, center: at, scale: Math.min(base.scale * zoom, ALL_PLACES_SCALE * 0.99) }
-            check({ name: `${sc.name} · ${p} · ${id} ×${zoom}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet), all8Labels: false })
+            check({ name: `${sc.name} · ${p} · ${id} ×${zoom}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet), all8Labels: false, accesses: true })
           }
         }
       }
@@ -180,7 +200,7 @@ describe('Portadas en los mapas de las preguntas', () => {
     it(`${sc.name}: las 8 se ven con su nombre, sin letreros del borde`, () => {
       for (const p of PERSPECTIVES) {
         const view = quizMapView(model, rotationOf(p), sc.W, sc.H)
-        check({ name: `${sc.name} · ${p}`, view, free: { x: 0, y: 0, width: sc.W, height: sc.H }, reserved: quizReserved(sc.W, sc.H), all8Labels: true })
+        check({ name: `${sc.name} · ${p}`, view, free: { x: 0, y: 0, width: sc.W, height: sc.H }, reserved: quizReserved(sc.W, sc.H), all8Labels: true, accesses: false })
       }
     })
   }

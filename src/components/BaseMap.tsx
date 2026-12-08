@@ -176,6 +176,11 @@ export const Highlight = memo(function Highlight({ model, target, scale }: Highl
       </g>
     )
   }
+  if (target.kind === 'access') {
+    // El acceso: el tramo de la vía que se aleja de la Av. España.
+    const a = model.accesses.find((x) => x.id === target.id)
+    return a ? glow('acceso', d([a.from, a.to]), Math.max(WIDTHS.street * 0.5, px(5))) : null
+  }
   const e = model.entries.find((x) => x.id === target.id)
   return e ? glow('entrada', d([e.from, e.to]), Math.max(WIDTHS.entry * 0.5, px(5))) : null
 })

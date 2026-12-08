@@ -20,11 +20,13 @@ export function Popover({ onClose, className = '', children }: { onClose: () => 
 interface PerspectiveMenuProps {
   value: PerspectiveId
   entries: EntryPoint[]
+  /** Accesos a la Av. España: van en un grupo aparte, después de las portadas. */
+  accesses?: { id: string; name: string }[]
   onPick: (id: PerspectiveId) => void
   onClose: () => void
 }
 
-export function PerspectiveMenu({ value, entries, onPick, onClose }: PerspectiveMenuProps) {
+export function PerspectiveMenu({ value, entries, accesses = [], onPick, onClose }: PerspectiveMenuProps) {
   const option = (id: PerspectiveId, label: string, hint?: string) => (
     <button
       key={id} type="button" role="menuitemradio" aria-checked={value === id}
@@ -44,8 +46,15 @@ export function PerspectiveMenu({ value, entries, onPick, onClose }: Perspective
     <Popover onClose={onClose} className="left-2 top-14 max-h-[70vh] w-64 overflow-y-auto">
       <div role="menu" aria-label="Perspectiva">
         {option('north', 'Norte arriba', 'como los mapas del celular')}
-        <p className="px-3 pb-1 pt-3 text-[13px] font-bold text-muted">Entrar por…</p>
+        <p className="px-3 pb-1 pt-3 text-[13px] font-bold text-muted">Entrar por una portada</p>
         {entries.map((e) => option(`entry:${e.id}`, e.name))}
+        {accesses.length > 0 && (
+          <>
+            <p className="px-3 pb-0.5 pt-3 text-[13px] font-bold text-muted">Llegar por un acceso a la Av. España</p>
+            <p className="px-3 pb-1 text-[11px] leading-snug text-muted">Vías que llegan a la Av. España sin seguir hacia el centro.</p>
+            {accesses.map((a) => option(`entry:${a.id}`, a.name))}
+          </>
+        )}
         {/* El giro libre no se elige de la lista: se hace con los dedos o con "Girar". */}
         <p className={`mx-1 mt-2 rounded-btn px-2 py-2 text-xs ${value === 'free' ? 'bg-wall font-semibold text-on-wall' : 'bg-ground text-muted'}`}>
           <span className="font-semibold">Giro libre:</span> gira el mapa con dos dedos (en la compu, con el control "Girar").

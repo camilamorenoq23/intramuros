@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react'
 import type { CityMapModel } from '../logic/cityMap.ts'
+import { accessInfo } from '../logic/accesses.ts'
 import { cornerInfo, cornerName, landmarkInfo, streetInfo, type ExploreData, type MapTarget } from '../logic/explore.ts'
 import { entryOrientation, type PerspectiveId } from '../logic/perspective.ts'
 import { CATEGORY_LABELS } from './categories.ts'
 import { glyphFor } from './glyphs.ts'
 import { GlyphBadge } from './mapIcons.tsx'
+import { ArchMark } from './identity/IdentityParts.tsx'
+import { MAP_STYLE } from './mapStyle.ts'
 import MapLegend from './MapLegend.tsx'
 
 // Contenido del panel de "Explorar": lo que se sabe de lo que tocaste.
@@ -40,8 +43,12 @@ export function PanelHeader({ selection, data, onClose }: { selection: MapTarget
     icon = <CornerBadge size={30} />
   } else if (selection?.kind === 'entry') {
     title = data.entries.find((x) => x.id === selection.id)?.name ?? selection.id
-    subtitle = 'Entrada al óvalo'
+    subtitle = 'Portada: entrada al óvalo'
     icon = <EntryBadge size={30} />
+  } else if (selection?.kind === 'access') {
+    title = data.accesses?.find((x) => x.id === selection.id)?.name ?? selection.id
+    subtitle = 'Acceso a la Av. España'
+    icon = <AccessBadge size={30} />
   }
   return (
     <div className="flex h-10 items-center gap-2.5">
@@ -71,6 +78,9 @@ export function PanelBody({ selection, data, model, perspective, onSelect, onEnt
       {selection?.kind === 'corner' && <CornerDetails id={selection.id} data={data} model={model} onSelect={onSelect} />}
       {selection?.kind === 'entry' && (
         <EntryDetails id={selection.id} data={data} model={model} perspective={perspective} onSelect={onSelect} onEnter={onEnter} />
+      )}
+      {selection?.kind === 'access' && (
+        <AccessDetails id={selection.id} data={data} model={model} perspective={perspective} onSelect={onSelect} onEnter={onEnter} />
       )}
       <MapLegend landmarks={data.landmarks} />
     </div>
@@ -254,13 +264,44 @@ function EntryDetails(props: Omit<PanelProps, 'selection'> & { id: string }) {
   )
 }
 
+function AccessDetails(props: Omit<PanelProps, 'selection'> & { id: string }) {
+  const { id, data, model, perspective, onSelect, onEnter } = props
+  const info = data.accesses ? accessInfo(id, { ...data, accesses: data.accesses }, model) : null
+  if (!info) return null
+  const active = perspective === `entry:${id}`
+  return (
+    <>
+      <section className="space-y-1.5 text-[15px] leading-relaxed text-ink">
+        {info.sentences.map((s) => <p key={s}>{s}</p>)}
+      </section>
+      {!active && (
+        <button type="button" onClick={() => onEnter(id)} className="btn-wall min-h-[44px] rounded-btn px-4 py-2 font-bold">
+          Mirar el mapa llegando por aquí
+        </button>
+      )}
+      <section>
+        <Heading>Calles más cercanas</Heading>
+        <div className="flex flex-wrap gap-1.5">
+          {info.nearest.map((n) => <Chip key={n.streetId} onClick={() => onSelect({ kind: 'street', id: n.streetId })}>{n.name}</Chip>)}
+          {info.portal && (
+            <Chip onClick={() => onSelect({ kind: 'entry', id: info.portal!.id })}>
+              <EntryBadge />
+              Portada {info.portal.name}
+            </Chip>
+          )}
+        </div>
+      </section>
+    </>
+  )
+}
+
 // ── Pequeños íconos para el panel ─────────────────────────────────
 function StreetBadge() {
   return (
     <svg viewBox="0 0 30 30" className="h-[30px] w-[30px] shrink-0" aria-hidden="true">
-      <circle cx={15} cy={15} r={14} fill="#a32f2a" />
-      <path d="M 4 19 L 26 11" stroke="#fdfaf3" strokeWidth={6} />
-      <path d="M 12 16 L 19 13.5" stroke="#1d1d1f" strokeWidth={1.6} />
+      <circle cx={15} cy={15} r={14} fill={MAP_STYLE.block} />
+      <path d="M 4 19 L 26 11" stroke={MAP_STYLE.street} strokeWidth={6} />
+      <path d="M 12 16 L 19 13.5" stroke={MAP_STYLE.arrow} strokeWidth={1.6} />
     </svg>
   )
 }
@@ -268,16 +309,23 @@ function StreetBadge() {
 function CornerBadge({ size = 20 }: { size?: number }) {
   return (
     <svg viewBox="0 0 20 20" width={size} height={size} className="shrink-0" aria-hidden="true">
-      <path d="M 10 1 V 19 M 1 10 H 19" stroke="#1f2d4d" strokeWidth={3.5} />
-      <circle cx={10} cy={10} r={4} fill="#ffc93c" stroke="#1f2d4d" strokeWidth={1.5} />
+      <path d="M 10 1 V 19 M 1 10 H 19" stroke={MAP_STYLE.portal} strokeWidth={3.5} />
+      <circle cx={10} cy={10} r={4} fill={MAP_STYLE.highlight} stroke={MAP_STYLE.portal} strokeWidth={1.5} />
     </svg>
   )
 }
 
+/** Portada: el arco, como en el mapa. */
 function EntryBadge({ size = 20 }: { size?: number }) {
+  return <ArchMark size={size} fill={MAP_STYLE.portal} arch={MAP_STYLE.portalArch} />
+}
+
+/** Acceso a la Av. España: la marca chica del mapa (círculo con un punto). */
+function AccessBadge({ size = 20 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 20 20" width={size} height={size} className="shrink-0" aria-hidden="true">
-      <path d="M 10 19 V 4 M 5 9 L 10 3 L 15 9" fill="none" stroke="#1f2d4d" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox="-10 -10 20 20" width={size} height={size} className="shrink-0" aria-hidden="true">
+      <circle r={7.5} fill={MAP_STYLE.portal} stroke="#ffffff" strokeWidth={1.5} />
+      <circle r={2.8} fill={MAP_STYLE.portalArch} />
     </svg>
   )
 }

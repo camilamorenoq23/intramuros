@@ -17,7 +17,7 @@ const model = buildCityMap({ ...data, areas: data.mapAreas, buildings: data.land
 const ctx: QuizContext = { data, model }
 
 /** Dirección de Explorar para ver algo de una pregunta ("#explorar/calle/pizarro"). */
-const EXPLORE_KIND: Partial<Record<MapTarget['kind'], string>> = { street: 'calle', landmark: 'lugar', corner: 'esquina', entry: 'entrada' }
+const EXPLORE_KIND: Partial<Record<MapTarget['kind'], string>> = { street: 'calle', landmark: 'lugar', corner: 'esquina', entry: 'entrada', access: 'acceso' }
 function exploreLinkFor(q: Question): string {
   const t = q.reveal.find((x) => EXPLORE_KIND[x.kind])
   return t ? `explorar/${EXPLORE_KIND[t.kind]}/${t.id}` : 'explorar'

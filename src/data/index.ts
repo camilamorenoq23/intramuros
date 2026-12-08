@@ -6,6 +6,7 @@ export { intersections } from './intersections.ts'
 export { segments } from './segments.ts'
 export { landmarks } from './landmarks.ts'
 export { entries } from './entries.ts'
+export { accesses } from './accesses.ts'
 export { doubts } from './doubts.ts'
 export {
   ringShape,

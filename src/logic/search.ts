@@ -46,6 +46,7 @@ export function buildSearchIndex(data: ExploreData, categoryLabel: (category: st
     ...data.streets.map((s) => item({ kind: 'street', id: s.id }, s.name, s.kind === 'pedestrian' ? 'Calle (en parte peatonal)' : 'Calle', expand(s.name))),
     ...data.landmarks.map((l) => item({ kind: 'landmark', id: l.id }, l.name, categoryLabel(l.category))),
     ...data.entries.map((e) => item({ kind: 'entry', id: e.id }, e.name, 'Entrada al óvalo', expand(e.name))),
+    ...(data.accesses ?? []).map((a) => item({ kind: 'access', id: a.id }, a.name, 'Acceso a la Av. España', expand(a.name))),
     ...data.intersections.map((c) => item({ kind: 'corner', id: c.id }, cornerName(c.id, data), cornerDetail(c, data))),
   ]
 }

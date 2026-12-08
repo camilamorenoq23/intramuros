@@ -147,6 +147,28 @@ export interface EntryPoint {
 }
 
 /**
+ * Acceso a la Av. España (Fase 4, Paso 2): una vía de afuera que llega a la Av. España
+ * pero no sigue hacia el centro. No es una portada. Se genera desde OSM (osm-accesses.ts).
+ */
+export interface RingAccess extends LatLon {
+  id: string
+  name: string
+  kind: 'avenue' | 'jiron'
+  /** Punto real de la vía ~130 m afuera (para su dirección). */
+  outerLat: number
+  outerLon: number
+  /** 'arrive': solo llega a la Av. España; 'leave': solo sale de ella; 'twoway': las dos cosas. */
+  flow: 'arrive' | 'leave' | 'twoway'
+  /** Esquinas del anillo a cada lado del acceso, en el orden del óvalo. */
+  between: [string, string]
+  /** Si llega justo a una esquina del anillo, esa esquina. */
+  atCorner?: string
+  /** Vías de OSM que lo forman (para revisar). */
+  osmWays: number[]
+  source: Source
+}
+
+/**
  * Tipo de área con forma propia (Fase 2, para dibujar).
  * - square: plaza o plazuela (piso de plaza)
  * - park: parque o jardín público

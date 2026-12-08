@@ -55,12 +55,22 @@ interface ExploreScreenProps {
   onBack: () => void
 }
 
+/** ¿La perspectiva "entry:<id>" es un acceso a la Av. España (y no una de las 8 portadas)? */
+const isAccess = (id: string) => model.accesses.some((a) => a.id === id)
+/** Lo que se selecciona al elegir una perspectiva de entrada: la portada o el acceso. */
+const targetOfPerspective = (id: PerspectiveId): MapTarget | null =>
+  id.startsWith('entry:') ? { kind: isAccess(id.slice(6)) ? 'access' : 'entry', id: id.slice(6) } : null
+
 /** Puntos para encuadrar algo seleccionado. */
 function pointsOf(target: MapTarget): Pt[] {
   if (target.kind === 'street') return model.labelCandidates.filter((c) => c.streetId === target.id).flatMap((c) => c.points)
   if (target.kind === 'landmark') return [model.landmarks.find((l) => l.id === target.id)!.at]
   if (target.kind === 'corner') return [model.corners.find((c) => c.id === target.id)!.at]
   if (target.kind === 'block') return model.blocks.find((b) => b.id === target.id)!.points
+  if (target.kind === 'access') {
+    const a = model.accesses.find((x) => x.id === target.id)!
+    return [a.from, a.to]
+  }
   const e = model.entries.find((x) => x.id === target.id)!
   return [e.from, e.to]
 }
@@ -89,7 +99,7 @@ function targetView(target: MapTarget, rotationDeg: number, wide: boolean, W: nu
   const view =
     target.kind === 'street'
       ? fitView(pts, rotationDeg, W, H, pad)
-      : focusView(pts[0], target.kind === 'entry' ? 170 : 110, rotationDeg, W, H, pad)
+      : focusView(pts[0], target.kind === 'entry' || target.kind === 'access' ? 170 : 110, rotationDeg, W, H, pad)
   // En pantallas grandes no se acerca de más: se ve la manzana y sus vecinas.
   const limits = viewLimits(W, H)
   return clampView(view, { ...limits, maxScale: target.kind === 'street' ? limits.maxScale : 2 })
@@ -108,7 +118,7 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
   const [view, setView] = useState<MapView | null>(null)
   // Si se abre "entrando" por una avenida, el panel la explica en primera persona.
   const [selection, setSelection] = useState<MapTarget | null>(
-    () => initial.target ?? (startPerspective.startsWith('entry:') ? { kind: 'entry', id: startPerspective.slice(6) } : null),
+    () => initial.target ?? targetOfPerspective(startPerspective),
   )
   const [ghost, setGhost] = useState(initial.ghost ?? false)
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set())
@@ -206,11 +216,11 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
     settings.setPerspective(id)
     const rot = perspectiveRotation(id, model, settings.freeRotation)
     if (id.startsWith('entry:')) {
-      setSelection({ kind: 'entry', id: id.slice(6) })
+      setSelection(targetOfPerspective(id))
       if (!wide) setSheet(1)
       flyTo(overviewView(wide, W, H, rot, wide ? 0 : 1, id))
     } else {
-      if (selection?.kind === 'entry') setSelection(null)
+      if (selection?.kind === 'entry' || selection?.kind === 'access') setSelection(null)
       flyTo(overview(rot, wide ? 0 : sheet))
     }
   }
@@ -275,12 +285,12 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
           style={{ left: wide ? CARD_WIDTH + 28 : 8 }}
         >
           <span aria-hidden="true">🧭</span>
-          <span className="truncate">{perspectiveLabel(settings.perspective, data.entries)}</span>
+          <span className="truncate">{perspectiveLabel(settings.perspective, data.entries, data.accesses)}</span>
           <span aria-hidden="true" className="text-faint">▾</span>
         </button>
         {menu === 'perspective' && (
           <div className="absolute inset-0 z-30" style={{ left: wide ? CARD_WIDTH + 20 : 0 }}>
-            <PerspectiveMenu value={settings.perspective} entries={data.entries} onPick={choosePerspective} onClose={() => setMenu(null)} />
+            <PerspectiveMenu value={settings.perspective} entries={data.entries} accesses={data.accesses} onPick={choosePerspective} onClose={() => setMenu(null)} />
           </div>
         )}
 
@@ -335,7 +345,7 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
             <button type="button" onClick={() => rotateBy(-15)} aria-label="Girar a la izquierda" title="Girar a la izquierda" className="flex h-9 w-9 items-center justify-center rounded-full text-lg hover:bg-sand">⟲</button>
             <input
               type="range" min={0} max={359} step={1} aria-label="Giro del mapa"
-              aria-valuetext={rotationText(rotation, model, data.entries)} title={rotationText(rotation, model, data.entries)}
+              aria-valuetext={rotationText(rotation, model, [...data.entries, ...data.accesses])} title={rotationText(rotation, model, [...data.entries, ...data.accesses])}
               value={Math.round(normalizeDeg(rotation))}
               onChange={(e) => rotateBy(angleDelta(rotation, Number(e.target.value)))}
               className="w-32 accent-wall"

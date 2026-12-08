@@ -41,9 +41,11 @@ interface QuizMapProps {
   /** Qué se puede tocar; sin esto, tocar no hace nada. */
   accept?: 'corner' | 'street' | 'block'
   onTap?: (target: MapTarget, at: Pt) => void
+  /** ¿Se ven los accesos a la Av. España? (En las preguntas no; en las lecciones, sí.) */
+  accesses?: boolean
 }
 
-function QuizMap({ model, perspective, names, places, onlyNames, selection, highlights, missedAt, focusEntries, accept, onTap }: QuizMapProps) {
+function QuizMap({ model, perspective, names, places, onlyNames, selection, highlights, missedAt, focusEntries, accept, onTap, accesses = false }: QuizMapProps) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<MapCanvasApi>(null)
   const [view, setView] = useState<MapView | null>(null)
@@ -55,13 +57,13 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
     if (!el) return
     const measure = () => {
       const [w, h] = [el.clientWidth, el.clientHeight]
-      setView((v) => (v && v.width === w && v.height === h && v.rotationDeg === rotation ? v : quizMapView(model, rotation, w, h)))
+      setView((v) => (v && v.width === w && v.height === h && v.rotationDeg === rotation ? v : quizMapView(model, rotation, w, h, accesses)))
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [model, rotation])
+  }, [model, rotation, accesses])
 
   const W = view?.width ?? 0
   const H = view?.height ?? 0
@@ -99,14 +101,14 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
         <MapCanvas
           model={model} streets={data.streets} view={view} limits={limits}
           layers={{ names, arrows: true, places, buildings: true, context: true, traffic: false }}
-          ghost={false} revealed={NONE} onlyNames={only} highlights={highlights} portalFocus={focus}
+          ghost={false} revealed={NONE} onlyNames={only} highlights={highlights} portalFocus={focus} accesses={accesses}
           selection={selection} reserved={reserved} free={free} apiRef={canvas}
           pickTap={pickTap}
           onCommit={(next) => setView(next)}
           onTap={(t) => t && tapPoint.current && onTap?.(t, tapPoint.current)}
           onReveal={() => {}}
           onDoubleTap={() => {}}
-          onCompass={() => setView(quizMapView(model, rotation, W, H))}
+          onCompass={() => setView(quizMapView(model, rotation, W, H, accesses))}
         />
       )}
       {view && missedAt && (() => {
