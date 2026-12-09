@@ -603,7 +603,7 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
   const icons: ReactNode[] = landmarkSpots.map((l) => {
     const selected = l.id === o.selectedLandmarkId
     return (
-      <g key={`lugar-${l.id}`}>
+      <g key={`lugar-${l.id}`} data-lugar={l.id}>
         {selected && <circle cx={l.s.x} cy={l.s.y} r={iconRadius + 5} fill={MAP_STYLE.highlight} stroke={MAP_STYLE.highlightEdge} strokeWidth={1.5} />}
         <GlyphIcon glyph={glyphFor(l.id, l.category)} x={l.s.x} y={l.s.y} radius={selected ? iconRadius + 1.5 : iconRadius} />
       </g>

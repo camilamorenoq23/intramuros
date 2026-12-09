@@ -4,7 +4,7 @@ import type { CityMapModel, Pt } from '../logic/cityMap.ts'
 import type { MapTarget } from '../logic/explore.ts'
 import { pickTarget } from '../logic/hitTest.ts'
 import {
-  angleDelta, clampView, panBy, rotateAt, screenMatrix, worldMatrix, zoomAt, type MapView, type ViewLimits,
+  angleDelta, clampView, panBy, rotateAt, screenMatrix, toScreen, worldMatrix, zoomAt, type MapView, type ViewLimits,
 } from '../logic/mapView.ts'
 import { BaseShapes, Highlight } from './BaseMap.tsx'
 import { referenceLabels, layoutOverlay, pointInBox, portalArchPath, type ScreenRect } from './mapOverlay.tsx'
@@ -66,6 +66,11 @@ interface MapCanvasProps {
   portalFocus?: ReadonlySet<string>
   /** Portada que lleva su nombre sí o sí (la de la perspectiva elegida). */
   pinnedPortal?: string
+  /**
+   * Con el mouse (compu): el lugar que está bajo el cursor y dónde está su ícono en la pantalla,
+   * o null (Fase 5: vista previa de la ficha al pasar el cursor).
+   */
+  onHoverLandmark?: (hover: { id: string; at: Pt } | null) => void
   /** ¿Se dibujan los accesos a la Av. España? (Por defecto, sí.) */
   accesses?: boolean
   /** Más cosas resaltadas además de la selección (las respuestas de las preguntas). */
@@ -208,8 +213,25 @@ function MapCanvas(props: MapCanvasProps) {
     startGesture(pointers.current.size > 1)
   }
 
+  // Vista previa al pasar el cursor (solo mouse, y sin estar arrastrando).
+  const hovered = useRef<string | null>(null)
+  const setHover = (h: { id: string; at: Pt } | null) => {
+    if ((h?.id ?? null) === hovered.current) return
+    hovered.current = h?.id ?? null
+    latest.current.onHoverLandmark?.(h)
+  }
+  const hoverAt = (e: PointerEvent<HTMLDivElement>) => {
+    const p = latest.current
+    if (!p.onHoverLandmark || e.pointerType !== 'mouse' || (e.target as Element).closest('[data-ui]')) return setHover(null)
+    const at = local(e, e.currentTarget)
+    const t = pickTarget(p.model, live.current, at, { icons: p.layers.places, references: false })
+    const l = t?.kind === 'landmark' ? p.model.landmarks.find((x) => x.id === t.id) : undefined
+    setHover(l ? { id: l.id, at: toScreen(live.current, l.at) } : null)
+  }
+
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!pointers.current.has(e.pointerId) || !gesture.current) return
+    if (!pointers.current.has(e.pointerId) || !gesture.current) return hoverAt(e)
+    setHover(null)
     pointers.current.set(e.pointerId, local(e, e.currentTarget))
     const g = gesture.current
     const { limits: lim } = latest.current
@@ -322,6 +344,7 @@ function MapCanvas(props: MapCanvasProps) {
       className="relative touch-none select-none overflow-hidden"
       style={{ width, height, background: MAP_STYLE.background, cursor: 'grab' }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+      onPointerLeave={() => setHover(null)}
       role="application" aria-label="Mapa del Centro Histórico de Trujillo. Arrastra para mover, pellizca para acercar."
     >
       <svg width={width} height={height} style={layer} aria-hidden="true">

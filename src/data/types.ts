@@ -127,6 +127,8 @@ export interface PlaceCard {
   photo?: PlacePhoto
   wikidata?: string
   commons?: string
+  /** Dirección según OSM (addr:street / addr:housenumber), tal cual figura allí. */
+  osmAddress?: { street: string; housenumber?: string }
 }
 
 /**

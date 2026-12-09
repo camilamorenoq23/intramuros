@@ -10,6 +10,9 @@ import { GlyphBadge } from './mapIcons.tsx'
 import { ArchMark } from './identity/IdentityParts.tsx'
 import { MAP_STYLE } from './mapStyle.ts'
 import MapLegend from './MapLegend.tsx'
+import { PhotoCredit, PlaceCover } from './PlaceCardParts.tsx'
+import { placeAddress, walkText } from '../logic/placeCard.ts'
+import { placeDescription, placePhoto } from '../logic/placePhotos.ts'
 
 // Contenido del panel de "Explorar": lo que se sabe de lo que tocaste.
 // Todo lo que se nombra (una calle, un lugar, una esquina) se puede tocar para ir ahí.
@@ -21,6 +24,8 @@ interface PanelProps {
   perspective: PerspectiveId
   onSelect: (target: MapTarget) => void
   onEnter: (entryId: string) => void
+  /** ¿La foto del lugar va dentro del cuerpo? (Celular sí; en la compu va arriba de todo el panel.) */
+  coverInBody?: boolean
 }
 
 /** Cabecera: título y subtítulo (se ven aunque el panel esté asomado) y el botón para cerrar. */
@@ -82,12 +87,12 @@ export function PanelHeader({ selection, data, onClose }: { selection: MapTarget
   )
 }
 
-export function PanelBody({ selection, data, model, perspective, onSelect, onEnter }: PanelProps) {
+export function PanelBody({ selection, data, model, perspective, onSelect, onEnter, coverInBody = false }: PanelProps) {
   return (
     <div className="space-y-4 text-sm text-ink-soft">
       {!selection && <Welcome />}
       {selection?.kind === 'street' && <StreetDetails id={selection.id} data={data} model={model} onSelect={onSelect} />}
-      {selection?.kind === 'landmark' && <LandmarkDetails id={selection.id} data={data} model={model} onSelect={onSelect} />}
+      {selection?.kind === 'landmark' && <LandmarkDetails id={selection.id} data={data} model={model} onSelect={onSelect} cover={coverInBody} />}
       {selection?.kind === 'corner' && <CornerDetails id={selection.id} data={data} model={model} onSelect={onSelect} />}
       {selection?.kind === 'entry' && (
         <EntryDetails id={selection.id} data={data} model={model} perspective={perspective} onSelect={onSelect} onEnter={onEnter} />
@@ -180,11 +185,40 @@ function StreetDetails({ id, data, model, onSelect }: { id: string; data: Explor
   )
 }
 
-function LandmarkDetails({ id, data, model, onSelect }: { id: string; data: ExploreData; model: CityMapModel; onSelect: PanelProps['onSelect'] }) {
+/** Portada de la ficha de un lugar (foto o "Foto pendiente"), para ponerla arriba del panel. */
+export function LandmarkCover({ id, data, className }: { id: string; data: ExploreData; className?: string }) {
+  const l = data.landmarks.find((x) => x.id === id)
+  if (!l) return null
+  return <PlaceCover id={l.id} name={l.name} category={l.category} photo={placePhoto(l.id, l)} className={className} />
+}
+
+function LandmarkDetails({ id, data, model, onSelect, cover }: { id: string; data: ExploreData; model: CityMapModel; onSelect: PanelProps['onSelect']; cover: boolean }) {
   const info = landmarkInfo(id, data, model)
   if (!info) return null
+  // Ficha (Fase 5): dirección, descripción y cómo llegar desde la Plaza de Armas.
+  const card = data.landmarks.find((x) => x.id === id)
+  const ctx = { data, model }
+  const address = placeAddress(ctx, id)
+  const description = placeDescription(id, card)
+  const walk = walkText(ctx, id)
+  const photo = placePhoto(id, card)
   return (
     <>
+      {cover && <LandmarkCover id={id} data={data} className="rounded-card" />}
+      {address && (
+        <section>
+          <Heading>Dirección</Heading>
+          <p className="font-semibold text-ink">{address.street}</p>
+          {address.between && <p className="text-muted">{address.between[0].toUpperCase() + address.between.slice(1)}</p>}
+        </section>
+      )}
+      {description && <p className="text-[15px] leading-relaxed text-ink">{description}</p>}
+      {walk && (
+        <section>
+          <Heading>Cómo llegar desde la Plaza de Armas</Heading>
+          <p className="text-ink">{walk.replace(/^Desde la Plaza de Armas: /, '').replace(/^./, (c) => c.toUpperCase())}</p>
+        </section>
+      )}
       <section>
         <Heading>{info.category === 'walk' ? 'Su recorrido' : 'Las calles de su manzana'}</Heading>
         <p className="mb-2 text-muted">{info.blockText}</p>
@@ -203,6 +237,7 @@ function LandmarkDetails({ id, data, model, onSelect }: { id: string; data: Expl
           </Chip>
         </section>
       )}
+      {photo && <PhotoCredit photo={photo} />}
     </>
   )
 }

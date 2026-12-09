@@ -336,6 +336,11 @@ function convexHull(points: LL[]): LL[] {
   return [...half(pts), ...half([...pts].reverse())]
 }
 
+// Dirección de OSM (Fase 5): addr:street y addr:housenumber, si existen.
+interface OsmAddress { street: string; housenumber?: string }
+const addressOf = (tags?: Record<string, string>): OsmAddress | undefined =>
+  tags?.['addr:street'] ? { street: tags['addr:street'], housenumber: tags['addr:housenumber'] } : undefined
+
 // Edificios de buildings.json: para un lugar que en OSM es solo un punto, su edificio.
 const buildingEls: El[] = existsSync(new URL('buildings.json', OSM_DIR))
   ? JSON.parse(readFileSync(new URL('buildings.json', OSM_DIR), 'utf8')).elements
@@ -400,6 +405,8 @@ interface PlaceOut {
   osmName?: string
   wikidata?: string
   commons?: string
+  /** Etiquetas addr:street / addr:housenumber de OSM (del lugar o, si no tiene, de su edificio). */
+  address?: OsmAddress
   building?: { osmId: string; osmName: string; points: LL[] }
   /** De dónde sale su forma: su propio polígono, el edificio que contiene su punto, su plaza, o ninguna. */
   shapeKind: ShapeKind
@@ -477,6 +484,7 @@ for (const spec of PLACES) {
   let center: XY = shape ? centroidOf(shape.map(xyOf)) : xyOf({ lat: e.lat!, lon: e.lon! })
   let building: PlaceOut['building']
   let shapeKind: ShapeKind = 'punto'
+  let hostTags: Record<string, string> | undefined
   if (shape) {
     building = { osmId: spec.osm!, osmName: e.tags?.name ?? '', points: [...shape, shape[0]] }
     shapeKind = 'propio'
@@ -485,6 +493,7 @@ for (const spec of PLACES) {
     if (host) {
       building = { osmId: `${host.e.type}/${host.e.id}`, osmName: `${e.tags?.name ?? spec.name} (punto dentro de este edificio)`, points: [...host.ll, host.ll[0]] }
       shapeKind = 'edificio'
+      hostTags = host.e.tags
     }
   }
   // Una plaza con su área dibujada (geometry.ts): el centro de esa área.
@@ -503,6 +512,7 @@ for (const spec of PLACES) {
     streets: spec.streets ?? orderBlockStreets(fa.face.streetIds, streets), source: 'osm',
     osmName: e.tags?.name !== spec.name ? e.tags?.name : undefined,
     wikidata: e.tags?.wikidata, commons: e.tags?.wikimedia_commons, building, shapeKind,
+    address: addressOf(e.tags) ?? addressOf(hostTags),
   })
   if (spec.doubt) doubts.push(`### ${spec.name} (entra, con duda)\n\n${spec.doubt}`)
 }
@@ -525,7 +535,7 @@ for (const id of ['bcp', 'bbva', 'interbank']) {
 }
 
 // ── Puntos de referencia ──
-interface RefOut { spec: ReferenceSpec; at: LL; points?: LL[]; inside: boolean; source: Source; osmName?: string; wikidata?: string; commons?: string; shapeKind: ShapeKind }
+interface RefOut { spec: ReferenceSpec; at: LL; points?: LL[]; inside: boolean; source: Source; osmName?: string; wikidata?: string; commons?: string; address?: OsmAddress; shapeKind: ShapeKind }
 const refsOut: RefOut[] = []
 for (const spec of REFERENCES) {
   if (spec.between) {
@@ -549,6 +559,7 @@ for (const spec of REFERENCES) {
     inside: insideOval(center), source: 'osm',
     osmName: e.tags?.name !== spec.name ? e.tags?.name : undefined,
     wikidata: tags.wikidata, commons: tags.wikimedia_commons, shapeKind: !shape ? 'punto' : pieces.length ? 'union' : 'propio',
+    address: addressOf(tags),
   })
 }
 
@@ -604,8 +615,9 @@ Solo punto (OSM no tiene su contorno ni un edificio que lo contenga): ${shapeRow
 const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
 const list = (xs: string[]) => `[${xs.map(q).join(', ')}]`
 const flat = (pts: LL[]) => pts.map((p) => `${round6(p.lat)}, ${round6(p.lon)}`).join(', ')
-const card = (x: { wikidata?: string; commons?: string }) =>
-  `${x.wikidata ? ` wikidata: ${q(x.wikidata)},` : ''}${x.commons ? ` commons: ${q(x.commons)},` : ''}`
+const card = (x: { wikidata?: string; commons?: string; address?: OsmAddress }) =>
+  `${x.wikidata ? ` wikidata: ${q(x.wikidata)},` : ''}${x.commons ? ` commons: ${q(x.commons)},` : ''}` +
+  (x.address ? ` osmAddress: { street: ${q(x.address.street)}${x.address.housenumber ? `, housenumber: ${q(x.address.housenumber)}` : ''} },` : '')
 
 writeFileSync(new URL('landmarks.ts', DATA_DIR), `import type { Landmark, LandmarkBuilding, LatLon } from './types.ts'
 
@@ -619,6 +631,8 @@ writeFileSync(new URL('landmarks.ts', DATA_DIR), `import type { Landmark, Landma
 //   (ver referencia/lugares-dudas.md).
 // - major: uno de los lugares principales, que se ven con el mapa alejado.
 // - wikidata / commons: etiquetas de OSM, para las fichas de la Fase 5.
+// - osmAddress: addr:street / addr:housenumber de OSM, tal cual (con sus errores de escritura);
+//   la ficha la lleva al nombre de calle de la app (src/logic/placeCard.ts).
 // Datos de OSM: © OpenStreetMap contributors (ODbL).
 export const landmarks: Landmark[] = [
 ${placesOut.map((p) => `  { id: ${q(p.spec.id)}, name: ${q(p.spec.name)}, category: ${q(p.spec.category)}, group: 'essential',${p.spec.aliases ? ` aliases: ${list(p.spec.aliases)},` : ''} streets: ${list(p.streets)}, lat: ${p.at.lat}, lon: ${p.at.lon}, x: ${p.x}, y: ${p.y},${p.spec.major ? ' major: true,' : ''}${p.spec.area ? ` areaId: ${q(p.spec.area)},` : ''}${p.spec.osm && p.source === 'osm' ? ` osmId: ${q(p.spec.osm)},` : ''}${p.osmName ? ` osmName: ${q(p.osmName)},` : ''}${card(p)} source: ${q(p.source)} },`).join('\n')}

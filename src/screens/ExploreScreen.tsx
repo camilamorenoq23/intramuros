@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import BottomSheet from '../components/BottomSheet.tsx'
 import { CATEGORY_LABELS } from '../components/categories.ts'
-import { PanelBody, PanelHeader } from '../components/ExplorePanel.tsx'
+import { LandmarkCover, PanelBody, PanelHeader } from '../components/ExplorePanel.tsx'
+import { PlacePreview } from '../components/PlaceCardParts.tsx'
+import { placePhoto } from '../logic/placePhotos.ts'
 import MapCanvas, { type MapCanvasApi } from '../components/MapCanvas.tsx'
 import { PanelTab } from '../components/PanelParts.tsx'
 import { TopBar } from '../components/identity/IdentityParts.tsx'
@@ -139,6 +141,8 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
 
   const [view, setView] = useState<MapView | null>(null)
   // Si se abre "entrando" por una avenida, el panel la explica en primera persona.
+  // Lugar bajo el cursor (compu): su vista previa (Fase 5).
+  const [hover, setHover] = useState<{ id: string; at: Pt } | null>(null)
   const [selection, setSelection] = useState<MapTarget | null>(
     () => initial.target ?? targetOfPerspective(startPerspective),
   )
@@ -323,8 +327,12 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
     <PanelBody
       selection={selection} data={data} model={model} perspective={settings.perspective}
       onSelect={(t) => select(t, true)} onEnter={(id) => choosePerspective(`entry:${id}`)}
+      coverInBody={!wide}
     />
   )
+  const hovered = hover && hover.id !== (selection?.kind === 'landmark' ? selection.id : null)
+    ? data.landmarks.find((l) => l.id === hover.id)
+    : undefined
   const header = <PanelHeader selection={selection} data={data} onClose={() => select(null, false)} />
 
   return (
@@ -340,6 +348,7 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
             model={model} streets={data.streets} view={view} limits={limits} layers={layers}
             ghost={ghost} revealed={revealed} selection={selection} reserved={reserved} free={free}
             pinnedPortal={settings.perspective.startsWith('entry:') ? settings.perspective.slice(6) : undefined}
+            onHoverLandmark={wide ? setHover : undefined}
             apiRef={canvas}
             onCommit={onCommit}
             onTap={(t) => {
@@ -445,6 +454,13 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
           © <a href="https://www.openstreetmap.org/copyright" className="underline">OpenStreetMap</a> contributors
         </p>
 
+        {wide && hovered && hover && (
+          <PlacePreview
+            id={hovered.id} name={hovered.name} category={hovered.category} photo={placePhoto(hovered.id, hovered)}
+            at={hover.at} bounds={free}
+          />
+        )}
+
         {wide ? (
           // La tarjeta se desliza hacia la izquierda al plegarse; la pestaña va pegada a su borde
           // derecho, a media altura, y con la tarjeta plegada queda en el borde del mapa.
@@ -454,6 +470,8 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
             aria-label="Panel"
           >
             <div data-ui inert={collapsed} className="flex h-full flex-col overflow-hidden rounded-card border border-line bg-white shadow-lg">
+              {/* Ficha de un lugar (Fase 5): su foto, arriba de todo; después el nombre y el tipo. */}
+              {selection?.kind === 'landmark' && <LandmarkCover id={selection.id} data={data} />}
               <div className="border-b border-line-soft px-4 py-3">{header}</div>
               <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{panel}</div>
             </div>

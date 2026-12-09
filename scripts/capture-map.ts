@@ -8,6 +8,7 @@
 //   Un estado puede llevar nombre ("nombre=estado") y pasos separados por ">": cada paso
 //   aprieta el primer botón cuyo texto lo contiene (o cuyo aria-label es igual), "@opcion" elige la primera opción y "@mapa" toca el centro del mapa. Ejemplo:
 //   "leccion-4-fin=#aprender/4>Siguiente: 3>Verdadero>Comprobar>Siguiente".
+//   "@cursor:<css>" pasa el mouse sobre ese elemento (vista previa de un lugar),
 //   "@rueda:-300" gira la rueda del mouse en el centro del mapa (acercar),
 //   "@lecciones:ovalo=3/horizontales=1" guarda avance de lecciones (aciertos de 3) y recarga,
 //   "@foco:texto" enfoca el primer botón con ese texto (como con el teclado), y
@@ -137,6 +138,16 @@ try {
         } else if (step.startsWith('@sel:')) {
           // Hace clic en el primer elemento que cumple el selector (ej.: @sel:summary abre la leyenda).
           await send('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(step.slice(5))})?.click()` })
+        } else if (step.startsWith('@info:')) {
+          // Muestra en la consola el resultado de una expresión (para revisar la página).
+          const r = await send('Runtime.evaluate', { expression: decodeURIComponent(step.slice(6)), returnByValue: true }) // (comas y > se escriben %2C y %3E)
+          console.log(`ℹ️ ${name}: ${JSON.stringify((r.result as { value: unknown }).value)}`)
+        } else if (step.startsWith('@cursor:')) {
+          // Pasa el mouse sobre el primer elemento que cumple el selector (ej.: el ícono de un lugar).
+          const r = await send('Runtime.evaluate', { expression: `(() => { const e = document.querySelector(${JSON.stringify(step.slice(8))}); if (!e) return null; const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] })()`, returnByValue: true })
+          const at = (r.result as { value: [number, number] | null }).value
+          if (!at) console.log(`⚠️ ${name}: no encontré "${step.slice(8)}"`)
+          else for (const dx of [-6, 0]) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at[0] + dx, y: at[1] })
         } else if (step.startsWith('@rueda:')) {
           // Gira la rueda del mouse en el centro del mapa (negativo: acercar).
           const r = await send('Runtime.evaluate', { expression: `(() => { const b = document.querySelector('[role="application"]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] })()`, returnByValue: true })
