@@ -16,7 +16,8 @@
     "osm:candidates": "node scripts/osm-candidates.ts",
     "osm:accesses": "node scripts/osm-accesses.ts",
     "osm:places": "node scripts/osm-places.ts",
-    "fotos:descargar": "node scripts/photos-download.ts"
+    "fotos:descargar": "node scripts/photos-download.ts",
+    "fotos:propias": "node scripts/own-photos.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
