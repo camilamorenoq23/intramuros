@@ -58,6 +58,15 @@ const S = {
   sportsdbEstadio: { label: 'TheSportsDB: Estadio Mansiche', url: 'https://www.thesportsdb.com/venue/16707' },
   wikiMuralla: ENWIKI('Wall of Trujillo', 'Wall_of_Trujillo'),
   andinaMuralla: { label: 'Andina: afectación a la muralla colonial', url: 'https://andina.pe/Agencia/noticia-atentado-cultural-trujillo-expertos-confirman-hubo-afectacion-a-muralla-colonial-961831.aspx' },
+  // Cierre de la Fase 5: fuentes para las descripciones que estaban pobres.
+  quincha: { label: 'Boggiano, Moreno y Guzmán (2024), "Las bóvedas de quincha en las principales iglesias de Trujillo", Anales de Investigación en Arquitectura', url: 'https://www.scielo.edu.uy/scielo.php?script=sci_arttext&pid=S2301-15132024000101211' },
+  esWikiSantaAna: { label: 'Wikipedia (español): Iglesia Santa Ana (Trujillo)', url: 'https://es.wikipedia.org/wiki/Iglesia_Santa_Ana_(Trujillo)' },
+  correoSantaAna: { label: 'Diario Correo (2018): inician trabajos en Iglesia Santa Ana ("467 años de antigüedad")', url: 'https://diariocorreo.pe/edicion/la-libertad/inician-trabajos-en-iglesia-santa-ana-foto-830131/' },
+  rppIquitos: { label: 'RPP (2018): restauración de la plazuela Iquitos', url: 'https://rpp.pe/peru/la-libertad/inician-restauracion-de-plazuela-iquitos-de-trujillo-noticia-1133639' },
+  correoIquitos: { label: 'Diario Correo (2017): la estatua de la Plazuela Iquitos', url: 'https://diariocorreo.pe/edicion/la-libertad/trujillo-asi-luce-la-estatua-de-la-plazuela-iquitos-fotos-y-video-745043/' },
+  aguadoTeatro: { label: 'Aguado Peña (2022), "El Teatro Municipal de Trujillo: ocaso y renacimiento", revista Devenir', url: 'https://www.scielo.org.pe/scielo.php?script=sci_arttext&pid=S2616-49492022000100065' },
+  infobaeTeatro: { label: 'Infobae (2025): el incendio del Teatro Municipal de 1910', url: 'https://www.infobae.com/peru/2025/02/22/21-de-febrero-fatidico-para-trujillo-la-terrible-coincidencia-de-dos-tragedias-separadas-por-115-anos/' },
+  carmelitas: { label: 'Carmelitas Descalzos del Perú: comunidad de Trujillo', url: 'https://carmelitasdescalzos.pe/comunidad-de-trujillo-parroquia-el-sagrario-iglesia-san-francisco/' },
   andinaBaluarte: { label: 'Andina: rejas que protegían la muralla colonial', url: 'https://andina.pe/agencia/noticia-especialistas-investigan-atentado-contra-rejas-protegian-muralla-colonial-trujillo-961809.aspx' },
 }
 
@@ -81,8 +90,11 @@ export const descriptions: Record<string, PlaceDescription> = {
     ],
   },
   'plazuela-iquitos': {
-    about: 'Plazuela pequeña en una zona de muchas tiendas.',
-    facts: [],
+    about: 'Plazuela pequeña entre Gamarra y Bolívar. Primero se llamó "plazuela de Aranda" y luego "Plaza del Comercio", por las tiendas de su alrededor; en el centro tiene una estatua del dios Mercurio.',
+    facts: [
+      { claim: 'Se llamó "plazuela de Aranda" y luego "Plaza del Comercio", por el movimiento comercial a su alrededor.', sources: [S.rppIquitos] },
+      { claim: 'En el centro tiene una estatua del dios Mercurio (la donó Juan Armas).', sources: [S.correoIquitos, S.rppIquitos] },
+    ],
   },
   'paseo-peatonal-pizarro': {
     about: 'Tramo del Jr. Pizarro cerrado a los autos: se camina entre casonas antiguas, tiendas y cafés.',
@@ -128,40 +140,53 @@ export const descriptions: Record<string, PlaceDescription> = {
     ],
   },
   'iglesia-san-francisco': {
-    about: 'Iglesia de los franciscanos.',
+    about: 'Fue la iglesia del convento franciscano, por eso se llama San Francisco. Hoy la atienden los padres carmelitas descalzos: por eso sobre su puerta dice "Padres Carmelitas".',
     recognize: 'Fachada blanca con zócalo verde oscuro. Sobre la puerta de madera hay una estatua en un nicho, y delante tiene un atrio con árboles y jardines; la torre asoma detrás de las copas.',
     seenIn: 'foto',
-    facts: [],
+    facts: [
+      { claim: 'Fue el convento franciscano; hoy la atienden los carmelitas descalzos.', sources: [S.carmelitas] },
+    ],
   },
   'iglesia-santo-domingo': {
-    about: 'Iglesia de los dominicos.',
+    about: 'Iglesia del convento de los dominicos. Por dentro tiene bóvedas vaídas: techos curvos que parecen un pañuelo sostenido de sus cuatro puntas.',
     recognize: 'Fachada amarilla con remate curvo, una ventana redonda y una torre pequeña; delante, un jardín con rejas.',
     seenIn: 'foto',
-    facts: [],
+    facts: [
+      { claim: 'Es una iglesia conventual con bóvedas vaídas.', sources: [S.quincha] },
+    ],
   },
   'iglesia-santa-clara': {
-    about: 'Iglesia del monasterio de las clarisas.',
+    about: 'Iglesia del monasterio de Santa Clara, de las monjas clarisas. Un estudio de las iglesias de Trujillo destaca sus pechinas: las curvas que sostienen su cúpula.',
     recognize: 'Muros blancos con bordes rojos y una torre alta.',
     seenIn: 'foto',
-    facts: [],
+    facts: [
+      { claim: 'Sus pechinas están entre las más destacables de Trujillo.', sources: [S.quincha] },
+    ],
   },
   'iglesia-de-belen': {
-    about: 'Iglesia y monasterio de Belén, junto al Hospital Belén.',
+    about: 'Iglesia de la orden de los betlemitas, junto al Hospital Belén. Tiene una sola nave, cubierta por una bóveda de cañón (un techo en medio cilindro).',
     recognize: 'Fachada blanca con bordes rojo oscuro, dos torres y una cúpula detrás. Delante tiene una cruz y una reja blanca baja.',
     seenIn: 'foto',
-    facts: [],
+    facts: [
+      { claim: 'Es de la orden de los betlemitas; su única nave tiene una bóveda de cañón.', sources: [S.quincha] },
+    ],
   },
   'iglesia-santa-ana': {
-    about: 'Iglesia católica del Centro Histórico.',
+    about: 'Una de las primeras iglesias de la ciudad: nació como "parroquia de indios" y ya aparece en un documento de 1551.',
     recognize: 'Fachada amarilla entre dos torres, con columnas blancas y una puerta de madera en arco. En lo alto tiene una ventana redonda y a los costados, árboles grandes.',
     seenIn: 'foto',
-    facts: [],
+    facts: [
+      { claim: 'Aparece en un documento de 1551 (en 2018 cumplía 467 años).', sources: [S.esWikiSantaAna, S.correoSantaAna] },
+      { claim: 'Nació como "parroquia de indios" (o para la "reducción de indios").', sources: [S.esWikiSantaAna, S.correoSantaAna] },
+    ],
   },
   'iglesia-san-lorenzo': {
-    about: 'Iglesia católica del Centro Histórico.',
+    about: 'Fue una "parroquia de indios". Es pequeña, de una sola nave y una sola torre. Su techo es una bóveda de quincha (caña y barro), una técnica pensada para resistir los sismos.',
     recognize: 'Fachada color ocre con una portada muy adornada.',
     seenIn: 'foto',
-    facts: [],
+    facts: [
+      { claim: 'Llamada "parroquia de indios"; una sola nave, una sola torre y bóveda de cañón de quincha.', sources: [S.quincha] },
+    ],
   },
 
   // ── Gobierno y servicios ──
@@ -296,10 +321,14 @@ export const descriptions: Record<string, PlaceDescription> = {
     ],
   },
   'teatro-municipal': {
-    about: 'Teatro de la Municipalidad.',
+    about: 'El teatro de la Municipalidad. El anterior se quemó en un incendio en 1910. El edificio actual se inauguró en 1923 y lo proyectó el arquitecto Daniel Guerra.',
     recognize: 'Fachada blanca con un gran arco en lo alto y balcones.',
     seenIn: 'foto',
-    facts: [],
+    facts: [
+      { claim: 'Un incendio lo destruyó el 21 de febrero de 1910.', sources: [S.aguadoTeatro, S.infobaeTeatro] },
+      { claim: 'Se volvió a inaugurar el 12 de octubre de 1923.', sources: [S.aguadoTeatro, S.infobaeTeatro] },
+      { claim: 'La reconstrucción la proyectó el arquitecto Daniel Guerra.', sources: [S.aguadoTeatro, S.infobaeTeatro] },
+    ],
   },
   'teatro-san-juan': {
     about: 'Teatro del centro.',
