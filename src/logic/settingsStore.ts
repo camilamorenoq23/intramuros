@@ -33,9 +33,15 @@ interface SettingsState {
   /** Giro elegido a mano (solo cuenta si perspective = 'free'). */
   freeRotation: number
   layers: MapLayers
+  /** Ya se cerró (o ya no hace falta) el consejo de elegir una avenida. */
+  tipClosed: boolean
+  /** En la compu, la tarjeta de Explorar quedó plegada en una pestaña. */
+  panelCollapsed: boolean
   setPerspective: (perspective: PerspectiveId) => void
   setFreeRotation: (deg: number) => void
   setLayer: (layer: keyof MapLayers, on: boolean) => void
+  closeTip: () => void
+  setPanelCollapsed: (collapsed: boolean) => void
 }
 
 export const useSettings = create<SettingsState>()(
@@ -45,9 +51,13 @@ export const useSettings = create<SettingsState>()(
       perspective: DEFAULT_PERSPECTIVE,
       freeRotation: 0,
       layers: DEFAULT_LAYERS,
+      tipClosed: false,
+      panelCollapsed: false,
       setPerspective: (perspective) => set({ perspective }),
       setFreeRotation: (freeRotation) => set({ perspective: 'free', freeRotation }),
       setLayer: (layer, on) => set((s) => ({ layers: { ...s.layers, [layer]: on } })),
+      closeTip: () => set({ tipClosed: true }),
+      setPanelCollapsed: (panelCollapsed) => set({ panelCollapsed }),
     }),
     {
       name: 'intramuros-explorar',

@@ -64,10 +64,10 @@ export function PanelHeader({ selection, data, onClose }: { selection: MapTarget
     icon = r && r.kind !== 'building' ? <BastionBadge size={30} /> : <ReferenceBadge size={30} />
   }
   return (
-    <div className="flex h-10 items-center gap-2.5">
+    <div className="flex min-h-10 items-center gap-2.5">
       {icon}
       <div className="min-w-0 flex-1">
-        <h2 className={`truncate font-bold text-ink ${selection ? 'text-base' : 'text-sm'}`}>{title}</h2>
+        <h2 className={`font-bold text-ink ${selection ? 'truncate text-base' : 'text-sm leading-tight'}`}>{title}</h2>
         {subtitle && <p className="-mt-0.5 truncate text-xs text-muted">{subtitle}</p>}
       </div>
       {selection && (

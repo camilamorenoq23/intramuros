@@ -12,13 +12,14 @@ import type { LandmarkCategory } from '../data/types.ts'
 import { buildCityMap, type Pt } from '../logic/cityMap.ts'
 import type { MapTarget } from '../logic/explore.ts'
 import {
-  angleDelta, clampView, fitView, focusView, lerpView, rotateAt, zoomAt, type MapView, type ViewLimits,
+  angleDelta, clampView, fitView, focusView, lerpView, panBy, rotateAt, toScreen, zoomAt, type MapView, type ViewLimits,
 } from '../logic/mapView.ts'
 import { normalizeDeg, perspectiveLabel, rotationText, perspectiveRotation, type PerspectiveId } from '../logic/perspective.ts'
 import { buildSearchIndex } from '../logic/search.ts'
 import type { ScreenRect } from '../logic/screenBox.ts'
 import {
-  CARD_WIDTH, freeFor, overviewView as exploreOverview, paddingFor, reservedFor, sheetSnaps,
+  CARD_WIDTH, TAB_WIDTH, cardSpace, freeFor, overviewView as exploreOverview, paddingFor, perspectiveLeft, reservedFor,
+  sheetSnaps, tipBox, type ExploreChrome,
 } from '../logic/exploreLayout.ts'
 import { useSettings } from '../logic/settingsStore.ts'
 
@@ -78,8 +79,15 @@ function pointsOf(target: MapTarget): Pt[] {
 }
 
 // ── Cuentas de la pantalla: en src/logic/exploreLayout.ts ──
-const overviewView = (wide: boolean, W: number, H: number, rotationDeg: number, sheetIndex: number, perspective?: PerspectiveId) =>
-  exploreOverview(model, wide, W, H, rotationDeg, sheetIndex, perspective)
+const overviewView = (
+  wide: boolean, W: number, H: number, rotationDeg: number, sheetIndex: number, perspective?: PerspectiveId, chrome: ExploreChrome = {},
+) => exploreOverview(model, wide, W, H, rotationDeg, sheetIndex, perspective, chrome)
+
+/** Lo que flota sobre el mapa según las preferencias guardadas (tarjeta plegada, consejo). */
+const savedChrome = (wide: boolean): ExploreChrome => {
+  const s = useSettings.getState()
+  return { collapsed: wide && s.panelCollapsed, tip: !s.tipClosed }
+}
 
 /** Límites para no perderse fuera del mapa. */
 function viewLimits(W: number, H: number): ViewLimits {
@@ -95,9 +103,9 @@ function viewLimits(W: number, H: number): ViewLimits {
 }
 
 /** Cámara para mostrar algo seleccionado (con el panel a media altura). */
-function targetView(target: MapTarget, rotationDeg: number, wide: boolean, W: number, H: number): MapView {
+function targetView(target: MapTarget, rotationDeg: number, wide: boolean, W: number, H: number, collapsed = false): MapView {
   const pts = pointsOf(target)
-  const pad = paddingFor(wide, H, 1)
+  const pad = paddingFor(wide, H, 1, collapsed)
   const view =
     target.kind === 'street'
       ? fitView(pts, rotationDeg, W, H, pad)
@@ -140,9 +148,10 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
         // Primera cámara: lo pedido en la dirección, o el óvalo completo con la perspectiva guardada.
         const isWide = window.matchMedia(WIDE_SCREEN).matches
         const rot = perspectiveRotation(startPerspective, model, useSettings.getState().freeRotation)
+        const chrome = savedChrome(isWide)
         return initial.target
-          ? targetView(initial.target, rot, isWide, w, h)
-          : overviewView(isWide, w, h, rot, startSheet, startPerspective)
+          ? targetView(initial.target, rot, isWide, w, h, chrome.collapsed)
+          : overviewView(isWide, w, h, rot, startSheet, startPerspective, chrome)
       })
     }
     measure()
@@ -156,8 +165,13 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
   const H = size?.height ?? 0
   const snaps = useMemo(() => sheetSnaps(H), [H])
   const sheetHeight = wide ? 0 : snaps[sheet]
-  const free: ScreenRect = useMemo(() => freeFor(wide, W, H, sheetHeight), [wide, W, H, sheetHeight])
-  const reserved: ScreenRect[] = useMemo(() => reservedFor(wide, W, H, sheetHeight, ghost), [W, H, wide, sheetHeight, ghost])
+  // En la compu, la tarjeta se puede plegar en una pestaña delgada (y se recuerda).
+  const collapsed = wide && settings.panelCollapsed
+  // Consejo junto al botón de perspectiva: hasta que se cierre (también se cierra al elegir una avenida).
+  const tip = !settings.tipClosed
+  const chrome: ExploreChrome = useMemo(() => ({ collapsed, tip, ghost }), [collapsed, tip, ghost])
+  const free: ScreenRect = useMemo(() => freeFor(wide, W, H, sheetHeight, collapsed), [wide, W, H, sheetHeight, collapsed])
+  const reserved: ScreenRect[] = useMemo(() => reservedFor(wide, W, H, sheetHeight, chrome), [W, H, wide, sheetHeight, chrome])
 
   // En el celular, el panel de abajo puede subir hasta los botones flotantes.
   // Un botón que quedaría debajo del panel se esconde (con un fundido) en vez de
@@ -166,9 +180,9 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
   const hiddenUnderSheet = (bottom: number) => !wide && bottom + 8 > sheetTop
   const hideClass = (bottom: number) => (hiddenUnderSheet(bottom) ? 'pointer-events-none opacity-0' : '')
 
-  const overview = (rotationDeg: number, sheetIndex = 0) => overviewView(wide, W, H, rotationDeg, sheetIndex)
+  const overview = (rotationDeg: number, sheetIndex = 0, c: ExploreChrome = chrome) => overviewView(wide, W, H, rotationDeg, sheetIndex, undefined, c)
   const limits = useMemo(() => (size ? viewLimits(W, H) : null), [size, W, H])
-  const viewFor = (target: MapTarget, rotationDeg: number) => targetView(target, rotationDeg, wide, W, H)
+  const viewFor = (target: MapTarget, rotationDeg: number, isCollapsed = collapsed) => targetView(target, rotationDeg, wide, W, H, isCollapsed)
 
   // Al abrir con una perspectiva en la dirección, queda guardada como la última elegida.
   useEffect(() => {
@@ -203,6 +217,23 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
   useEffect(() => () => cancelAnimationFrame(animation.current), [])
 
   // ── Acciones ─────────────────────────────────────────────────────
+  /**
+   * Pliega o abre la tarjeta de la compu. El mapa se corre junto con ella para que
+   * lo que mirabas siga en el mismo lugar del espacio libre (y lo tocado no quede debajo).
+   */
+  const setCollapsed = (next: boolean, keepVisible?: MapTarget) => {
+    settings.setPanelCollapsed(next)
+    const live = canvas.current?.getLive() ?? view
+    if (!live) return
+    const delta = CARD_WIDTH - TAB_WIDTH
+    let shift = next ? -delta / 2 : delta / 2
+    if (!next && keepVisible && keepVisible.kind !== 'street' && keepVisible.kind !== 'block') {
+      const x = toScreen(live, pointsOf(keepVisible)[0]).x
+      shift = Math.max(shift, CARD_WIDTH + 70 - x)
+    }
+    flyTo(panBy(live, shift, 0))
+  }
+
   const select = (target: MapTarget | null, travel: boolean) => {
     setSelection(target)
     if (target?.kind === 'street' && ghost) setRevealed((r) => new Set(r).add(target.id))
@@ -211,16 +242,27 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
       return
     }
     if (!wide && sheet === 0) setSheet(1)
-    if (travel && view) flyTo(viewFor(target, view.rotationDeg))
+    // Al tocar algo con la tarjeta plegada, se abre sola.
+    const opening = collapsed
+    if (travel && view) {
+      if (opening) settings.setPanelCollapsed(false)
+      flyTo(viewFor(target, view.rotationDeg, false))
+    } else if (opening) {
+      setCollapsed(false, target)
+    }
   }
 
   const choosePerspective = (id: PerspectiveId) => {
     settings.setPerspective(id)
     const rot = perspectiveRotation(id, model, settings.freeRotation)
     if (id.startsWith('entry:')) {
+      // Ya se entendió la idea del consejo: no hace falta mostrarlo más.
+      if (tip) settings.closeTip()
+      // El panel explica la entrada en primera persona: se abre.
+      if (collapsed) settings.setPanelCollapsed(false)
       setSelection(targetOfPerspective(id))
       if (!wide) setSheet(1)
-      flyTo(overviewView(wide, W, H, rot, wide ? 0 : 1, id))
+      flyTo(overviewView(wide, W, H, rot, wide ? 0 : 1, id, { ...chrome, tip: false, collapsed: false }))
     } else {
       if (selection?.kind === 'entry' || selection?.kind === 'access') setSelection(null)
       flyTo(overview(rot, wide ? 0 : sheet))
@@ -284,14 +326,17 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
           aria-haspopup="menu" aria-expanded={menu === 'perspective'}
           aria-hidden={hiddenUnderSheet(FLOAT.perspective) || undefined} tabIndex={hiddenUnderSheet(FLOAT.perspective) ? -1 : undefined}
           className={`absolute top-2 z-20 flex min-h-[44px] max-w-[220px] items-center gap-2 rounded-full border border-line bg-white px-3.5 text-sm font-semibold text-ink shadow transition-opacity ${hideClass(FLOAT.perspective)}`}
-          style={{ left: wide ? CARD_WIDTH + 28 : 8 }}
+          style={{ left: perspectiveLeft(wide, collapsed) }}
         >
           <span aria-hidden="true">🧭</span>
           <span className="truncate">{perspectiveLabel(settings.perspective, data.entries, data.accesses, data.segments)}</span>
           <span aria-hidden="true" className="text-faint">▾</span>
         </button>
+        {tip && !hiddenUnderSheet(tipBox(wide, W, collapsed).y + tipBox(wide, W, collapsed).height) && (
+          <PerspectiveTip box={tipBox(wide, W, collapsed)} onClose={settings.closeTip} />
+        )}
         {menu === 'perspective' && (
-          <div className="absolute inset-0 z-30" style={{ left: wide ? CARD_WIDTH + 20 : 0 }}>
+          <div className="absolute inset-0 z-30" style={{ left: wide ? cardSpace(collapsed) + 20 : 0 }}>
             <PerspectiveMenu value={settings.perspective} entries={data.entries} segments={data.segments} accesses={data.accesses} onPick={choosePerspective} onClose={() => setMenu(null)} />
           </div>
         )}
@@ -363,13 +408,31 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
           © <a href="https://www.openstreetmap.org/copyright" className="underline">OpenStreetMap</a> contributors
         </p>
 
-        {wide ? (
+        {wide && collapsed ? (
+          <aside data-ui className="absolute bottom-3 left-3 top-3 z-20" style={{ width: TAB_WIDTH - 12 }}>
+            <button
+              type="button" onClick={() => setCollapsed(false)} aria-label="Abrir el panel" title="Abrir el panel" aria-expanded={false}
+              className="flex h-full w-full flex-col items-center gap-3 rounded-card border border-line bg-white py-3 text-ink shadow-lg hover:bg-ground"
+            >
+              <span aria-hidden="true" className="text-lg leading-none">›</span>
+              <span className="text-xs font-bold text-muted [writing-mode:vertical-rl]">{selection ? 'Ver lo que tocaste' : 'Panel'}</span>
+            </button>
+          </aside>
+        ) : wide ? (
           <aside
             data-ui
             className="absolute bottom-3 left-3 top-3 z-20 flex flex-col overflow-hidden rounded-card border border-line bg-white shadow-lg"
             style={{ width: CARD_WIDTH }}
           >
-            <div className="border-b border-line-soft px-4 py-2">{header}</div>
+            <div className="flex items-center gap-1 border-b border-line-soft py-2 pl-4 pr-2">
+              <div className="min-w-0 flex-1">{header}</div>
+              <button
+                type="button" onClick={() => setCollapsed(true)} aria-label="Plegar el panel" title="Plegar el panel" aria-expanded
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-sand"
+              >
+                ‹
+              </button>
+            </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{panel}</div>
           </aside>
         ) : (
@@ -381,6 +444,25 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
         )}
       </div>
     </main>
+  )
+}
+
+/** Consejo para quien recién llega: elegir su avenida para girar el mapa. Se puede cerrar. */
+function PerspectiveTip({ box, onClose }: { box: ScreenRect; onClose: () => void }) {
+  return (
+    <div
+      data-ui role="note"
+      className="absolute z-20 flex items-start gap-1 rounded-card border border-ochre bg-white py-2 pl-3 pr-1 text-[13px] leading-snug text-ink shadow"
+      style={{ left: box.x, top: box.y, width: box.width }}
+    >
+      <p className="flex-1"><strong>Consejo:</strong> elige la avenida por la que sueles llegar al centro y el mapa girará para verlo como tú lo ves.</p>
+      <button
+        type="button" onClick={onClose} aria-label="Cerrar el consejo" title="Cerrar"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-sand"
+      >
+        ✕
+      </button>
+    </div>
   )
 }
 

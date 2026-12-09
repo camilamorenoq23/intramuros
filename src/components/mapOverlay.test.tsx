@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import * as data from '../data/index.ts'
 import { ALL_PLACES_SCALE, buildCityMap, pointInPolygon, type Pt } from '../logic/cityMap.ts'
-import { freeFor, overviewView, reservedFor, sheetSnaps } from '../logic/exploreLayout.ts'
+import { freeFor, overviewView, reservedFor, sheetSnaps, type ExploreChrome } from '../logic/exploreLayout.ts'
 import { toScreen, type MapView } from '../logic/mapView.ts'
 import { perspectiveRotation, type PerspectiveId } from '../logic/perspective.ts'
 import { accessesOf, portalSignAt, portalSignRadius, portalsOf } from '../logic/portals.ts'
@@ -104,11 +104,17 @@ function check({ name, view, free, reserved, all8Labels, accesses, allAccesses =
   } else {
     if (maxChips !== undefined) expect(chips.length, `${name}: demasiados letreros en el borde (${chips.map((c) => c.entryId).join(', ')})`).toBeLessThanOrEqual(maxChips)
     // Toda portada que se ve tiene su nombre (o, si no cupo, su letrero en el borde)…
-    // …salvo que esté pegada al borde de la pantalla y su nombre se saldría (al acercarse,
-    // el óvalo llena la pantalla y no queda lugar afuera para un letrero).
+    // …salvo que esté pegada al borde de la pantalla (o a un control flotante, como el consejo)
+    // y su nombre se saldría (al acercarse, el óvalo llena la pantalla y no queda lugar afuera
+    // para un letrero).
+    const toBox = (p: { x: number; y: number }, r: ScreenRect) =>
+      Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.width), Math.max(r.y - p.y, 0, p.y - r.y - r.height))
     for (const [id, m] of marks) {
       if (seen.includes(id) || (focus && !focus.has(id))) continue
-      const edge = Math.min(m.at.x - free.x, free.x + free.width - m.at.x, m.at.y - free.y, free.y + free.height - m.at.y)
+      const edge = Math.min(
+        m.at.x - free.x, free.x + free.width - m.at.x, m.at.y - free.y, free.y + free.height - m.at.y,
+        ...reserved.map((r) => toBox(m.at, r)),
+      )
       expect(edge, `${name}: ${id} se ve sin nombre lejos del borde`).toBeLessThan(130)
     }
   }
@@ -170,14 +176,18 @@ function check({ name, view, free, reserved, all8Labels, accesses, allAccesses =
 }
 
 // ── Explorar ───────────────────────────────────────────────────────
-const EXPLORE = [
+const EXPLORE: { name: string; W: number; H: number; wide: boolean; sheetIndex: number; allAccesses: boolean; maxChips?: number; chrome?: ExploreChrome }[] = [
   { name: 'celular 390, panel cerrado', W: 390, H: 790, wide: false, sheetIndex: 0, allAccesses: true },
+  // Primera visita: el consejo de la perspectiva está a la vista (Ajustes, Paso 2).
+  { name: 'celular 390, con el consejo', W: 390, H: 790, wide: false, sheetIndex: 0, allAccesses: true, chrome: { tip: true } },
   // (Con el panel a medio abrir el mapa es una franja: un acceso puede quedar sin nombre si no cabe.)
   { name: 'celular 390, panel a la mitad', W: 390, H: 790, wide: false, sheetIndex: 1, allAccesses: false },
   // (En un celular chico, con 11 portadas, hasta 2 nombres pueden ir como letrero en el borde,
   // en su dirección real, para no achicar demasiado el óvalo.)
   { name: 'celular chico 360', W: 360, H: 590, wide: false, sheetIndex: 0, allAccesses: false, maxChips: 2 },
   { name: 'compu 1280', W: 1280, H: 750, wide: true, sheetIndex: 0, allAccesses: true },
+  { name: 'compu 1280, con el consejo', W: 1280, H: 750, wide: true, sheetIndex: 0, allAccesses: true, chrome: { tip: true } },
+  { name: 'compu 1280, panel plegado', W: 1280, H: 750, wide: true, sheetIndex: 0, allAccesses: true, chrome: { collapsed: true } },
 ]
 
 describe('Portadas en Explorar (mapa completo)', () => {
@@ -185,9 +195,9 @@ describe('Portadas en Explorar (mapa completo)', () => {
     it(`${sc.name}: todas las portadas y los accesos con su nombre, en todas las perspectivas`, () => {
       const sheet = sc.wide ? 0 : sheetSnaps(sc.H)[sc.sheetIndex]
       for (const p of PERSPECTIVES) {
-        const view = overviewView(model, sc.wide, sc.W, sc.H, rotationOf(p), sc.sheetIndex, p)
-        const maxChips = 'maxChips' in sc ? sc.maxChips : 0
-        check({ name: `${sc.name} · ${p}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet), all8Labels: !maxChips, accesses: true, allAccesses: sc.allAccesses, maxChips })
+        const view = overviewView(model, sc.wide, sc.W, sc.H, rotationOf(p), sc.sheetIndex, p, sc.chrome)
+        const maxChips = sc.maxChips ?? 0
+        check({ name: `${sc.name} · ${p}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet, sc.chrome?.collapsed), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet, sc.chrome), all8Labels: !maxChips, accesses: true, allAccesses: sc.allAccesses, maxChips })
       }
     })
   }
@@ -200,12 +210,12 @@ describe('Portadas en Explorar con zoom: los letreros del borde van en la direcc
     it(sc.name, () => {
       const sheet = sc.wide ? 0 : sheetSnaps(sc.H)[0]
       for (const p of PERSPECTIVES) {
-        const base = overviewView(model, sc.wide, sc.W, sc.H, rotationOf(p), 0, p)
+        const base = overviewView(model, sc.wide, sc.W, sc.H, rotationOf(p), 0, p, sc.chrome)
         for (const id of spots) {
           for (const zoom of [1.6, 2.2]) {
             const at = model.landmarks.find((l) => l.id === id)!.at
             const view: MapView = { ...base, center: at, scale: Math.min(base.scale * zoom, ALL_PLACES_SCALE * 0.99) }
-            check({ name: `${sc.name} · ${p} · ${id} ×${zoom}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet), all8Labels: false, accesses: true })
+            check({ name: `${sc.name} · ${p} · ${id} ×${zoom}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet, sc.chrome?.collapsed), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet, sc.chrome), all8Labels: false, accesses: true })
           }
         }
       }

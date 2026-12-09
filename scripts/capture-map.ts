@@ -100,7 +100,7 @@ try {
           await send('Runtime.evaluate', { expression: `document.querySelector('[role="radio"]:not([disabled])')?.click()` })
         } else if (step === '@mapa') {
           // Toca el centro del mapa (como un dedo: apretar y soltar).
-          const r = await send('Runtime.evaluate', { expression: `(() => { const b = document.querySelector('section[aria-label="Mapa"]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] })()`, returnByValue: true })
+          const r = await send('Runtime.evaluate', { expression: `(() => { const b = document.querySelector('section[aria-label="Mapa"], [role="application"]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] })()`, returnByValue: true })
           const [x, y] = (r.result as { value: [number, number] }).value
           for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 })
         } else {
