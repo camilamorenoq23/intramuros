@@ -5,7 +5,7 @@ import { ALL_PLACES_SCALE, buildCityMap, pointInPolygon, type Pt } from '../logi
 import { freeFor, overviewView, reservedFor, sheetSnaps, type ExploreChrome } from '../logic/exploreLayout.ts'
 import { toScreen, type MapView } from '../logic/mapView.ts'
 import { perspectiveRotation, type PerspectiveId } from '../logic/perspective.ts'
-import { accessesOf, portalSignAt, portalSignRadius, portalsOf } from '../logic/portals.ts'
+import { accessesOf, accessNamesVisible, portalSignAt, portalSignRadius, portalsOf } from '../logic/portals.ts'
 import { quizMapView, quizReserved } from '../logic/quizMap.ts'
 import { boxesOverlap, rectToBox, type Box, type ScreenRect } from '../logic/screenBox.ts'
 import { layoutOverlay } from './mapOverlay.tsx'
@@ -109,8 +109,11 @@ function check({ name, view, free, reserved, all8Labels, accesses, allAccesses =
     // para un letrero).
     const toBox = (p: { x: number; y: number }, r: ScreenRect) =>
       Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.width), Math.max(r.y - p.y, 0, p.y - r.y - r.height))
+    const accessNames = accessNamesVisible(model, view)
     for (const [id, m] of marks) {
       if (seen.includes(id) || (focus && !focus.has(id))) continue
+      // En el celular, con el óvalo completo, los accesos van sin nombre (aparece al acercar).
+      if (m.kind === 'access' && !accessNames) continue
       const edge = Math.min(
         m.at.x - free.x, free.x + free.width - m.at.x, m.at.y - free.y, free.y + free.height - m.at.y,
         ...reserved.map((r) => toBox(m.at, r)),
@@ -118,6 +121,9 @@ function check({ name, view, free, reserved, all8Labels, accesses, allAccesses =
       expect(edge, `${name}: ${id} se ve sin nombre lejos del borde`).toBeLessThan(130)
     }
   }
+
+  // En el celular, con el óvalo completo: ningún acceso lleva nombre (Ajustes 2, Paso 1).
+  if (!accessNamesVisible(model, view)) expect(labels.filter((l) => l.kind === 'access'), `${name}: accesos con nombre`).toEqual([])
 
   // ── Lado correcto ──
   for (const l of labels) {
@@ -177,16 +183,18 @@ function check({ name, view, free, reserved, all8Labels, accesses, allAccesses =
 
 // ── Explorar ───────────────────────────────────────────────────────
 const EXPLORE: { name: string; W: number; H: number; wide: boolean; sheetIndex: number; allAccesses: boolean; maxChips?: number; chrome?: ExploreChrome }[] = [
-  { name: 'celular 390, panel cerrado', W: 390, H: 790, wide: false, sheetIndex: 0, allAccesses: true },
+  // En el celular, con el óvalo completo, solo las portadas llevan nombre: los accesos, al acercar
+  // (Ajustes 2, Paso 1). Con 14 portadas, si se entra por una avenida (el encuadre incluye su tramo
+  // de afuera), hasta 2 nombres pueden ir como letrero en el borde, en su dirección real.
+  { name: 'celular 390, panel cerrado', W: 390, H: 790, wide: false, sheetIndex: 0, allAccesses: false, maxChips: 2 },
   // Primera visita: el consejo de la perspectiva está a la vista (Ajustes, Paso 2).
-  { name: 'celular 390, con el consejo', W: 390, H: 790, wide: false, sheetIndex: 0, allAccesses: true, chrome: { tip: true } },
-  // (Con el panel a medio abrir el mapa es una franja: un acceso puede quedar sin nombre si no cabe.)
-  { name: 'celular 390, panel a la mitad', W: 390, H: 790, wide: false, sheetIndex: 1, allAccesses: false },
-  // (En un celular chico, con 11 portadas, hasta 2 nombres pueden ir como letrero en el borde,
-  // en su dirección real, para no achicar demasiado el óvalo.)
-  { name: 'celular chico 360', W: 360, H: 590, wide: false, sheetIndex: 0, allAccesses: false, maxChips: 2 },
+  { name: 'celular 390, con el consejo', W: 390, H: 790, wide: false, sheetIndex: 0, allAccesses: false, maxChips: 2, chrome: { tip: true } },
+  // (Con el panel a medio abrir el mapa es una franja.)
+  { name: 'celular 390, panel a la mitad', W: 390, H: 790, wide: false, sheetIndex: 1, allAccesses: false, maxChips: 3 },
+  { name: 'celular chico 360', W: 360, H: 590, wide: false, sheetIndex: 0, allAccesses: false, maxChips: 3 },
   { name: 'compu 1280', W: 1280, H: 750, wide: true, sheetIndex: 0, allAccesses: true },
-  { name: 'compu 1280, con el consejo', W: 1280, H: 750, wide: true, sheetIndex: 0, allAccesses: true, chrome: { tip: true } },
+  // (Con el consejo abierto, un acceso pegado a una portada puede quedar sin nombre hasta acercar.)
+  { name: 'compu 1280, con el consejo', W: 1280, H: 750, wide: true, sheetIndex: 0, allAccesses: false, chrome: { tip: true } },
   { name: 'compu 1280, panel plegado', W: 1280, H: 750, wide: true, sheetIndex: 0, allAccesses: true, chrome: { collapsed: true } },
 ]
 

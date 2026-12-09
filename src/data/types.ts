@@ -190,11 +190,11 @@ export const LANDMARK_GROUP_LABELS: Record<LandmarkGroup, string> = { essential:
 /** Lado del óvalo en la imagen. */
 export type ImageSide = 'top' | 'bottom' | 'left' | 'right'
 
-/** Avenida (o jirón) que sale del óvalo; solo como punto de entrada. */
+/** Avenida, jirón o calle que sale del óvalo; solo como punto de entrada. */
 export interface EntryPoint {
   id: string
   name: string
-  kind: 'avenue' | 'jiron'
+  kind: 'avenue' | 'jiron' | 'calle'
   /** Esquina del anillo donde nace. */
   intersectionId: string
   side: ImageSide

@@ -11,20 +11,18 @@
 // Datos: © OpenStreetMap contributors (ODbL).
 
 import { writeFileSync } from 'node:fs'
-import { intersections, segments, streets } from '../src/data/index.ts'
+import { accesses, entries, intersections, segments, streets } from '../src/data/index.ts'
+import { portalType as appPortalType } from '../src/logic/portalType.ts'
 import { dist, insidePolygon, nearRing, normalize, OSM_DIR, osmWays, pos, ringNodeIds, STREET_PATTERNS, waysByEntry, waysByStreet, isVehicleWay, type OsmWay, type XY } from './osm-lib.ts'
 
-/** Vías a revisar: las 8 portadas de antes, los 6 accesos y la Av. Pedro Muñiz. */
+/** Vías a revisar: las portadas de la app (y la Av. Moche) y los accesos. */
 const CANDIDATES: { id: string; name: string; ways: OsmWay[]; extra?: boolean }[] = [
   ...[...waysByEntry.entries()].map(([id, ways]) => ({ id, name: ways[0].tags.name, ways })),
   ...[
-    ['jr-atahualpa', /^jiron atahualpa$/],
-    ['jr-francisco-de-zela', /^jiron francisco de zela$/],
     ['av-jose-maria-eguren', /^avenida jose maria eguren$/],
     ['av-juan-pablo-ii', /^avenida juan pablo ii$/],
     ['av-28-de-julio', /^avenida 28 de julio$/],
     ['av-29-de-diciembre', /^avenida 29 de diciembre$/],
-    ['av-pedro-muniz', /pedro muniz$/],
   ].map(([id, re]) => {
     const ways = osmWays.filter((w) => w.tags.highway && w.tags.name && (re as RegExp).test(normalize(w.tags.name)))
     return { id: id as string, name: ways[0]?.tags.name ?? String(id), ways }
@@ -153,12 +151,41 @@ for (const c of CANDIDATES) {
     const type = continues && corner ? portalType(corner.id, best.streetId) : 'acceso'
     const label = { entrada: 'Portada · ENTRADA', salida: 'Portada · SALIDA', doble: 'Portada · DOBLE', peatonal: 'Portada · PEATONAL', acceso: 'Acceso (en T)' }[type]
     const marks = `${gap ? ' ¹' : ''}${edge ? ' ²' : ''}`
-    out.push(`| ${c.name}${marks} | ${where} | ${continues ? streetName.get(best.streetId) : 'ninguna'} | ${label} | ${best ? `${best.offset.toFixed(0)} m` : '—'} | ${best ? `${best.angle.toFixed(0)}°` : '—'} |`)
+    // Lo que usa la app (src/data): portada con su tipo, o acceso. Si no coincide con OSM, se marca.
+    const entry = entries.find((e) => e.id === c.id)
+    const app = entry ? `Portada · ${appPortalType(entry, segments).toUpperCase()}` : accesses.some((a) => a.id === c.id) ? 'Acceso' : '—'
+    const agrees = app === '—' || app === label || (app === 'Acceso' && type === 'acceso')
+    const appCell = `${app}${!agrees ? ' ³' : ''}`
+    out.push(`| ${c.name}${marks} | ${where} | ${continues ? streetName.get(best.streetId) : 'ninguna'} | ${label} | ${best ? `${best.offset.toFixed(0)} m` : '—'} | ${best ? `${best.angle.toFixed(0)}°` : '—'} | ${appCell} |`)
     summary.push(`${c.extra ? '  (calle) ' : ''}${c.id.padEnd(22)} ${type.padEnd(9)} ${continues ? best.streetId : '-'} (${best?.offset.toFixed(0)} m, ${best?.angle.toFixed(0)}°)${edge ? ' EN EL LÍMITE' : ''}`)
   }
 }
 
 const NL = String.fromCharCode(10)
+// Alternancia: en cada lado, las portadas ordenadas por el orden de su calle.
+const SIDES = [
+  { name: 'Lado de Moche', axis: 'horizontal', end: 'izquierda' },
+  { name: 'Lado de Mansiche', axis: 'horizontal', end: 'derecha' },
+  { name: 'Lado de Larco', axis: 'vertical', end: 'arriba' },
+  { name: 'Lado de El Recreo', axis: 'vertical', end: 'abajo' },
+]
+const alternation = SIDES.map((side) => {
+  const list = streets
+    .filter((s) => s.axis === side.axis)
+    .sort((a, b) => a.order - b.order)
+    .flatMap((s) => {
+      const corner = `espana-${s.id}-${side.end}`
+      if (!intersections.some((i) => i.id === corner)) return []
+      const e = entries.find((x) => x.intersectionId === corner && x.continuationOf === s.id)
+      const t = appPortalType({ intersectionId: corner, continuationOf: s.id }, segments)
+      return [{ street: s.name, order: s.order, type: t, portal: e?.name }]
+    })
+  const oneWay = list.filter((x) => x.type === 'entrada' || x.type === 'salida')
+  const ok = oneWay.every((a) => oneWay.every((b) => a.order >= b.order || (a.type === b.type) === ((b.order - a.order) % 2 === 0)))
+  const items = list.map((x) => `${x.street} ${x.type}${x.portal ? ` (${x.portal})` : ''}`).join(' · ')
+  const others = list.filter((x) => x.type === 'doble' || x.type === 'peatonal').map((x) => `${x.street} (${x.type})`)
+  return `- **${side.name}:** ${items}. ${ok ? 'Se turnan' : '⚠️ NO se turnan'}${others.length ? `; no cuentan las de doble sentido o peatonales: ${others.join(', ')}` : ''}.`
+})
 const md = `# Portadas y accesos: la tabla
 
 Generado por \`scripts/osm-portals.ts\` con la caché de OpenStreetMap (\`referencia/osm/overpass.json\`).
@@ -177,22 +204,31 @@ Si no sigue de frente, es un **acceso** (llega en forma de T).
 
 En los accesos, el desfase y el ángulo son los de la calle interior más cercana, para comparar.
 
-## Avenidas revisadas (las 8 portadas de antes, los 6 accesos y la Av. Pedro Muñiz)
+## Portadas y accesos de la app
 
-| Avenida | Punto en la Av. España | Calle interior | Tipo | Desfase | Ángulo |
-|---|---|---|---|---|---|
+"Según OSM" aplica la regla a los datos de OSM; "En la app" es lo que usa Intramuros (src/data/entries.ts y accesses.ts).
+
+| Vía | Punto en la Av. España | Calle interior | Según OSM | Desfase | Ángulo | En la app |
+|---|---|---|---|---|---|---|
 ${rows.join(NL)}
+
+## ¿Se turnan las entradas y las salidas?
+
+En cada lado del óvalo, las portadas en el orden de sus calles (la regla de la Lección 7):
+
+${alternation.join(NL)}
 
 ## Otras calles con nombre que tocan la Av. España (no se agregan a la app)
 
 Son calles chicas. Se revisaron con la misma regla solo para saber si alguna sigue de frente.
 
-| Calle | Punto en la Av. España | Calle interior | Tipo | Desfase | Ángulo |
-|---|---|---|---|---|---|
+| Calle | Punto en la Av. España | Calle interior | Según OSM | Desfase | Ángulo | En la app |
+|---|---|---|---|---|---|---|
 ${extraRows.join(NL)}
 
 ¹ En OSM esta vía no llega a tocar la Av. España: queda un hueco de unos metros. Se usó su punta más cercana.
 ² En el límite: pasa la regla, pero con un desfase de más de ${CLEAR_OFFSET} m o un ángulo de más de ${CLEAR_ANGLE}°. Conviene confirmarlo en el terreno.
+³ La app no sigue a OSM aquí, porque Camila lo confirmó en el terreno (Fase 4, Ajustes 2).
 
 Datos: © OpenStreetMap contributors (ODbL).
 `

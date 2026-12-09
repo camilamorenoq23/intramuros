@@ -63,12 +63,12 @@ describe('Las lecciones', () => {
 })
 
 describe('Lo que enseñan, comparado con los datos', () => {
-  it('Lección 1: la Av. España es de doble sentido, hay 11 portadas y el Baluarte Herrera es un resto de la muralla', () => {
+  it('Lección 1: la Av. España es de doble sentido, hay 14 portadas y el Baluarte Herrera es un resto de la muralla', () => {
     const text = plain('ovalo')
     expect(data.segments.filter((s) => s.streetId === 'av-espana').every((s) => s.flow === 'twoway')).toBe(true)
     expect(text).toContain('doble sentido')
-    expect(data.entries).toHaveLength(11)
-    expect(text).toContain('hay 11')
+    expect(data.entries).toHaveLength(14)
+    expect(text).toContain('hay 14')
     expect(text).toContain('entre 1687 y 1690')
     const herrera = data.referencePoints.find((r) => r.id === 'baluarte-herrera')!
     expect(herrera.kind).toBe('bastion')
@@ -206,7 +206,7 @@ describe('Lo que enseñan, comparado con los datos', () => {
     expect(checked).toBeGreaterThan(40)
     // El ejemplo del texto (lado de Moche).
     const text = plain('portadas')
-    expect(text).toContain('D. de Almagro sale (Av. Moche), Orbegoso entra, Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela)')
+    expect(text).toContain('D. de Almagro sale (Calle Túpac Yupanqui), Orbegoso entra (Calle Huayna Cápac), Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela)')
     const atMoche = (id: string) => portalType({ intersectionId: `espana-${id}-izquierda`, continuationOf: id }, data.segments)
     expect(['d-de-almagro', 'orbegoso', 'gamarra', 'junin'].map(atMoche)).toEqual(['salida', 'entrada', 'salida', 'entrada'])
   })

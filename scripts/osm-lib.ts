@@ -54,6 +54,7 @@ export const STREET_PATTERNS: Record<string, RegExp> = {
   'av-espana': /^avenida espana$/,
 }
 export const ENTRY_PATTERNS: Record<string, RegExp> = {
+  // Las portadas de src/data/entries.ts (y la Av. Moche, que pasó a ser un acceso).
   'av-larco': /larco/,
   'av-moche': /^avenida moche$/,
   'av-mansiche': /^avenida mansiche$/,
@@ -62,6 +63,13 @@ export const ENTRY_PATTERNS: Record<string, RegExp> = {
   'av-el-ejercito': /^avenida (del|el) ejercito$/,
   'av-peru': /^avenida peru$/,
   'jr-union': /^jiron union$/,
+  'jr-atahualpa': /^jiron atahualpa$/,
+  'jr-francisco-de-zela': /^jiron francisco de zela$/,
+  'av-pedro-muniz': /pedro muniz$/,
+  'calle-tupac-yupanqui': /tupac yupanqui$/,
+  'calle-huayna-capac': /huayna capac$/,
+  'calle-salaverry': /^calle salaverry$/,
+  'calle-agricultura': /^calle agricultura$/,
 }
 export const matchName = (name: string | undefined, patterns: Record<string, RegExp>) => {
   if (!name) return null

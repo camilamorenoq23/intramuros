@@ -176,19 +176,26 @@ describe('Izquierda y derecha', () => {
     expect(rotationText(ejercito + 60, model, data.entries)).toBe('Giro libre')
   })
 
-  it('los lugares de referencia al entrar no se repiten entre entradas', () => {
-    const names = data.entries.flatMap((e) => {
+  it('los lugares de referencia al entrar no se repiten entre entradas (salvo si ya no queda otro)', () => {
+    const seen = new Map<string, string>()
+    const repeated: string[] = []
+    for (const e of data.entries) {
       const o = entryOrientation(e.id, data, model)!
-      return [o.leftLandmark, o.rightLandmark].filter(Boolean)
-    })
-    expect(new Set(names).size).toBe(names.length)
+      for (const name of [o.leftLandmark, o.rightLandmark]) {
+        if (!name) continue
+        if (seen.has(name)) repeated.push(`${e.id}: ${name}`)
+        seen.set(name, e.id)
+      }
+    }
+    // Calle Agricultura (a Colón): todos los lugares de la manzana Junín–Colón de su derecha ya
+    // los usan otras portadas; se nombra el más cercano a la entrada.
+    expect(repeated).toEqual(['calle-agricultura: Museo de Juguete'])
   })
 
   it('dice si se puede seguir de frente en auto', () => {
     const drive = Object.fromEntries(data.entries.map((e) => [e.id, entryOrientation(e.id, data, model)!.canDrive]))
     expect(drive).toEqual({
       'av-larco': 'partial', // Pizarro baja desde la Av. Larco, pero desde Orbegoso es peatonal
-      'av-moche': 'no', // D. de Almagro termina en la Av. Moche
       'av-mansiche': 'no', // Orbegoso termina en la Av. Mansiche
       'av-vera-enriquez': 'partial', // solo la última cuadra de Junín es de doble sentido
       'av-miraflores': 'no', // San Martín baja hacia la Av. Miraflores
@@ -198,6 +205,11 @@ describe('Izquierda y derecha', () => {
       'jr-atahualpa': 'no', // Gamarra va hacia el lado de Moche: termina en el Jr. Atahualpa
       'jr-francisco-de-zela': 'yes', // Junín va hacia el lado de Mansiche desde el Jr. Francisco de Zela
       'av-pedro-muniz': 'no', // Bolognesi va hacia el lado de Mansiche: termina en la Av. Pedro Muñiz
+      // Portadas confirmadas por Camila en el terreno (Ajustes 2, Paso 1).
+      'calle-tupac-yupanqui': 'no', // D. de Almagro termina en la Calle Túpac Yupanqui
+      'calle-huayna-capac': 'yes', // Orbegoso va hacia el lado de Mansiche desde la Calle Huayna Cápac
+      'calle-salaverry': 'yes', // D. de Almagro va hacia el lado de Moche desde la Calle Salaverry
+      'calle-agricultura': 'yes', // Colón va hacia el lado de Moche desde la Calle Agricultura
     })
   })
 

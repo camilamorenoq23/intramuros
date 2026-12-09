@@ -10,9 +10,11 @@ import type { EntryPoint } from './types.ts'
 // La Av. Túpac Amaru se quitó: según OSM no toca la Av. España (decisión O8).
 // Jr. Atahualpa y Jr. Francisco de Zela eran "accesos": siguen de frente en Gamarra y en
 // Junín, así que son portadas. La Av. Pedro Muñiz (en OSM, "Calle Pedro Muñiz") sigue en Bolognesi.
+// Confirmado por Camila en el terreno (Fase 4, Ajustes 2, Paso 1): la Av. Moche NO sigue de frente
+// en D. de Almagro (pasa a ser un acceso, ver osm-accesses.ts); sí son portadas Túpac Yupanqui
+// (→ D. de Almagro), Huayna Cápac (→ Orbegoso), Salaverry (→ D. de Almagro) y Agricultura (→ Colón).
 export const entries: EntryPoint[] = [
   { id: 'av-larco', name: 'Av. Larco', kind: 'avenue', intersectionId: 'espana-pizarro-arriba', side: 'top', continuationOf: 'pizarro', outerX: 965, outerY: 56, outerLat: -8.116474, outerLon: -79.031881, source: 'mapa' },
-  { id: 'av-moche', name: 'Av. Moche', kind: 'avenue', intersectionId: 'espana-d-de-almagro-izquierda', side: 'left', continuationOf: 'd-de-almagro', outerX: 56, outerY: 893, outerLat: -8.116925, outerLon: -79.025203, source: 'mapa' },
   { id: 'av-mansiche', name: 'Av. Mansiche', kind: 'avenue', intersectionId: 'espana-orbegoso-derecha', side: 'right', continuationOf: 'orbegoso', outerX: 2232, outerY: 1423, outerLat: -8.107439, outerLon: -79.031854, source: 'mapa' },
   { id: 'av-vera-enriquez', name: 'Av. Vera Enríquez', kind: 'avenue', intersectionId: 'espana-junin-derecha', side: 'right', continuationOf: 'junin', outerX: 2372, outerY: 1904, outerLat: -8.10523, outerLon: -79.030054, source: 'mapa' },
   { id: 'av-miraflores', name: 'Av. Miraflores', kind: 'avenue', intersectionId: 'espana-san-martin-abajo', side: 'bottom', continuationOf: 'san-martin', outerX: 1451, outerY: 2776, outerLat: -8.104291, outerLon: -79.024829, source: 'mapa' },
@@ -21,5 +23,9 @@ export const entries: EntryPoint[] = [
   { id: 'jr-union', name: 'Jr. Unión', kind: 'jiron', intersectionId: 'espana-ayacucho-abajo', side: 'bottom', continuationOf: 'ayacucho', outerX: 572, outerY: 2776, outerLat: -8.107422, outerLon: -79.020605, source: 'mapa' },
   { id: 'jr-atahualpa', name: 'Jr. Atahualpa', kind: 'jiron', intersectionId: 'espana-gamarra-izquierda', side: 'left', continuationOf: 'gamarra', outerX: 31, outerY: 1531, outerLat: -8.114699, outerLon: -79.022519, source: 'osm' },
   { id: 'jr-francisco-de-zela', name: 'Jr. Francisco de Zela', kind: 'jiron', intersectionId: 'espana-junin-izquierda', side: 'left', continuationOf: 'junin', outerX: 71, outerY: 1902, outerLat: -8.112763, outerLon: -79.021623, source: 'osm' },
+  { id: 'calle-tupac-yupanqui', name: 'Calle Túpac Yupanqui', kind: 'calle', intersectionId: 'espana-d-de-almagro-izquierda', side: 'left', continuationOf: 'd-de-almagro', outerX: 30, outerY: 936, outerLat: -8.116854, outerLon: -79.024703, source: 'confirmado-camila' },
+  { id: 'calle-huayna-capac', name: 'Calle Huayna Cápac', kind: 'calle', intersectionId: 'espana-orbegoso-izquierda', side: 'left', continuationOf: 'orbegoso', outerX: 30, outerY: 1214, outerLat: -8.11585, outerLon: -79.02363, source: 'confirmado-camila' },
+  { id: 'calle-salaverry', name: 'Calle Salaverry', kind: 'calle', intersectionId: 'espana-d-de-almagro-derecha', side: 'right', continuationOf: 'd-de-almagro', outerX: 2140, outerY: 1076, outerLat: -8.108372, outerLon: -79.033053, source: 'confirmado-camila' },
+  { id: 'calle-agricultura', name: 'Calle Agricultura', kind: 'calle', intersectionId: 'espana-colon-derecha', side: 'right', continuationOf: 'colon', outerX: 1935, outerY: 2134, outerLat: -8.104899, outerLon: -79.02855, source: 'confirmado-camila' },
   { id: 'av-pedro-muniz', name: 'Av. Pedro Muñiz', kind: 'avenue', intersectionId: 'espana-bolognesi-derecha', side: 'right', continuationOf: 'bolognesi', outerX: 2048, outerY: 767, outerLat: -8.109757, outerLon: -79.034139, source: 'osm' },
 ]

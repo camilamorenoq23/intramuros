@@ -12,15 +12,17 @@ const model = buildCityMap({ ...data, areas: data.mapAreas })
 const info = (id: string) => accessInfo(id, data, model)!
 
 describe('Accesos a la Av. España: datos (de OpenStreetMap)', () => {
-  it('las 11 portadas (las de la tabla de referencia/portadas-tabla.md)', () => {
+  it('las 14 portadas (las de la tabla de referencia/portadas-tabla.md)', () => {
     expect(data.entries.map((e) => e.id).sort()).toEqual([
-      'av-el-ejercito', 'av-larco', 'av-mansiche', 'av-miraflores', 'av-moche', 'av-pedro-muniz', 'av-peru', 'av-vera-enriquez',
+      'av-el-ejercito', 'av-larco', 'av-mansiche', 'av-miraflores', 'av-pedro-muniz', 'av-peru', 'av-vera-enriquez',
+      'calle-agricultura', 'calle-huayna-capac', 'calle-salaverry', 'calle-tupac-yupanqui',
       'jr-atahualpa', 'jr-francisco-de-zela', 'jr-union',
     ])
   })
 
-  it('son 4, cada uno en su propio punto (ninguno comparte lugar con otro)', () => {
-    expect(data.accesses.map((a) => a.id).sort()).toEqual(['av-28-de-julio', 'av-29-de-diciembre', 'av-jose-maria-eguren', 'av-juan-pablo-ii'])
+  // La Av. Moche es acceso desde los Ajustes 2: Camila confirmó en el terreno que no sigue de frente en D. de Almagro.
+  it('son 5, cada uno en su propio punto (ninguno comparte lugar con otro)', () => {
+    expect(data.accesses.map((a) => a.id).sort()).toEqual(['av-28-de-julio', 'av-29-de-diciembre', 'av-jose-maria-eguren', 'av-juan-pablo-ii', 'av-moche'])
     // Ningún acceso es a la vez portada.
     expect(data.accesses.some((a) => data.entries.some((e) => e.id === a.id))).toBe(false)
     const pts = model.accesses.map((a) => a.from)

@@ -149,6 +149,21 @@ export function portalLabelSize(lines: string[], font: number): { hw: number; hh
   return { hw: (longest * font * 0.6) / 2 + 2, hh: (lines.length * font * 1.2) / 2 + 1 }
 }
 
+/** Pantallas más angostas que esto (px) son "de celular". */
+export const NARROW_SCREEN = 600
+
+/**
+ * ¿Llevan nombre los accesos con esta cámara? (Ajustes 2, Paso 1.) En la compu, siempre.
+ * En el celular, con el óvalo completo hay demasiados puntos: solo las portadas llevan
+ * nombre, y los de los accesos aparecen al acercar (cuando el óvalo ya es 1,3 veces más
+ * ancho que la pantalla). Sus marcas se ven siempre.
+ */
+export function accessNamesVisible(model: CityMapModel, view: MapView): boolean {
+  if (view.width >= NARROW_SCREEN) return true
+  const xs = model.ovalExtent.map((q) => toScreen(view, q).x)
+  return Math.max(...xs) - Math.min(...xs) >= view.width * 1.3
+}
+
 /**
  * Los accesos que se dibujan con esta cámara: con el mapa muy alejado, un acceso pegado a una
  * portada (o a otro acceso) no se dibuja, para no encimar las marcas; aparece al acercarse.
@@ -252,7 +267,9 @@ export function placePortals(model: CityMapModel, view: MapView, withAccesses = 
   const marks = gates.flatMap((p) => (p.kind === 'access' ? [markBox({ mark: toScreen(view, p.at), markR: accessR })] : portalBoxes(view, p, portalR)))
   const placed: Box[] = []
   // Las marcas de todas se reservan; los nombres, solo los de `named` (si viene).
-  return gates.filter((p) => !named || named.has(p.id)).map((p) => {
+  // Los accesos, solo si sus nombres se ven con esta cámara (en el celular, al acercar).
+  const accessNames = accessNamesVisible(model, view)
+  return gates.filter((p) => (!named || named.has(p.id)) && (p.kind !== 'access' || accessNames)).map((p) => {
     const spot = placePortal(model, view, p, p.name, oval, [...marks, ...placed], withAccesses)
     placed.push(spot.label)
     return spot

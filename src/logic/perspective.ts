@@ -166,7 +166,10 @@ export function entryLandmarkPicks(data: ExploreData, model: CityMapModel): Map<
         })
         .filter((c) => c.side === side)
         // Primero los que no se usaron en otra entrada; entre ellos, el más conocido y el más cercano.
-        .sort((a, b) => Number(used.has(a.l.id)) - Number(used.has(b.l.id)) || fame(b.l) - fame(a.l) || a.s - b.s)
+        // Si todos ya se usaron (pasa con la Calle Agricultura, en Colón), el más cercano a la entrada.
+        .sort((a, b) =>
+          Number(used.has(a.l.id)) - Number(used.has(b.l.id)) ||
+          (used.has(a.l.id) ? a.s - b.s : fame(b.l) - fame(a.l) || a.s - b.s))
       const best = candidates[0]
       if (best) {
         choice[side] = best.l.name

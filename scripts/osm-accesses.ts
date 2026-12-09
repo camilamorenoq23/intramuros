@@ -1,6 +1,9 @@
 // Accesos a la Av. España (Fase 4, Paso 2): vías de afuera que llegan a la Av. España pero
 // no siguen de frente hacia el centro (en forma de T). Las portadas están en src/data/entries.ts;
 // Jr. Atahualpa y Jr. Francisco de Zela pasaron a ser portadas (ver scripts/osm-portals.ts).
+// La Av. Moche dejó de ser portada (Ajustes 2, Paso 1, confirmado por Camila): no sigue de frente
+// en D. de Almagro. En OSM no llega a tocar la Av. España (hay un hueco de unos metros): se usa
+// su punta más cercana al anillo, hasta GAP metros.
 // Lee la descarga de OpenStreetMap guardada en referencia/osm/overpass.json (la misma caché
 // de osm-compare y osm-geometry) y GENERA src/data/accesses.ts. No editar ese archivo a mano.
 //   npm run osm:accesses
@@ -16,7 +19,10 @@ const WANTED: { pattern: RegExp; id: string; name: string; kind: 'avenue' | 'jir
   { pattern: /^avenida juan pablo ii$/, id: 'av-juan-pablo-ii', name: 'Av. Juan Pablo II', kind: 'avenue' },
   { pattern: /^avenida 28 de julio$/, id: 'av-28-de-julio', name: 'Av. 28 de Julio', kind: 'avenue' },
   { pattern: /^avenida 29 de diciembre$/, id: 'av-29-de-diciembre', name: 'Av. 29 de Diciembre', kind: 'avenue' },
+  { pattern: /^avenida moche$/, id: 'av-moche', name: 'Av. Moche', kind: 'avenue' },
 ]
+/** Si la vía no toca el anillo en OSM, su punta más cercana sirve si está a menos de esto (metros). */
+const GAP = 60
 /** Dos puntos de contacto más cerca que esto son el mismo acceso (metros). */
 const SAME_POINT = 40
 /** Si el acceso queda a menos de esto de una esquina del anillo, llega justo a esa esquina. */
@@ -55,8 +61,19 @@ for (const want of WANTED) {
     if (onRing(last)) touches.push({ node: last, role: oneway ? 'arrive' : 'both', way: w.id })
   }
   if (touches.length === 0) {
-    console.log(`⚠ ${want.name}: no toca la Av. España en OSM`)
-    continue
+    // Hueco en OSM: la punta (de cualquier tramo) más cercana al anillo, si está cerca.
+    const ends = ways.flatMap((w) => [
+      { node: w.nodes[0], role: (w.tags.oneway === 'yes' ? 'leave' : 'both') as Touch['role'], way: w.id },
+      { node: w.nodes[w.nodes.length - 1], role: (w.tags.oneway === 'yes' ? 'arrive' : 'both') as Touch['role'], way: w.id },
+    ])
+    const gap = (t: Touch) => Math.min(...ringCorners.map((c) => dist(c.p, pos.get(t.node)!)))
+    const best = ends.sort((a, b) => gap(a) - gap(b))[0]
+    if (!best || gap(best) > GAP) {
+      console.log(`⚠ ${want.name}: no toca la Av. España en OSM`)
+      continue
+    }
+    console.log(`  ${want.name}: no toca la Av. España en OSM; se usa su punta a ${Math.round(gap(best))} m de la esquina más cercana`)
+    touches.push(best)
   }
   // Los contactos cercanos entre sí son un solo acceso.
   const groups: Touch[][] = []

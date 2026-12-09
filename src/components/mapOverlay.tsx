@@ -6,7 +6,7 @@ import { readableAngle, toScreen, type MapView } from '../logic/mapView.ts'
 import { glyphFor } from './glyphs.ts'
 import { GlyphIcon } from './mapIcons.tsx'
 import type { PortalType } from '../logic/portalType.ts'
-import { accessMarkRadius, markBox, portalSignAt, portalSignRadius, placePortal, portalsOf, portalMarkRadius, visibleAccesses, type PortalSpot } from '../logic/portals.ts'
+import { accessMarkRadius, accessNamesVisible, markBox, portalSignAt, portalSignRadius, placePortal, portalsOf, portalMarkRadius, visibleAccesses, type PortalSpot } from '../logic/portals.ts'
 import { boxesOverlap, boxPoints, rectToBox, type Box, type ScreenRect } from '../logic/screenBox.ts'
 import { MAP_FONT as FONT, MAP_STYLE } from './mapStyle.ts'
 
@@ -294,7 +294,7 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
     }
     // El nombre se aleja por la avenida hasta no chocar; si no cabe, prueba el nombre corto.
     const avoid = [...hard.list(), ...allMarkBoxes, ...accessBoxes]
-    const shortName = m.p.name.replace(/^(Av|Jr)\.\s*/, '')
+    const shortName = m.p.name.replace(/^(Av\.|Jr\.|Calle)\s*/, '')
     let spot: PortalSpot | null = null
     for (const name of shortName !== m.p.name ? [m.p.name, shortName] : [m.p.name]) {
       const s = placePortal(model, view, m.p, name, oval, avoid, o.accesses !== false)
@@ -330,10 +330,12 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
   })
   // ── Accesos a la Av. España: marca chica y nombre más chico; ceden el lugar a las portadas ──
   // (Si su nombre no cabe, no se escribe: los accesos no llevan letreros en el borde.)
+  // En el celular, con el óvalo completo, los accesos van sin nombre (aparece al acercar).
+  const accessNames = accessNamesVisible(model, view)
   accessMarks.forEach((m, i) => {
-    if (!accessShown[i] || !named(m.p.id)) return
+    if (!accessShown[i] || !named(m.p.id) || !accessNames) return
     const avoid = [...hard.list(), ...allMarkBoxes, ...accessBoxes]
-    const shortName = m.p.name.replace(/^(Av|Jr)\.\s*/, '')
+    const shortName = m.p.name.replace(/^(Av\.|Jr\.|Calle)\s*/, '')
     let spot: PortalSpot | null = null
     for (const name of [m.p.name, shortName]) {
       const s = placePortal(model, view, m.p, name, oval, avoid)

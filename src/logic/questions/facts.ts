@@ -25,6 +25,7 @@ export const nameOf = (ctx: QuizContext, id: string) => streetById(ctx, id).name
 export function inPhrase(name: string): string {
   if (/^av\./i.test(name)) return `la ${name}`
   if (/^jr\./i.test(name)) return `el ${name}`
+  if (/^calle /i.test(name)) return `la ${name}`
   return name
 }
 

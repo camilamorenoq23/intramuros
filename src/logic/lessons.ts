@@ -74,8 +74,11 @@ const lesson6Place = (q: Question, ctx: QuizContext) => {
 const HORIZONTAL = ['a-ugarte', 'bolognesi', 'd-de-almagro', 'orbegoso', 'gamarra', 'junin', 'colon', 'estete']
 const VERTICAL = ['grau', 'ayacucho', 'bolivar', 'pizarro', 'independencia', 'san-martin', 'zepita']
 const PORTAL_STREETS = ['pizarro', 'd-de-almagro', 'orbegoso', 'junin', 'san-martin', 'independencia', 'bolivar', 'ayacucho', 'gamarra', 'bolognesi']
-/** Las 11 portadas (lección 7: todas con nombre; los accesos, atenuados). */
-const PORTALS = ['av-larco', 'av-moche', 'av-mansiche', 'av-vera-enriquez', 'av-miraflores', 'av-el-ejercito', 'av-peru', 'jr-union', 'jr-atahualpa', 'jr-francisco-de-zela', 'av-pedro-muniz']
+/** Las 14 portadas (lección 7: todas con nombre; los accesos, atenuados). */
+const PORTALS = [
+  'av-larco', 'av-mansiche', 'av-vera-enriquez', 'av-miraflores', 'av-el-ejercito', 'av-peru', 'jr-union', 'jr-atahualpa',
+  'jr-francisco-de-zela', 'av-pedro-muniz', 'calle-tupac-yupanqui', 'calle-huayna-capac', 'calle-salaverry', 'calle-agricultura',
+]
 const street = (id: string): MapTarget => ({ kind: 'street', id })
 
 // ── Las 7 lecciones ─────────────────────────────────────────────────
@@ -89,7 +92,7 @@ export const LESSONS: Lesson[] = [
     paragraphs: [
       'El Centro Histórico de Trujillo es todo lo que queda dentro de la **Av. España**: el óvalo resaltado en el mapa. La Av. España es de **doble sentido**: los autos la recorren en las dos direcciones.',
       'Esa avenida sigue el trazo de la **muralla** que rodeó la ciudad, construida entre **1687 y 1690**. Por eso esta app se llama **Intramuros**: «dentro de los muros». Todavía quedan restos, como el **Baluarte Herrera**, junto a la Av. España, cerca de la Av. Miraflores (en el mapa, con forma de baluarte).',
-      'A la Av. España llegan avenidas y jirones de afuera. Los que siguen de frente, cruzando la Av. España, como una calle del centro son las **portadas**, las puertas del óvalo (marca de arco): hay 11. Los que llegan sin seguir de frente, en forma de T, son los **accesos** (marca redonda, con el nombre más suave).',
+      'A la Av. España llegan avenidas y jirones de afuera. Los que siguen de frente, cruzando la Av. España, como una calle del centro son las **portadas**, las puertas del óvalo (marca de arco): hay 14. Los que llegan sin seguir de frente, en forma de T, son los **accesos** (marca redonda, con el nombre más suave).',
     ],
     map: {
       perspective: 'entry:av-el-ejercito',
@@ -112,7 +115,7 @@ export const LESSONS: Lesson[] = [
       'Para recordarlas: **«Andrea Baila, Diego Observa, Gaby Juega, Carlos Escucha»**. Cada palabra empieza con la letra de una calle: A, B, D, O, G, J, C, E.',
     ],
     map: {
-      perspective: 'entry:av-moche',
+      perspective: 'entry:calle-huayna-capac',
       highlights: HORIZONTAL.map(street),
       names: true, onlyNames: HORIZONTAL, places: false,
     },
@@ -222,9 +225,9 @@ export const LESSONS: Lesson[] = [
     summary: 'Por qué portadas entran los autos, por cuáles salen y la regla que las ordena.',
     paragraphs: [
       'Cada **portada** sigue de frente como una calle del centro. Si esa calle se aleja de la Av. España, la portada es una **entrada**: los autos entran (señal verde, la flecha apunta al centro). Si la calle va hacia la Av. España, es una **salida**: los autos salen (señal roja); a pie sí se entra.',
-      '**Entradas:** Av. Larco (al Pizarro, en auto solo hasta Orbegoso), Av. El Ejército (a Independencia), Av. Perú (a Bolívar) y Jr. Francisco de Zela (a Junín). La Av. Vera Enríquez (a Junín) es de **doble sentido**: entras en auto, pero solo hasta Zepita.',
-      '**Salidas:** Av. Moche (D. de Almagro), Av. Mansiche (Orbegoso), Av. Miraflores (San Martín), Jr. Unión (Ayacucho), Jr. Atahualpa (Gamarra) y Av. Pedro Muñiz (Bolognesi).',
-      '**La regla:** como los sentidos se turnan, en cada lado del óvalo las calles que llegan a la Av. España también se turnan: una entra y la siguiente sale. Del lado de Moche, por ejemplo: D. de Almagro sale (Av. Moche), Orbegoso entra, Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela).',
+      '**Entradas:** Av. Larco (al Pizarro, en auto solo hasta Orbegoso), Av. El Ejército (a Independencia), Av. Perú (a Bolívar), Jr. Francisco de Zela (a Junín), Calle Huayna Cápac (a Orbegoso), Calle Salaverry (a D. de Almagro) y Calle Agricultura (a Colón). La Av. Vera Enríquez (a Junín) es de **doble sentido**: entras en auto, pero solo hasta Zepita.',
+      '**Salidas:** Calle Túpac Yupanqui (D. de Almagro), Av. Mansiche (Orbegoso), Av. Miraflores (San Martín), Jr. Unión (Ayacucho), Jr. Atahualpa (Gamarra) y Av. Pedro Muñiz (Bolognesi).',
+      '**La regla:** como los sentidos se turnan, en cada lado del óvalo las calles que llegan a la Av. España también se turnan: una entra y la siguiente sale. Del lado de Moche, por ejemplo: D. de Almagro sale (Calle Túpac Yupanqui), Orbegoso entra (Calle Huayna Cápac), Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela).',
     ],
     map: {
       perspective: 'entry:av-el-ejercito',

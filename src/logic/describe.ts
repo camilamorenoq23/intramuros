@@ -44,9 +44,9 @@ export function andBefore(word: string): 'y' | 'e' {
   return 'y'
 }
 
-/** Nombre dentro de una frase: las avenidas llevan artículo ("la Av. España"). */
+/** Nombre dentro de una frase: las avenidas llevan artículo ("la Av. España"), y las "Calle …" también. */
 function inSentence(name: string): string {
-  return /^av\./i.test(name) ? `la ${name}` : name
+  return /^(av\.|calle )/i.test(name) ? `la ${name}` : name
 }
 
 /** "A y B", "A, B y C" (con "e" cuando toca). */
