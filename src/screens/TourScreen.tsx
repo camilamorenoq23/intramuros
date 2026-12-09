@@ -13,7 +13,7 @@ import { lessonByNumber } from '../logic/lessons.ts'
 import { photoFrame, placePhoto } from '../logic/placePhotos.ts'
 import { makeAttempt, useProgress } from '../logic/questions/progress.ts'
 import type { Question } from '../logic/questions/types.ts'
-import { buildTour, tourQuestion, tourSeed, TOUR_GRID, type Tour } from '../logic/tour.ts'
+import { buildTour, legSeen, tourQuestion, tourSeed, TOUR_GRID, type Tour } from '../logic/tour.ts'
 
 // RECORRIDO GUIADO (Fase 6, Paso B): "Un paseo desde tu lugar", con Balú, el Guardián de la muralla.
 // #recorrido. En 5 momentos:
@@ -39,21 +39,27 @@ interface TourScreenProps {
   /** Al final: "¿Seguimos con la Lección 1?". */
   onLesson: () => void
   onExplore: () => void
-  /** Al terminar el paseo (para guardar lo visto). */
-  onFinish?: (tour: Tour) => void
 }
 
 const ctx = quizCtx
 const nameOf = (id: string) => data.landmarks.find((l) => l.id === id)?.name ?? id
 const streetName = (id: string) => data.streets.find((s) => s.id === id)?.name ?? id
 
-function TourScreen({ onExit, onSkip, onLesson, onExplore, onFinish }: TourScreenProps) {
+function TourScreen({ onExit, onSkip: goSkip, onLesson, onExplore }: TourScreenProps) {
   const [stage, setStage] = useState<Stage>({ step: 'intro', n: 1 })
   const [known, setKnown] = useState<string[]>([])
   const [seed, setSeed] = useState<number | null>(null)
   const tour = useMemo(() => buildTour(ctx, known, seed ?? tourSeed(known)), [known, seed])
   const [sessionId, setSessionId] = useState(() => `recorrido-${Date.now().toString(36)}`)
   const addAttempt = useProgress((s) => s.addAttempt)
+  const markSeen = useProgress((s) => s.markSeen)
+  const finishTour = useProgress((s) => s.finishTour)
+  const skipTour = useProgress((s) => s.skipTour)
+  /** "Ya conozco el centro": se anota (la portada deja de proponer el recorrido) y se va a Aprende. */
+  const onSkip = () => {
+    skipTour()
+    goSkip()
+  }
 
   const start = (places: string[]) => {
     setKnown(places)
@@ -61,10 +67,13 @@ function TourScreen({ onExit, onSkip, onLesson, onExplore, onFinish }: TourScree
   }
   /** Después de llegar a una parada: mini pregunta, la parada siguiente o el final. */
   const arrived = (leg: number) => {
+    // Lo visto en este tramo queda guardado aunque la persona no termine el paseo.
+    const seen = legSeen(tour.legs[leg])
+    markSeen(seen.streets, seen.places)
     const q = tour.questionAfter.includes(leg + 1) ? tourQuestion(ctx, tour, leg + 1, tourSeed(known) + leg + 1) : null
     if (q) return setStage({ step: 'question', after: leg + 1, q })
     if (leg + 1 < tour.legs.length) return setStage({ step: 'walk', leg: leg + 1, run: 0 })
-    onFinish?.(tour)
+    finishTour()
     setStage({ step: 'done' })
   }
 

@@ -1,4 +1,5 @@
 import { LessonThumb } from '../components/LessonThumb.tsx'
+import { Guardian } from '../components/tour/Guardian.tsx'
 import { TopBar } from '../components/identity/IdentityParts.tsx'
 import { appModel } from '../logic/appModel.ts'
 import { LESSONS, lessonMinutes } from '../logic/lessons.ts'
@@ -7,20 +8,23 @@ import { lessonState, useProgress } from '../logic/questions/progress.ts'
 // Lista de lecciones de "Aprender" (Ajustes 2, Paso 5): un camino a lo largo de la muralla,
 // con estaciones numeradas unidas por una línea. Cada estación tiene una miniatura de su mapa,
 // el tiempo estimado y su estado (pendiente, siguiente o completada, con el mejor resultado).
-// Arriba, "Continuar" lleva a la siguiente lección pendiente.
+// Arriba, "Continuar" lleva a la siguiente lección pendiente; debajo, el recorrido guiado
+// con Balú (Fase 6), para hacerlo (o repetirlo) cuando quieras.
 
 const model = appModel
 
 interface LearnMenuScreenProps {
   onOpen: (n: number) => void
+  onTour: () => void
   onBack: () => void
 }
 
 /** Alto del círculo de cada estación (px): la línea pasa por su centro. */
 const STATION = 44
 
-function LearnMenuScreen({ onOpen, onBack }: LearnMenuScreenProps) {
+function LearnMenuScreen({ onOpen, onTour, onBack }: LearnMenuScreenProps) {
   const lessons = useProgress((s) => s.lessons)
+  const toursDone = useProgress((s) => s.tour.finished)
   // Completada: con 2 de 3 o más. Con menos: "Para repasar" (no traba; "Continuar" sigue a la siguiente).
   const finished = LESSONS.filter((l) => lessonState(lessons[l.id]) === 'done').length
   const nextUp = LESSONS.find((l) => !lessons[l.id])
@@ -49,6 +53,20 @@ function LearnMenuScreen({ onOpen, onBack }: LearnMenuScreenProps) {
               : toReview
                 ? `Repasar: lección ${toReview.number}, ${lower(toReview.title)}`
                 : `Completaste las ${LESSONS.length}. Repasar desde la lección 1`}
+          </span>
+          <span aria-hidden="true" className="text-xl">→</span>
+        </button>
+
+        <button
+          type="button" onClick={onTour}
+          className="mt-3 flex min-h-[56px] w-full items-center gap-3 rounded-card border border-line bg-surface px-3 py-2 text-left text-ink hover:border-line-strong"
+        >
+          <Guardian pose="saluda" size={44} decorative />
+          <span className="flex-1">
+            <span className="block font-bold">Paseo guiado con Balú</span>
+            <span className="block text-sm text-muted">
+              {toursDone > 0 ? 'Haz otro paseo, desde otro lugar.' : 'Recorre el centro calle por calle, desde un lugar que ya conoces.'}
+            </span>
           </span>
           <span aria-hidden="true" className="text-xl">→</span>
         </button>

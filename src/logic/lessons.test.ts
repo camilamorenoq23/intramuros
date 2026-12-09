@@ -5,7 +5,7 @@ import { boldParts, generateMatching, LESSON6_PLACES, LESSONS, lessonMinutes, le
 import { entryOrientation } from './perspective.ts'
 import { portalType } from './portalType.ts'
 import { DIRECTION_SIDE, SIDE_NAME } from './questions/facts.ts'
-import { migrateProgress, PROGRESS_VERSION, recordLesson } from './questions/progress.ts'
+import { migrateProgress, PROGRESS_VERSION, recordLesson, recordSeen } from './questions/progress.ts'
 import { createRng } from './questions/random.ts'
 import type { QuizContext } from './questions/types.ts'
 import { descriptions } from '../data/descriptions.ts'
@@ -274,12 +274,27 @@ describe('Lección 8: los lugares que ves', () => {
   })
 })
 
-describe('Progreso de las lecciones (versión 2)', () => {
-  it('lo guardado con la versión 1 se convierte sin perder los intentos', () => {
-    expect(PROGRESS_VERSION).toBe(2)
+describe('Progreso: lecciones (versión 2) y recorrido guiado (versión 3)', () => {
+  const fresh = { seen: { streets: {}, places: {} }, tour: { finished: 0, lastFinishedAt: null, skippedAt: null } }
+  it('lo guardado con las versiones 1 y 2 se convierte sin perder intentos ni lecciones', () => {
+    expect(PROGRESS_VERSION).toBe(3)
     const attempts = [{ questionId: 'x' }]
-    expect(migrateProgress({ version: 1, attempts }, 1)).toEqual({ version: 2, attempts, lessons: {} })
-    expect(migrateProgress(undefined, 0)).toEqual({ version: 2, attempts: [], lessons: {} })
+    expect(migrateProgress({ version: 1, attempts }, 1)).toEqual({ version: 3, attempts, lessons: {}, ...fresh })
+    expect(migrateProgress(undefined, 0)).toEqual({ version: 3, attempts: [], lessons: {}, ...fresh })
+    const lessons = { ovalo: { firstDoneAt: 'a', lastDoneAt: 'b', bestCorrect: 3, total: 3 } }
+    expect(migrateProgress({ version: 2, attempts, lessons }, 2)).toEqual({ version: 3, attempts, lessons, ...fresh })
+    // Lo de la versión 3 se conserva tal cual.
+    const v3 = { version: 3, attempts, lessons, seen: { streets: { pizarro: 'c' }, places: {} }, tour: { finished: 2, lastFinishedAt: 'd', skippedAt: null } }
+    expect(migrateProgress(v3, 3)).toEqual(v3)
+  })
+
+  it('lo visto en el recorrido guarda la fecha de la primera vez', () => {
+    const a = recordSeen({ streets: {}, places: {} }, ['pizarro'], ['catedral'], new Date('2026-12-08T10:00:00Z'))
+    const b = recordSeen(a, ['pizarro', 'gamarra'], ['catedral'], new Date('2026-12-09T10:00:00Z'))
+    expect(b).toEqual({
+      streets: { pizarro: '2026-12-08T10:00:00.000Z', gamarra: '2026-12-09T10:00:00.000Z' },
+      places: { catedral: '2026-12-08T10:00:00.000Z' },
+    })
   })
 
   it('anota la primera y la última vez, y se queda con el mejor resultado', () => {

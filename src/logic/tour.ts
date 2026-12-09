@@ -435,6 +435,13 @@ export function arrivalText(ctx: QuizContext, leg: Pick<TourLeg, 'to' | 'arrival
     : `Llegaste ${to}: queda a tu ${SIDE_WORD[leg.arrival.side]}.`
 }
 
+/** Lo que se ve en un tramo: sus calles, sus dos paradas y los lugares que se nombran al pasar. */
+export function legSeen(leg: TourLeg): { streets: string[]; places: string[] } {
+  const streets = [...new Set(leg.runs.map((r) => r.streetId))]
+  const places = [...new Set([leg.from, leg.to, ...leg.runs.flatMap((r) => r.mentions.map((m) => m.id))])]
+  return { streets, places }
+}
+
 /**
  * El paseo completo, desde los lugares que la persona conoce (lista vacía: "No conozco ninguno").
  * Con otra semilla ("Hacer otro paseo"), otras paradas nuevas.
@@ -456,8 +463,8 @@ export function buildTour(ctx: QuizContext, known: string[], seed = tourSeed(kno
     spot = found.door ? { placeId: to, door: found.door, corner: null } : { placeId: to, door: null, corner: found.endCorner }
   }
   const questionAfter = legs.map((_, i) => i + 1).filter((n) => n % QUESTION_EVERY === 0 && n < legs.length)
-  const streets = [...new Set(legs.flatMap((l) => l.runs.map((r) => r.streetId)))]
-  const places = [...new Set([...stops, ...legs.flatMap((l) => l.runs.flatMap((r) => r.mentions.map((m) => m.id)))])]
+  const streets = [...new Set(legs.flatMap((l) => legSeen(l).streets))]
+  const places = [...new Set([...stops, ...legs.flatMap((l) => legSeen(l).places)])]
   return { known: [...knownSet], stops, legs, questionAfter, streets, places }
 }
 

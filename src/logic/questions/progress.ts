@@ -8,8 +8,10 @@ import type { Answer, Difficulty, Question, QuestionType } from './types.ts'
 // migrarlo más adelante (por ejemplo, a una cuenta en la nube) sin perder nada.
 // La Fase 7 (campaña, racha, mapa de calor) se construye leyendo estos intentos.
 // Versión 2 (Fase 4, Paso 4): además de los intentos, qué lecciones de "Aprender" terminaste.
+// Versión 3 (Fase 6, Paso B): las calles y los lugares que viste en el recorrido guiado, y
+// si lo terminaste o lo saltaste ("Ya conozco el centro").
 
-export const PROGRESS_VERSION = 2
+export const PROGRESS_VERSION = 3
 export const PROGRESS_KEY = 'intramuros-progreso'
 
 /** Un intento: una pregunta, lo que respondió la persona y si estuvo bien. */
@@ -54,13 +56,53 @@ export interface ProgressDataV2 {
   lessons: Record<string, LessonRecordV2>
 }
 
-/** Convierte lo guardado con una versión vieja al formato actual (sin perder intentos). */
-export function migrateProgress(saved: unknown, fromVersion: number): ProgressDataV2 {
-  const old = (saved ?? {}) as Partial<ProgressDataV2>
+/** Lo visto en el recorrido guiado: id de la calle o del lugar → primera vez que lo viste (ISO 8601). */
+export interface SeenV3 {
+  streets: Record<string, string>
+  places: Record<string, string>
+}
+
+/** El recorrido guiado: cuántas veces lo terminaste y si elegiste "Ya conozco el centro". */
+export interface TourRecordV3 {
+  finished: number
+  lastFinishedAt: string | null
+  skippedAt: string | null
+}
+
+export interface ProgressDataV3 {
+  version: 3
+  attempts: AttemptV1[]
+  lessons: Record<string, LessonRecordV2>
+  seen: SeenV3
+  tour: TourRecordV3
+}
+
+export const emptySeen = (): SeenV3 => ({ streets: {}, places: {} })
+export const emptyTour = (): TourRecordV3 => ({ finished: 0, lastFinishedAt: null, skippedAt: null })
+
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** Convierte lo guardado con una versión vieja al formato actual (sin perder intentos ni lecciones). */
+export function migrateProgress(saved: unknown, fromVersion: number): ProgressDataV3 {
+  const old = (saved ?? {}) as Partial<ProgressDataV3>
   const attempts = Array.isArray(old.attempts) ? old.attempts : []
   // La versión 1 no tenía lecciones.
-  const lessons = fromVersion >= 2 && old.lessons && typeof old.lessons === 'object' ? old.lessons : {}
-  return { version: 2, attempts, lessons }
+  const lessons = fromVersion >= 2 && isRecord(old.lessons) ? old.lessons : {}
+  // Las versiones 1 y 2 no tenían recorrido: empieza vacío.
+  const seen = fromVersion >= 3 && isRecord(old.seen) && isRecord(old.seen.streets) && isRecord(old.seen.places) ? old.seen : emptySeen()
+  const tour = fromVersion >= 3 && isRecord(old.tour) ? { ...emptyTour(), ...old.tour } : emptyTour()
+  return { version: 3, attempts, lessons, seen, tour }
+}
+
+/** Anota lo visto: guarda la fecha solo la primera vez (lo ya visto conserva su fecha). */
+export function recordSeen(seen: SeenV3, streets: string[], places: string[], now = new Date()): SeenV3 {
+  const at = now.toISOString()
+  const add = (list: Record<string, string>, ids: string[]) => {
+    const next = { ...list }
+    for (const id of ids) next[id] ??= at
+    return next
+  }
+  return { streets: add(seen.streets, streets), places: add(seen.places, places) }
 }
 
 /**
@@ -142,9 +184,14 @@ export function bestRounds(attempts: AttemptV1[], size: number): Partial<Record<
 /** Como mucho se guardan los últimos 5000 intentos (el navegador tiene un límite de espacio). */
 const MAX_ATTEMPTS = 5000
 
-interface ProgressState extends ProgressDataV2 {
+interface ProgressState extends ProgressDataV3 {
   addAttempt: (attempt: AttemptV1) => void
   finishLesson: (lessonId: string, correct: number, total: number) => void
+  /** Recorrido guiado: al llegar a cada parada se anotan las calles y los lugares del tramo. */
+  markSeen: (streets: string[], places: string[]) => void
+  finishTour: () => void
+  /** "Ya conozco el centro": la portada deja de proponer el recorrido. */
+  skipTour: () => void
   clear: () => void
 }
 
@@ -154,16 +201,21 @@ export const useProgress = create<ProgressState>()(
       version: PROGRESS_VERSION,
       attempts: [],
       lessons: {},
+      seen: emptySeen(),
+      tour: emptyTour(),
       addAttempt: (attempt) => set((s) => ({ attempts: [...s.attempts, attempt].slice(-MAX_ATTEMPTS) })),
       finishLesson: (lessonId, correct, total) => set((s) => ({ lessons: recordLesson(s.lessons, lessonId, correct, total) })),
-      clear: () => set({ attempts: [], lessons: {} }),
+      markSeen: (streets, places) => set((s) => ({ seen: recordSeen(s.seen, streets, places) })),
+      finishTour: () => set((s) => ({ tour: { ...s.tour, finished: s.tour.finished + 1, lastFinishedAt: new Date().toISOString() } })),
+      skipTour: () => set((s) => ({ tour: { ...s.tour, skippedAt: s.tour.skippedAt ?? new Date().toISOString() } })),
+      clear: () => set({ attempts: [], lessons: {}, seen: emptySeen(), tour: emptyTour() }),
     }),
     {
       name: PROGRESS_KEY,
       version: PROGRESS_VERSION,
       // Solo se guardan los datos (no las funciones).
-      partialize: (s): ProgressDataV2 => ({ version: 2, attempts: s.attempts, lessons: s.lessons }),
-      // Cuando cambia el formato, aquí se convierte lo viejo al nuevo (de la versión 1 a la 2).
+      partialize: (s): ProgressDataV3 => ({ version: 3, attempts: s.attempts, lessons: s.lessons, seen: s.seen, tour: s.tour }),
+      // Cuando cambia el formato, aquí se convierte lo viejo al nuevo (de la versión 1 o 2 a la 3).
       migrate: (saved, fromVersion) => migrateProgress(saved, fromVersion),
     },
   ),

@@ -5,7 +5,7 @@ import { blockSides, placeDoors, tourDoors } from './placeCard.ts'
 import { leftIsLower, screenUp } from './perspective.ts'
 import { PHOTO_IN_DOUBT, placePhoto } from './placePhotos.ts'
 import { blockSide, RING } from './questions/facts.ts'
-import { arrivalText, buildTour, famousPlaces, headingRotation, isCommercial, planStops, relativeSide, TOUR_GRID, TOUR_SIZE, tourQuestion, type Tour } from './tour.ts'
+import { arrivalText, buildTour, famousPlaces, headingRotation, isCommercial, legSeen, planStops, relativeSide, TOUR_GRID, TOUR_SIZE, tourQuestion, type Tour } from './tour.ts'
 
 // Recorrido guiado (Fase 6, Paso A): el paseo, sus frases y sus mini preguntas.
 
@@ -260,6 +260,15 @@ describe('Recorrido guiado: mini preguntas y progreso', () => {
     for (const t of tours) {
       for (const leg of t.legs) for (const run of leg.runs) expect(t.streets).toContain(run.streetId)
       for (const id of t.stops) expect(t.places).toContain(id)
+    }
+  })
+
+  it('lo que se guarda al llegar a cada parada suma todo lo visto en el paseo', () => {
+    for (const t of tours) {
+      const seen = t.legs.map(legSeen)
+      expect(new Set(seen.flatMap((s) => s.streets))).toEqual(new Set(t.streets))
+      expect(new Set(seen.flatMap((s) => s.places))).toEqual(new Set(t.places))
+      for (const id of seen.flatMap((s) => s.places)) expect(quizCtx.data.landmarks.some((l) => l.id === id), id).toBe(true)
     }
   })
 })

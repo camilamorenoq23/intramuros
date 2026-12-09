@@ -91,6 +91,7 @@ function App() {
   // Dos selectores simples (números): así la portada solo se vuelve a dibujar si cambian.
   const lessonsDone = useProgress((s) => LESSONS.filter((l) => s.lessons[l.id]).length)
   const attemptCount = useProgress((s) => s.attempts.length)
+  const tourTouched = useProgress((s) => s.tour.finished > 0 || s.tour.skippedAt !== null)
 
   useEffect(() => {
     const onChange = () => setRoute(readRoute())
@@ -104,7 +105,7 @@ function App() {
 
   const newSeed = () => Math.floor(Math.random() * 1e6)
   const start = (c: SessionConfig) => go(`practicar/${c.type}/${c.level}/${newSeed()}`)
-  if (route.screen === 'learn') return <LearnMenuScreen onOpen={(n) => go(`aprender/${n}`)} onBack={() => go('')} />
+  if (route.screen === 'learn') return <LearnMenuScreen onOpen={(n) => go(`aprender/${n}`)} onTour={() => go('recorrido')} onBack={() => go('')} />
   if (route.screen === 'lesson') {
     return (
       <LessonScreen
@@ -148,8 +149,10 @@ function App() {
     }
     return <ExploreScreen key={route.key} initial={route.initial} onBack={back} />
   }
-  // Primera visita (sin lecciones ni respuestas guardadas): se recomienda empezar por Aprender.
-  const firstVisit = lessonsDone === 0 && attemptCount === 0
+  // Primera visita (sin lecciones, respuestas ni recorrido guardados): se recomienda empezar
+  // por Aprender, y "Empieza aquí" abre primero el recorrido guiado (Fase 6, Paso B), que
+  // termina proponiendo la Lección 1.
+  const firstVisit = lessonsDone === 0 && attemptCount === 0 && !tourTouched
   const lessonsLeft = LESSONS.length - lessonsDone
   return (
     <HomeScreen
@@ -158,12 +161,12 @@ function App() {
         {
           id: 'aprender', title: 'Aprender',
           text: firstVisit
-            ? `${LESSONS.length} lecciones cortas para empezar de cero: el óvalo, el orden de las calles, sus sentidos y sus lugares.`
+            ? `Empieza con un paseo guiado por el centro, desde un lugar que ya conoces. Después, ${LESSONS.length} lecciones cortas.`
             : lessonsLeft > 0
               ? `${LESSONS.length} lecciones cortas. Terminaste ${lessonsDone} de ${LESSONS.length}.`
               : `Terminaste las ${LESSONS.length} lecciones. Puedes repasarlas cuando quieras.`,
           badge: firstVisit ? 'Empieza aquí' : undefined,
-          onClick: () => go('aprender'),
+          onClick: () => go(firstVisit ? 'recorrido' : 'aprender'),
         },
         { id: 'practicar', title: 'Practicar', text: 'Rondas de 10 preguntas para ponerte a prueba.', onClick: () => go('practicar') },
       ]}
