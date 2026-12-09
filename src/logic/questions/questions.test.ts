@@ -118,7 +118,7 @@ function check(q: Question): void {
         // Del lado de Larco al de El Recreo, o del de Moche al de Mansiche: con posiciones reales.
         const axis = p.axis as 'horizontal' | 'vertical'
         expect([...ids].sort((a, b) => along(axis, streetMid(a)) - along(axis, streetMid(b)))).toEqual(body.answer)
-        expect(q.prompt).toMatch(axis === 'vertical' ? /Av\. Moche.*Av\. Mansiche/ : /Av\. Larco.*El Recreo/)
+        expect(q.prompt).toMatch(axis === 'vertical' ? /lado de Moche.*Av\. Mansiche/ : /Av\. Larco.*El Recreo/)
       }
       expect(ids).not.toEqual(body.answer) // vienen desordenadas
       return

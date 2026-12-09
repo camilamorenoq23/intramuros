@@ -37,7 +37,13 @@ export function inPhrase(name: string): string {
 export const SIDE_NAME: Record<ImageSide, string> = { top: 'Larco', bottom: 'El Recreo', left: 'Moche', right: 'Mansiche' }
 
 /** Cómo se nombra lo que está "más cerca" de cada lado: "la Av. Larco", "El Recreo"… */
-export const SIDE_PLACE: Record<ImageSide, string> = { top: 'la Av. Larco', bottom: 'El Recreo', left: 'la Av. Moche', right: 'la Av. Mansiche' }
+export const SIDE_PLACE: Record<ImageSide, string> = { top: 'la Av. Larco', bottom: 'El Recreo', left: 'el lado de Moche', right: 'la Av. Mansiche' }
+// La Av. Moche es un ACCESO (llega en T, no sigue de frente): por eso ese lado se nombra
+// "el lado de Moche", sin la avenida (Fase 6, cierre).
+/** "a la Av. Larco", "al lado de Moche". */
+export const nearTo = (side: ImageSide) => `a ${SIDE_PLACE[side]}`.replace(/^a el /, 'al ')
+/** "de la Av. Larco", "del lado de Moche". */
+export const nearOf = (side: ImageSide) => `de ${SIDE_PLACE[side]}`.replace(/^de el /, 'del ')
 
 /**
  * Entre qué lados se ORDENAN las calles de un eje: [lado de los números de orden menores,

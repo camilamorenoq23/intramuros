@@ -171,14 +171,15 @@ function Dots({ current, total, label }: { current: number; total: number; label
 const FACES: { side: ImageSide; name: string; entry: string; text: string }[] = [
   { side: 'top', name: 'Larco', entry: 'av-larco', text: 'La Av. España rodea el centro, por donde iba la antigua muralla. Tiene 4 lados; empezamos por el lado de Larco.' },
   { side: 'bottom', name: 'El Recreo', entry: 'av-peru', text: 'Del otro extremo del óvalo está el lado de El Recreo.' },
-  { side: 'left', name: 'Moche', entry: 'av-moche', text: 'Entre esos dos, de un costado, está el lado de Moche.' },
+  { side: 'left', name: 'Moche', entry: 'av-huayna-capac', text: 'Entre esos dos, de un costado, está el lado de Moche.' },
   { side: 'right', name: 'Mansiche', entry: 'av-mansiche', text: 'Y del otro costado, el lado de Mansiche. Estos 4 nombres no cambian aunque gires el mapa: así te voy a guiar.' },
 ]
 
 function IntroFace({ n, known, onNext, onSkipIntro, onSkip, onExit }: { n: number; known: string[]; onNext: () => void; onSkipIntro: () => void; onSkip: () => void; onExit: () => void }) {
   const face = FACES[n - 1] ?? FACES[0]
-  const onSide = data.entries.filter((e) => e.side === face.side)
-  const entryName = data.entries.find((e) => e.id === face.entry)?.name ?? data.accesses?.find((a) => a.id === face.entry)?.name
+  // Las portadas de ese lado, en el orden de sus calles (como se ven a lo largo del lado).
+  const orderOf = (id?: string) => data.streets.find((st) => st.id === id)?.order ?? 0
+  const onSide = data.entries.filter((e) => e.side === face.side).sort((a, b) => orderOf(a.continuationOf) - orderOf(b.continuationOf))
   const portals = onSide.map((e) => e.name)
   return (
     <MapAndPanel
@@ -199,7 +200,7 @@ function IntroFace({ n, known, onNext, onSkipIntro, onSkip, onExit }: { n: numbe
             {face.text}
           </Says>
           <p className="text-[15px] text-ink-soft">
-            El mapa está girado como si entraras por la {entryName}: el lado de {face.name} es el que tienes más cerca.{' '}
+            El mapa está girado con el lado de {face.name} abajo: es el que tienes más cerca.{' '}
             {portals.length === 1 ? `Su portada es la ${portals[0]}.` : `Sus portadas: ${portals.slice(0, -1).join(', ')} y ${portals.at(-1)}.`}
           </p>
         </div>

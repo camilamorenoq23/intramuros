@@ -1,5 +1,5 @@
 import type { Street } from '../../data/types.ts'
-import { AXIS_ENDS, cornerAt, entryFrame, inPhrase, joinAnd, LEFT_HINT, lateral, quizPerspective, SIDE_NAME, SIDE_PLACE, streetPath, streetsOfAxis } from './facts.ts'
+import { AXIS_ENDS, cornerAt, entryFrame, inPhrase, joinAnd, LEFT_HINT, lateral, quizPerspective, SIDE_NAME, nearOf, nearTo, streetPath, streetsOfAxis } from './facts.ts'
 import { pick, randInt, sample, shuffleNotSorted } from './random.ts'
 import type { Generator, Question } from './types.ts'
 
@@ -28,12 +28,12 @@ export const ladder: Generator = (ctx, rng, difficulty) => {
     id: `escalera:${axis}:${answer.join('+')}`,
     type: 'escalera',
     difficulty,
-    prompt: `Ordena estas calles desde la más cercana a ${SIDE_PLACE[from]} hasta la más cercana a ${SIDE_PLACE[to]}.`,
+    prompt: `Ordena estas calles desde la más cercana ${nearTo(from)} hasta la más cercana ${nearTo(to)}.`,
     body: {
       mode: 'order',
       items: shuffleNotSorted(rng, chosen).map((s) => ({ id: s.id, label: s.name })),
       answer,
-      ends: [`Más cerca de ${SIDE_PLACE[from]}`, `Más cerca de ${SIDE_PLACE[to]}`],
+      ends: [`Más cerca ${nearOf(from)}`, `Más cerca ${nearOf(to)}`],
     },
     explanation: `Desde el lado de ${SIDE_NAME[from]} hasta el de ${SIDE_NAME[to]}: ${joinAnd(chosen.map((s) => s.name))}.`,
     reveal: answer.map((id) => ({ kind: 'street', id })),

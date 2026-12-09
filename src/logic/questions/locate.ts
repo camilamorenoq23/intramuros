@@ -1,6 +1,6 @@
 import type { Street } from '../../data/types.ts'
 import { blockSentence } from '../describe.ts'
-import { AXIS_ENDS, capitalize, joinAnd, landmarkBlock, ofPlace, placeInPhrase, quizPerspective, SIDE_PLACE, streetsOfAxis } from './facts.ts'
+import { AXIS_ENDS, capitalize, joinAnd, landmarkBlock, nearTo, ofPlace, placeInPhrase, quizPerspective, streetsOfAxis } from './facts.ts'
 import { pick, sample, shuffle } from './random.ts'
 import type { Generator, QuizContext } from './types.ts'
 
@@ -45,14 +45,14 @@ export const locate: Generator = (ctx, rng, difficulty) => {
   }
 }
 
-/** Dónde queda una calle entre sus paralelas: "entre Ayacucho y Pizarro" o "la más cercana a la Av. Moche". */
+/** Dónde queda una calle entre sus paralelas: "entre Ayacucho y Pizarro" o "la más cercana al lado de Moche". */
 function streetWhere(ctx: QuizContext, street: Street): string {
   const axis = street.axis as 'horizontal' | 'vertical'
   const all = streetsOfAxis(ctx, axis)
   const [lower, higher] = [all.find((s) => s.order === street.order - 1), all.find((s) => s.order === street.order + 1)]
   const [from, to] = AXIS_ENDS[axis]
   if (lower && higher) return `entre ${joinAnd([lower.name, higher.name])}`
-  return `la más cercana a ${SIDE_PLACE[lower ? to : from]}`
+  return `la más cercana ${nearTo(lower ? to : from)}`
 }
 
 /** "Entre A y B" → "entre A y B" (para seguir una frase). */
