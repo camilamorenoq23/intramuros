@@ -16,11 +16,25 @@ describe('Dirección', () => {
     expect(id('Avenida Manuel Vera Enriquez')).toBe(null)
   })
 
-  it('usa addr:* de OSM si existe (con número), y si no, la calcula y lo marca', () => {
-    expect(placeAddress(quizCtx, 'hospital-belen')).toEqual({ street: 'Jr. Bolívar 350', between: 'entre Bolognesi y D. de Almagro', source: 'osm' })
+  it('calle y número solo si vienen de OSM (addr:*) o los confirmó Camila', () => {
+    expect(placeAddress(quizCtx, 'hospital-belen')).toEqual({ street: 'Jr. Bolívar 350', between: 'entre Bolognesi y D. de Almagro', also: [], source: 'osm' })
     expect(placeAddress(quizCtx, 'iglesia-santo-domingo')).toMatchObject({ street: 'Jr. Pizarro', source: 'osm' })
-    // Teatro San Juan: Jr. Independencia 681 (verificado en los Ajustes 2); OSM no trae addr:*.
-    expect(placeAddress(quizCtx, 'teatro-san-juan')).toEqual({ street: 'Jr. Independencia', between: 'entre Gamarra y Junín', source: 'calculada' })
+    // Confirmadas por Camila (OSM no trae addr:* en estas).
+    expect(placeAddress(quizCtx, 'casa-de-la-emancipacion')).toEqual({ street: 'Jr. Pizarro 610', between: 'entre Gamarra y Junín', also: [], source: 'confirmada' })
+    expect(placeAddress(quizCtx, 'teatro-san-juan')).toEqual({ street: 'Jr. Independencia 681', between: 'entre Gamarra y Junín', also: [], source: 'confirmada' })
+    expect(placeAddress(quizCtx, 'galerias-minchola')).toMatchObject({ street: 'Jr. Bolívar 682', also: ['Jr. Junín 648'], source: 'confirmada' })
+  })
+
+  it('si no se sabe por dónde se entra, no adivina la calle: solo "entre X e Y"', () => {
+    const palacio = placeAddress(quizCtx, 'palacio-iturregui')!
+    expect(palacio.street).toBe(null)
+    expect(palacio.source).toBe('manzana')
+    expect(palacio.between).toMatch(/^entre /)
+    for (const l of quizCtx.data.landmarks) {
+      const a = placeAddress(quizCtx, l.id)
+      if (a?.source === 'manzana') expect(a.street, l.id).toBe(null)
+      if (a?.street && /\d/.test(a.street)) expect(a.source, l.id).not.toBe('manzana')
+    }
   })
 
   it('"e" antes de I: entre Pizarro e Independencia', () => {

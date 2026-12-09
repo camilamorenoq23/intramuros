@@ -1,3 +1,4 @@
+import { confirmedAddresses } from '../data/confirmedAddresses.ts'
 import type { Street } from '../data/types.ts'
 import { dist, type Pt } from './cityMap.ts'
 import { andBefore } from './describe.ts'
@@ -56,7 +57,7 @@ function distToSegment(p: Pt, a: Pt, b: Pt): number {
 }
 
 /** Un lado de la manzana: su calle y las dos esquinas que lo limitan. */
-interface BlockSide { streetId: string; corners: [string, string]; distance: number }
+export interface BlockSide { streetId: string; corners: [string, string]; distance: number }
 
 /** Los lados de la manzana de un lugar, del más cercano a su posición al más lejano. */
 export function blockSides(ctx: QuizContext, landmarkId: string): BlockSide[] {
@@ -81,18 +82,41 @@ const crossStreet = (ctx: QuizContext, cornerId: string, streetId: string): Stre
 }
 
 export interface PlaceAddress {
-  /** "Jr. Bolívar 350" o "Jr. Pizarro". */
-  street: string
-  /** "entre Ayacucho y D. de Almagro". */
+  /**
+   * "Jr. Bolívar 350" o "Jr. Pizarro": SOLO si se sabe por qué calle se entra (addr:* de OSM o
+   * confirmada por Camila). null si no se sabe: entonces la ficha dice solo "Entre X e Y".
+   */
+  street: string | null
+  /** "entre Ayacucho y D. de Almagro" (la cuadra de la entrada; si no se sabe, la del lado más cercano). */
   between: string | null
-  /** De dónde sale la calle: de OSM (addr:*) o calculada (el lado de la manzana más cercano). */
-  source: 'osm' | 'calculada'
+  /** Otras puertas confirmadas: "Jr. Junín 648". */
+  also: string[]
+  /** De dónde sale: OSM (addr:*), confirmada por Camila o solo la manzana. */
+  source: 'osm' | 'confirmada' | 'manzana'
+}
+
+/** La calle de la entrada, si se sabe: confirmada por Camila o addr:street de OSM (y es un lado de su manzana). */
+export function entranceSide(ctx: QuizContext, placeId: string): { side: BlockSide; number?: string; source: 'osm' | 'confirmada' } | null {
+  const sides = blockSides(ctx, placeId)
+  const confirmed = confirmedAddresses[placeId]
+  const bySide = (streetId?: string) => sides.find((s) => s.streetId === streetId)
+  if (confirmed && bySide(confirmed.street)) return { side: bySide(confirmed.street)!, number: confirmed.number, source: 'confirmada' }
+  const card = ctx.data.landmarks.find((l) => l.id === placeId)
+  const fromOsm = card?.osmAddress ? streetFromOsm(card.osmAddress.street, ctx.data.streets) : null
+  if (fromOsm && bySide(fromOsm.id)) return { side: bySide(fromOsm.id)!, number: card?.osmAddress?.housenumber, source: 'osm' }
+  return null
+}
+
+/** "entre Ayacucho y D. de Almagro": las dos calles que cruzan ese lado, en su orden (de Larco a El Recreo o de Moche a Mansiche). */
+function betweenText(ctx: QuizContext, side: BlockSide): string | null {
+  const [a, b] = side.corners.map((c) => crossStreet(ctx, c, side.streetId)).sort((x, y) => (x?.order ?? 0) - (y?.order ?? 0))
+  return a && b ? `entre ${a.name} ${andBefore(b.name)} ${b.name}` : null
 }
 
 /**
- * Dirección de un lugar: si OSM trae addr:street (y cae en un lado de su manzana), esa; si no,
- * el lado de su manzana más cercano a su posición (marcada como "calculada"). Siempre con
- * "entre qué calles" está esa cuadra.
+ * Dirección de un lugar. La calle (y el número) solo si se sabe por dónde se entra: confirmada por
+ * Camila o addr:* de OSM. Si no, solo "entre X e Y" (las calles que cruzan el lado de su manzana
+ * más cercano a su posición: eso vale para toda la manzana, sin adivinar la calle).
  */
 export function placeAddress(ctx: QuizContext, landmarkId: string): PlaceAddress | null {
   // Las plazas y el paseo no tienen "una" calle: su ficha nombra todas las de su manzana.
@@ -100,17 +124,15 @@ export function placeAddress(ctx: QuizContext, landmarkId: string): PlaceAddress
   if (category === 'square' || category === 'walk') return null
   const sides = blockSides(ctx, landmarkId)
   if (!sides.length) return null
-  const card = ctx.data.landmarks.find((l) => l.id === landmarkId)
-  const fromOsm = card?.osmAddress ? streetFromOsm(card.osmAddress.street, ctx.data.streets) : null
-  const side = (fromOsm && sides.find((s) => s.streetId === fromOsm.id)) || sides[0]
-  const street = streetOf(ctx, side.streetId)
-  const number = fromOsm && side.streetId === fromOsm.id ? card?.osmAddress?.housenumber : undefined
-  // Las dos calles que cruzan, en su orden (de Larco a El Recreo o de Moche a Mansiche).
-  const [a, b] = side.corners.map((c) => crossStreet(ctx, c, side.streetId)).sort((x, y) => (x?.order ?? 0) - (y?.order ?? 0))
+  const entrance = entranceSide(ctx, landmarkId)
+  if (!entrance) return { street: null, between: betweenText(ctx, sides[0]), also: [], source: 'manzana' }
+  const name = addressName(streetOf(ctx, entrance.side.streetId))
+  const also = (confirmedAddresses[landmarkId]?.also ?? []).map((a) => `${addressName(streetOf(ctx, a.street))}${a.number ? ` ${a.number}` : ''}`)
   return {
-    street: `${addressName(street)}${number ? ` ${number}` : ''}`,
-    between: a && b ? `entre ${a.name} ${andBefore(b.name)} ${b.name}` : null,
-    source: fromOsm && side.streetId === fromOsm.id ? 'osm' : 'calculada',
+    street: `${name}${entrance.number ? ` ${entrance.number}` : ''}`,
+    between: betweenText(ctx, entrance.side),
+    also,
+    source: entrance.source,
   }
 }
 

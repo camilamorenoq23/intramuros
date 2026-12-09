@@ -208,8 +208,11 @@ function LandmarkDetails({ id, data, model, onSelect, cover }: { id: string; dat
       {address && (
         <section>
           <Heading>Dirección</Heading>
-          <p className="font-semibold text-ink">{address.street}</p>
-          {address.between && <p className="text-muted">{address.between[0].toUpperCase() + address.between.slice(1)}</p>}
+          {address.street && <p className="font-semibold text-ink">{address.street}</p>}
+          {address.between && (
+            <p className={address.street ? 'text-muted' : 'font-semibold text-ink'}>{address.between[0].toUpperCase() + address.between.slice(1)}</p>
+          )}
+          {address.also.map((a) => <p key={a} className="text-muted">Otra entrada: {a}</p>)}
         </section>
       )}
       {description && <p className="text-[15px] leading-relaxed text-ink">{description}</p>}
