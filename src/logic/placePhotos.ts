@@ -1,3 +1,4 @@
+import { descriptions } from '../data/descriptions.ts'
 import { photos } from '../data/photos.ts'
 import type { PlaceCard, PlacePhoto } from '../data/types.ts'
 
@@ -8,8 +9,12 @@ import type { PlaceCard, PlacePhoto } from '../data/types.ts'
 /** La foto del lugar (o undefined: la ficha muestra "Foto pendiente"). */
 export const placePhoto = (id: string, card?: PlaceCard): PlacePhoto | undefined => card?.photo ?? photos[id]
 
-/** La descripción corta del lugar. */
-export const placeDescription = (_id: string, card?: PlaceCard): string | undefined => card?.description
+/** Descripción corta (qué es y cómo reconocerlo), de src/data/descriptions.ts; si no hay, la del lugar. */
+export const placeDescription = (id: string, card?: PlaceCard): { about: string; recognize?: string } | undefined => {
+  const d = descriptions[id]
+  if (d) return { about: d.about, recognize: d.recognize }
+  return card?.description ? { about: card.description } : undefined
+}
 
 /** Nombre del sitio de donde sale la foto, para el crédito. */
 export const PROVIDER_NAMES: Record<PlacePhoto['provider'], string> = {

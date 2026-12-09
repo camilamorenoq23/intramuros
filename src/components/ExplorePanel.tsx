@@ -10,7 +10,7 @@ import { GlyphBadge } from './mapIcons.tsx'
 import { ArchMark } from './identity/IdentityParts.tsx'
 import { MAP_STYLE } from './mapStyle.ts'
 import MapLegend from './MapLegend.tsx'
-import { PhotoCredit, PlaceCover, StreetViewButton } from './PlaceCardParts.tsx'
+import { PhotoCredit, PlaceAbout, PlaceCover, StreetViewButton } from './PlaceCardParts.tsx'
 import { placeAddress, walkText } from '../logic/placeCard.ts'
 import { streetViewLink } from '../logic/streetView.ts'
 import { placeDescription, placePhoto } from '../logic/placePhotos.ts'
@@ -222,7 +222,7 @@ function LandmarkDetails({ id, data, model, onSelect, cover }: { id: string; dat
           {address.also.map((a) => <p key={a} className="text-muted">Otra entrada: {a}</p>)}
         </section>
       )}
-      {description && <p className="text-[15px] leading-relaxed text-ink">{description}</p>}
+      {description && <PlaceAbout {...description} />}
       {walk && (
         <section>
           <Heading>Cómo llegar desde la Plaza de Armas</Heading>
@@ -264,7 +264,7 @@ function ReferenceDetails({ id, data, model, onSelect }: { id: string; data: Exp
   return (
     <>
       {photo && <img src={photo.url} alt={`Foto: ${info.name}`} loading="lazy" className="block aspect-[16/9] w-full rounded-card bg-sand object-cover" />}
-      {description && <p className="text-[15px] leading-relaxed text-ink">{description}</p>}
+      {description && <PlaceAbout {...description} />}
       <section className="space-y-1.5">
         {info.sentences.map((t) => <p key={t}>{t}</p>)}
       </section>

@@ -5,7 +5,7 @@
 // Wikidata: qué es (P31), desde cuándo (P571), declaratoria de patrimonio (P1435), estilo (P149),
 // arquitecto (P84), religión (P140) y su artículo de Wikipedia en español.
 // Con eso arma un BORRADOR de 2 o 3 frases con palabras propias, con la fuente de cada dato al
-// lado: referencia/descripciones-borrador.md. Lo que no se puede verificar, no se pone.
+// lado: referencia/descripciones-wikidata.md (antes descripciones-borrador.md; ese nombre es ahora del Paso B). Lo que no se puede verificar, no se pone.
 // Además: dirección (addr:* de OSM o calculada, marcada) y "cómo llegar desde la Plaza de Armas".
 // Respuestas guardadas en referencia/fotos/cache/. User-Agent genérico (sin datos personales).
 
@@ -133,7 +133,7 @@ ${q ? `Wikidata: ${wdLink(q)}${c.wikidata!.how !== 'OSM' ? ' (encontrado por nom
 ${facts.length === 1 ? '\n_Sin datos verificables extra: la descripción queda en una frase (o se completa con una fuente nueva)._\n' : ''}`)
 }
 
-writeFileSync(new URL('descripciones-borrador.md', ROOT), `# Descripciones de las fichas: borrador (Fase 5, Paso A)
+writeFileSync(new URL('descripciones-wikidata.md', ROOT), `# Descripciones de las fichas: borrador (Fase 5, Paso A)
 
 Generado por \`node scripts/place-facts.ts\`. Reglas: 2 o 3 frases con **palabras propias** (nada
 copiado de Wikipedia), **solo datos verificables**, sin opiniones, y la **fuente de cada dato al lado**.
@@ -149,4 +149,4 @@ verifique, no para copiar.
   salen de Wikidata. En el Paso B se pulen a mano (y se cuidan los artículos: "una iglesia", "un museo").
 
 ${sections.join('\n')}`)
-console.log(`Escrito referencia/descripciones-borrador.md (${candidates.length} lugares; ${withFacts} con datos de Wikidata).`)
+console.log(`Escrito referencia/descripciones-wikidata.md (${candidates.length} lugares; ${withFacts} con datos de Wikidata).`)

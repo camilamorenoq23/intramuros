@@ -63,6 +63,21 @@ export function StreetViewButton({ href }: { href: string }) {
   )
 }
 
+/** Descripción de la ficha: qué es y, si se sabe, cómo reconocerlo (rasgos que se ven). */
+export function PlaceAbout({ about, recognize }: { about: string; recognize?: string }) {
+  return (
+    <section className="space-y-1.5 text-[15px] leading-relaxed text-ink">
+      <p>{about}</p>
+      {recognize && (
+        <p>
+          <span className="font-bold">Cómo reconocerlo: </span>
+          {recognize}
+        </p>
+      )}
+    </section>
+  )
+}
+
 /** Crédito obligatorio de la foto: autor, licencia (con su enlace) y su página (Commons o Flickr). */
 export function PhotoCredit({ photo }: { photo: PlacePhoto }) {
   if (photo.provider === 'propia') return <p className="border-t border-line-soft pt-2 text-xs leading-snug text-muted">Foto: {photo.author}</p>

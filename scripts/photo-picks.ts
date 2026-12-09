@@ -20,7 +20,7 @@ export const photoPicks: PhotoPick[] = [
   { id: 'iglesia-el-carmen', provider: 'commons', ref: 'File:Monasterio de El Carmen - Fachada.jpg', why: 'Única candidata; muestra la fachada y la esquina desde la calle, de día.' },
   { id: 'iglesia-san-agustin', provider: 'commons', ref: 'File:Iglesia San Agustín - Fachada.jpg', why: 'Única candidata; fachada con sus dos torres desde la esquina, de día.' },
   { id: 'iglesia-la-merced', provider: 'commons', ref: 'File:Iglesia La Merced - Fachada.jpg', why: 'Fachada y torres desde la plazuela, de día y horizontal; las otras son verticales, de noche o de interiores.' },
-  { id: 'iglesia-san-francisco', provider: 'commons', ref: 'File:Església de San Francisco de Trujillo.jpg', why: 'Fachada blanca completa con su atrio, de día, sin personas delante.' },
+  { id: 'iglesia-san-francisco', provider: 'commons', ref: 'File:Església de San Francisco de Trujillo.jpg', why: 'Fachada blanca completa con su atrio, de día, sin personas delante. OJO: sobre la puerta dice "Padres Carmelitas"; confirmar que es San Francisco.' },
   { id: 'iglesia-santo-domingo', provider: 'commons', ref: "File:Església de Santo Domingo des de l'encreuament entre el jirón Bolognesi i el jirón Pizarro de Trujillo02.jpg", why: 'Fachada amarilla con su torre, de día y horizontal; la otra está lejos y con árboles delante.' },
   { id: 'iglesia-santa-clara', provider: 'commons', ref: 'File:Convento de Santa Clara de Trujillo02.jpg', why: 'Torre y fachada completas, horizontal; la de Flickr es vertical.' },
   { id: 'iglesia-de-belen', provider: 'commons', ref: "File:Façana de l'Iglesia-Monasterio de Belén, Trujillo (Peru)02.jpg", why: 'Fachada de frente, con sus dos torres, sin personas delante.' },
