@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as data from '../data/index.ts'
 import { buildCityMap } from './cityMap.ts'
-import { boldParts, generateMatching, LESSON6_PLACES, LESSONS, lessonQuestions } from './lessons.ts'
+import { boldParts, generateMatching, LESSON6_PLACES, LESSONS, lessonMinutes, lessonQuestions } from './lessons.ts'
 import { entryOrientation } from './perspective.ts'
 import { portalType } from './portalType.ts'
 import { DIRECTION_SIDE, SIDE_NAME } from './questions/facts.ts'
@@ -31,6 +31,11 @@ describe('Las lecciones', () => {
       expect(l.paragraphs.length).toBeGreaterThanOrEqual(2)
       expect(l.questions).toHaveLength(3)
     }
+  })
+
+  it('cada una dura entre 1 y 5 minutos (tiempo estimado de la lista)', () => {
+    for (const l of LESSONS) expect(lessonMinutes(l), l.id).toBeGreaterThanOrEqual(1)
+    for (const l of LESSONS) expect(lessonMinutes(l), l.id).toBeLessThanOrEqual(5)
   })
 
   it('no usan arriba, abajo, izquierda ni derecha (en la app pública se habla de los lados del óvalo)', () => {

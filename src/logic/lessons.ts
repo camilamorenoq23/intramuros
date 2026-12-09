@@ -239,6 +239,15 @@ export const LESSONS: Lesson[] = [
 
 export const lessonByNumber = (n: number): Lesson | undefined => LESSONS.find((l) => l.number === n)
 
+/**
+ * Tiempo estimado de una lección, en minutos (para la lista de Aprender): leer el texto a
+ * 150 palabras por minuto (con calma, mirando el mapa) y medio minuto por pregunta.
+ */
+export function lessonMinutes(lesson: Lesson): number {
+  const words = lesson.paragraphs.join(' ').split(/\s+/).filter(Boolean).length
+  return Math.max(1, Math.round(words / 150 + lesson.questions.length * 0.5))
+}
+
 // ── Filtro por tema ─────────────────────────────────────────────────
 
 /**
