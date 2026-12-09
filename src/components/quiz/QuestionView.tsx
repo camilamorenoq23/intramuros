@@ -38,6 +38,11 @@ interface QuestionViewProps {
   onExit: () => void
   /** En una lección: se ven también los accesos y los puntos de referencia, y cambian los textos. */
   lesson?: boolean
+  /**
+   * Pregunta de prueba de Practicar ("Probar 1 pregunta", Ajustes 2, Paso 6): otro título
+   * arriba, otro botón al final y otra forma de salir.
+   */
+  trial?: { title: string; finishLabel: string; exitLabel: string }
 }
 
 const ACCEPT_TEXT = {
@@ -46,7 +51,7 @@ const ACCEPT_TEXT = {
   block: { ask: '👆 Toca una manzana en el mapa.', chosen: '📍 Elegiste una manzana. Si quieres cambiarla, toca otra.' },
 } as const
 
-function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExit, lesson = false }: QuestionViewProps) {
+function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExit, lesson = false, trial }: QuestionViewProps) {
   const wide = useMediaQuery(WIDE_SCREEN)
   const body = q.body
   // Cuándo apareció la pregunta (para medir cuánto tardaste).
@@ -204,7 +209,7 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
         onClick={checked ? onNext : check}
         className="btn-wall min-h-[48px] w-full rounded-btn px-4 font-bold"
       >
-        {checked ? (current === total ? (lesson ? 'Terminar la lección →' : 'Ver el resumen →') : 'Siguiente →') : 'Comprobar'}
+        {checked ? (current === total ? (trial ? trial.finishLabel : lesson ? 'Terminar la lección →' : 'Ver el resumen →') : 'Siguiente →') : 'Comprobar'}
       </button>
     </div>
   )
@@ -237,7 +242,7 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
 
   return (
     <main className="flex h-dvh flex-col bg-ground">
-      <QuizHeader current={current} total={total} onExit={onExit} exitLabel={lesson ? 'Salir de la lección' : undefined} />
+      <QuizHeader current={current} total={total} onExit={onExit} exitLabel={trial?.exitLabel ?? (lesson ? 'Salir de la lección' : undefined)} title={trial?.title} />
       {!showMap ? (
         // Sin mapa: la pregunta en una tarjeta centrada.
         <section
@@ -286,7 +291,14 @@ function OptionButton({ label, selected, disabled, state, onClick }: { label: st
 }
 
 /** Barra de arriba: salir, "Pregunta X de 10" y una barra de avance. */
-export function QuizHeader({ current, total, onExit, exitLabel = 'Salir de la ronda' }: { current: number; total: number; onExit: () => void; exitLabel?: string }) {
+export function QuizHeader({ current, total, onExit, exitLabel = 'Salir de la ronda', title }: { current: number; total: number; onExit: () => void; exitLabel?: string; title?: string }) {
+  if (title) {
+    return (
+      <TopBar onBack={onExit} backLabel={exitLabel} backIcon="✕">
+        <p className="mr-2 flex-1 text-sm font-bold">{title}</p>
+      </TopBar>
+    )
+  }
   return (
     <TopBar onBack={onExit} backLabel={exitLabel} backIcon="✕">
       <div className="mr-2 flex-1">

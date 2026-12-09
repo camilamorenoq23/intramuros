@@ -1,7 +1,6 @@
 import { LessonThumb } from '../components/LessonThumb.tsx'
 import { TopBar } from '../components/identity/IdentityParts.tsx'
-import * as data from '../data/index.ts'
-import { buildCityMap } from '../logic/cityMap.ts'
+import { appModel } from '../logic/appModel.ts'
 import { LESSONS, lessonMinutes } from '../logic/lessons.ts'
 import { useProgress } from '../logic/questions/progress.ts'
 
@@ -10,7 +9,7 @@ import { useProgress } from '../logic/questions/progress.ts'
 // el tiempo estimado y su estado (pendiente, siguiente o completada, con el mejor resultado).
 // Arriba, "Continuar" lleva a la siguiente lección pendiente.
 
-const model = buildCityMap({ ...data, areas: data.mapAreas, buildings: data.landmarkBuildings, references: data.referencePoints })
+const model = appModel
 
 interface LearnMenuScreenProps {
   onOpen: (n: number) => void

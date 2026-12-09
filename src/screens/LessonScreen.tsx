@@ -5,12 +5,11 @@ import { Mark } from '../components/quiz/Mark.tsx'
 import QuestionView, { type QuestionResult } from '../components/quiz/QuestionView.tsx'
 import QuizMap from '../components/quiz/QuizMap.tsx'
 import { WIDE_SCREEN, useMediaQuery } from '../components/useMediaQuery.ts'
-import * as data from '../data/index.ts'
-import { buildCityMap } from '../logic/cityMap.ts'
+import { appModel, quizCtx } from '../logic/appModel.ts'
 import { boldParts, LESSONS, lessonQuestions, type Lesson } from '../logic/lessons.ts'
 import { makeAttempt, useProgress } from '../logic/questions/progress.ts'
 import { useSettings } from '../logic/settingsStore.ts'
-import type { Question, QuizContext } from '../logic/questions/types.ts'
+import type { Question } from '../logic/questions/types.ts'
 
 // Una lección de "Aprender" (Fase 4, Paso 4), en 3 momentos:
 // 1. Leer: el mapa resalta el tema y un texto corto lo explica.
@@ -18,8 +17,8 @@ import type { Question, QuizContext } from '../logic/questions/types.ts'
 // 3. Terminar: cuántas acertaste y el camino a la lección siguiente.
 // Al terminar, la lección queda marcada en el progreso (intramuros-progreso, versión 2).
 
-const model = buildCityMap({ ...data, areas: data.mapAreas, buildings: data.landmarkBuildings, references: data.referencePoints })
-const ctx: QuizContext = { data, model }
+const model = appModel
+const ctx = quizCtx
 
 /** Las preguntas cambian cada vez que haces la lección. */
 const newQuestions = (lesson: Lesson) => lessonQuestions(ctx, lesson, Math.floor(Math.random() * 1e6))

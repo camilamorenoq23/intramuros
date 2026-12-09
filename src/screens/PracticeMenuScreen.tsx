@@ -1,12 +1,17 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { TopBar } from '../components/identity/IdentityParts.tsx'
 import { GameIcon } from '../components/quiz/GameIcons.tsx'
-import { LEVEL_LABELS, type SessionConfig, type SessionLevel } from '../logic/questions/engine.ts'
-import { QUESTION_TYPES, TYPE_DESCRIPTIONS, TYPE_EXAMPLES, TYPE_LABELS } from '../logic/questions/types.ts'
+import QuestionView from '../components/quiz/QuestionView.tsx'
+import { appModel, quizCtx } from '../logic/appModel.ts'
+import { buildSession, LEVEL_LABELS, SESSION_SIZE, type SessionConfig, type SessionLevel } from '../logic/questions/engine.ts'
+import { bestRounds, useProgress } from '../logic/questions/progress.ts'
+import { QUESTION_TYPES, TYPE_DESCRIPTIONS, TYPE_EXAMPLES, TYPE_LABELS, type Question } from '../logic/questions/types.ts'
 
 // Menú de "Practicar" (Fase 3, Paso B): qué practicar (una ronda mezclada o un solo tipo)
 // y con qué nivel. Al empezar se abre #practicar/<tipo>/<nivel>/<semilla>.
 // Ajustes, Paso 4: cada juego tiene su ícono, qué haces y un ejemplo corto.
+// Ajustes 2, Paso 6: cada tarjeta muestra tu mejor resultado, y "Probar 1 pregunta" muestra
+// una pregunta real del juego elegido sin empezar la ronda (no se guarda en tu progreso).
 
 const LEVELS: { id: SessionLevel; hint: string }[] = [
   { id: 'facil', hint: 'Para empezar' },
@@ -25,6 +30,11 @@ function PracticeMenuScreen({ onStart, onBack }: PracticeMenuScreenProps) {
   const [level, setLevel] = useState<SessionLevel>('mezcla')
   // Cuántas veces se tocó un juego: al cambiar, su ícono vuelve a animarse.
   const [taps, setTaps] = useState(0)
+  const attempts = useProgress((s) => s.attempts)
+  const best = useMemo(() => bestRounds(attempts, SESSION_SIZE), [attempts])
+  // La pregunta de prueba (si está abierta).
+  const [trial, setTrial] = useState<Question | null>(null)
+  const openTrial = () => setTrial(buildSession(quizCtx, Math.floor(Math.random() * 1e6), { type, level })[0] ?? null)
   const choices: { id: SessionConfig['type']; label: string; hint: string; example?: string }[] = [
     { id: 'mezcla', label: 'Ronda mezclada', hint: 'Un poco de cada uno de los 8 juegos.' },
     ...QUESTION_TYPES.map((t) => ({ id: t, label: TYPE_LABELS[t], hint: TYPE_DESCRIPTIONS[t], example: TYPE_EXAMPLES[t] })),
@@ -58,6 +68,11 @@ function PracticeMenuScreen({ onStart, onBack }: PracticeMenuScreenProps) {
                     Ej.: {c.example}
                   </span>
                 )}
+                {best[c.id] && (
+                  <span className={`mt-1.5 self-start rounded-btn px-2 py-0.5 text-xs font-bold ${type === c.id ? 'bg-ochre text-ink' : 'bg-ochre-soft text-ink'}`}>
+                    🏆 Tu mejor ronda: {best[c.id]!.correct} de {best[c.id]!.total}
+                  </span>
+                )}
               </span>
             </button>
           ))}
@@ -81,7 +96,13 @@ function PracticeMenuScreen({ onStart, onBack }: PracticeMenuScreenProps) {
 
       {/* Botón para empezar, siempre a la vista */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 p-3 backdrop-blur">
-        <div className="mx-auto max-w-2xl">
+        <div className="mx-auto grid max-w-2xl grid-cols-[auto_minmax(0,1fr)] gap-2">
+          <button
+            type="button" onClick={openTrial}
+            className="min-h-[52px] rounded-btn border-2 border-wall bg-surface px-3 font-semibold text-wall hover:bg-sand"
+          >
+            Probar 1 pregunta
+          </button>
           <button
             type="button" onClick={() => onStart({ type, level })}
             className="btn-wall min-h-[52px] w-full rounded-btn px-4 text-lg font-bold"
@@ -90,6 +111,16 @@ function PracticeMenuScreen({ onStart, onBack }: PracticeMenuScreenProps) {
           </button>
         </div>
       </div>
+
+      {trial && (
+        <div className="fixed inset-0 z-50">
+          <QuestionView
+            key={trial.id} q={trial} ctx={quizCtx} model={appModel} current={1} total={1}
+            trial={{ title: `Pregunta de prueba · ${TYPE_LABELS[trial.type]} (no cuenta)`, finishLabel: 'Volver a Practicar', exitLabel: 'Cerrar la pregunta de prueba' }}
+            onAnswered={() => {}} onNext={() => setTrial(null)} onExit={() => setTrial(null)}
+          />
+        </div>
+      )}
     </main>
   )
 }

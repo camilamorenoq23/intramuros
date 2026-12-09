@@ -2,19 +2,18 @@ import { useMemo, useState } from 'react'
 import { TopBar } from '../components/identity/IdentityParts.tsx'
 import QuestionView, { type QuestionResult } from '../components/quiz/QuestionView.tsx'
 import SessionSummary, { type SessionResult } from '../components/quiz/SessionSummary.tsx'
-import * as data from '../data/index.ts'
-import { buildCityMap } from '../logic/cityMap.ts'
+import { appModel, quizCtx } from '../logic/appModel.ts'
 import type { MapTarget } from '../logic/explore.ts'
 import { buildSession, LEVEL_LABELS, type SessionConfig } from '../logic/questions/engine.ts'
 import { makeAttempt, useProgress } from '../logic/questions/progress.ts'
-import { TYPE_LABELS, type Question, type QuizContext } from '../logic/questions/types.ts'
+import { TYPE_LABELS, type Question } from '../logic/questions/types.ts'
 
 // Pantalla de una ronda (Fase 3, Paso B): 10 preguntas, una tras otra, y el resumen.
 // Cada respuesta se guarda en el navegador (intramuros-progreso, versión 1).
 // "Repasar mis errores" vuelve a hacer las preguntas falladas; "Otra ronda" sortea otras.
 
-const model = buildCityMap({ ...data, areas: data.mapAreas, buildings: data.landmarkBuildings, references: data.referencePoints })
-const ctx: QuizContext = { data, model }
+const model = appModel
+const ctx = quizCtx
 
 /** Dirección de Explorar para ver algo de una pregunta ("#explorar/calle/pizarro"). */
 const EXPLORE_KIND: Partial<Record<MapTarget['kind'], string>> = { street: 'calle', landmark: 'lugar', corner: 'esquina', entry: 'entrada', access: 'acceso', reference: 'referencia' }

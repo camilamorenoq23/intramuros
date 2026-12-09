@@ -99,6 +99,30 @@ export function makeAttempt(
   }
 }
 
+/** Lo que se practica en una ronda: un juego o la ronda mezclada. */
+export type RoundKind = QuestionType | 'mezcla'
+
+/**
+ * Mejor resultado de cada juego en Practicar (Ajustes 2, Paso 6): se juntan los intentos por
+ * ronda y cuentan solo las rondas completas (de `size` preguntas, fuera de las lecciones). Si
+ * todas sus preguntas son de un juego, la ronda es de ese juego; si no, es una ronda mezclada.
+ */
+export function bestRounds(attempts: AttemptV1[], size: number): Partial<Record<RoundKind, { correct: number; total: number }>> {
+  const rounds = new Map<string, AttemptV1[]>()
+  for (const a of attempts) {
+    if (a.sessionId.startsWith('leccion-')) continue
+    rounds.set(a.sessionId, [...(rounds.get(a.sessionId) ?? []), a])
+  }
+  const best: Partial<Record<RoundKind, { correct: number; total: number }>> = {}
+  for (const list of rounds.values()) {
+    if (list.length !== size) continue
+    const kind: RoundKind = list.every((a) => a.type === list[0].type) ? list[0].type : 'mezcla'
+    const correct = list.filter((a) => a.correct).length
+    if (!best[kind] || correct > best[kind].correct) best[kind] = { correct, total: size }
+  }
+  return best
+}
+
 /** Como mucho se guardan los últimos 5000 intentos (el navegador tiene un límite de espacio). */
 const MAX_ATTEMPTS = 5000
 
