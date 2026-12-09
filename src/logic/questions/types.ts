@@ -23,16 +23,31 @@ export const TYPE_LABELS: Record<QuestionType, string> = {
   ubicalo: 'Ubícalo',
 }
 
-/** Qué se practica con cada tipo (para el menú de "Practicar"). */
+/** Qué haces en cada tipo (para el menú de "Practicar"). */
 export const TYPE_DESCRIPTIONS: Record<QuestionType, string> = {
-  escalera: 'Ordena calles paralelas arrastrándolas.',
-  cruces: 'Qué calle cruza a otra, y tocar esquinas en el mapa.',
-  flechas: 'Sentidos del tránsito: hacia dónde van los autos.',
+  escalera: 'Ordena calles paralelas, de un lado del óvalo al otro.',
+  cruces: 'Di qué calle cruza a otra y toca esquinas en el mapa.',
+  flechas: 'Di hacia qué lado van los autos en cada calle.',
   'quien-soy': 'Adivina un lugar con pistas.',
-  'verdadero-falso': 'Frases sobre el centro: ¿son verdad?',
-  detective: 'Descubre una esquina con pistas: con menos pistas, más puntos.',
-  brujula: 'Izquierda y derecha al entrar por una avenida.',
-  ubicalo: 'Reconoce calles y manzanas en el mapa.',
+  'verdadero-falso': 'Decide si una frase sobre el centro es verdad.',
+  detective: 'Descubre una esquina: con menos pistas, más puntos.',
+  brujula: 'Entra por una avenida y di qué te queda a la izquierda o a la derecha.',
+  ubicalo: 'Encuentra calles y manzanas en el mapa.',
+}
+
+/**
+ * Un ejemplo corto de cada tipo (para el menú de "Practicar").
+ * questions.test.ts revisa contra los datos los que afirman algo.
+ */
+export const TYPE_EXAMPLES: Record<QuestionType, string> = {
+  escalera: 'Ordena: Grau, Bolívar, Pizarro.',
+  cruces: '¿Qué calle cruza Pizarro entre Orbegoso y Junín?',
+  flechas: '¿Hacia qué lado van los autos en Bolívar?',
+  'quien-soy': 'Estoy frente a la Plaza de Armas, sobre Orbegoso. ¿Quién soy?',
+  'verdadero-falso': '«Por el Jr. Atahualpa se puede entrar en auto al centro.»',
+  detective: 'Pista 1: está sobre Pizarro. Pista 2: toca la Plaza de Armas…',
+  brujula: 'Entras por la Av. Larco: ¿la Plaza de Armas te queda a la izquierda o a la derecha?',
+  ubicalo: 'Toca en el mapa la calle Independencia.',
 }
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = { facil: 'Fácil', medio: 'Medio', dificil: 'Difícil' }

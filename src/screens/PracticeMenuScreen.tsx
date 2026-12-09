@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { TopBar } from '../components/identity/IdentityParts.tsx'
+import { GameIcon } from '../components/quiz/GameIcons.tsx'
 import { LEVEL_LABELS, type SessionConfig, type SessionLevel } from '../logic/questions/engine.ts'
-import { QUESTION_TYPES, TYPE_DESCRIPTIONS, TYPE_LABELS } from '../logic/questions/types.ts'
+import { QUESTION_TYPES, TYPE_DESCRIPTIONS, TYPE_EXAMPLES, TYPE_LABELS } from '../logic/questions/types.ts'
 
 // Menú de "Practicar" (Fase 3, Paso B): qué practicar (una ronda mezclada o un solo tipo)
 // y con qué nivel. Al empezar se abre #practicar/<tipo>/<nivel>/<semilla>.
+// Ajustes, Paso 4: cada juego tiene su ícono, qué haces y un ejemplo corto.
 
 const LEVELS: { id: SessionLevel; hint: string }[] = [
   { id: 'facil', hint: 'Para empezar' },
@@ -21,10 +23,16 @@ interface PracticeMenuScreenProps {
 function PracticeMenuScreen({ onStart, onBack }: PracticeMenuScreenProps) {
   const [type, setType] = useState<SessionConfig['type']>('mezcla')
   const [level, setLevel] = useState<SessionLevel>('mezcla')
-  const choices: { id: SessionConfig['type']; label: string; hint: string }[] = [
-    { id: 'mezcla', label: 'Ronda mezclada', hint: 'Los 8 tipos de preguntas.' },
-    ...QUESTION_TYPES.map((t) => ({ id: t, label: TYPE_LABELS[t], hint: TYPE_DESCRIPTIONS[t] })),
+  // Cuántas veces se tocó un juego: al cambiar, su ícono vuelve a animarse.
+  const [taps, setTaps] = useState(0)
+  const choices: { id: SessionConfig['type']; label: string; hint: string; example?: string }[] = [
+    { id: 'mezcla', label: 'Ronda mezclada', hint: 'Un poco de cada uno de los 8 juegos.' },
+    ...QUESTION_TYPES.map((t) => ({ id: t, label: TYPE_LABELS[t], hint: TYPE_DESCRIPTIONS[t], example: TYPE_EXAMPLES[t] })),
   ]
+  const pick = (id: SessionConfig['type']) => {
+    setType(id)
+    setTaps((n) => n + 1)
+  }
 
   return (
     <main className="min-h-dvh bg-ground">
@@ -36,13 +44,21 @@ function PracticeMenuScreen({ onStart, onBack }: PracticeMenuScreenProps) {
         <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Qué practicar">
           {choices.map((c) => (
             <button
-              key={c.id} type="button" role="radio" aria-checked={type === c.id} onClick={() => setType(c.id)}
-              className={`flex min-h-[64px] flex-col justify-center rounded-card border-2 px-3 py-2 text-left ${
+              key={c.id} type="button" role="radio" aria-checked={type === c.id} onClick={() => pick(c.id)}
+              className={`flex min-h-[64px] items-start gap-3 rounded-card border-2 px-3 py-2.5 text-left ${
                 type === c.id ? 'border-wall bg-wall text-on-wall' : 'border-line bg-white text-ink hover:border-line-strong'
-              } ${c.id === 'mezcla' ? 'sm:col-span-2' : ''}`}
+              } ${c.id === 'mezcla' ? 'items-center sm:col-span-2' : ''}`}
             >
-              <span className="font-bold">{c.label}</span>
-              <span className={`text-sm ${type === c.id ? 'text-on-wall/85' : 'text-muted'}`}>{c.hint}</span>
+              <GameIcon type={c.id} play={type === c.id ? taps : 0} />
+              <span className="flex min-w-0 flex-col">
+                <span className="font-bold">{c.label}</span>
+                <span className={`text-sm leading-snug ${type === c.id ? 'text-on-wall/90' : 'text-ink-soft'}`}>{c.hint}</span>
+                {c.example && (
+                  <span className={`mt-1 text-[13px] italic leading-snug ${type === c.id ? 'text-on-wall/80' : 'text-muted'}`}>
+                    Ej.: {c.example}
+                  </span>
+                )}
+              </span>
             </button>
           ))}
         </div>

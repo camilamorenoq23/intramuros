@@ -10,7 +10,8 @@ import { detectiveClues, detectiveHolds } from './detective.ts'
 import { buildSession, generate, isCorrect, questionPoints, SESSION_MIX, type SessionLevel } from './engine.ts'
 import { makeAttempt, PROGRESS_VERSION } from './progress.ts'
 import { createRng } from './random.ts'
-import { QUESTION_TYPES, type Difficulty, type Question, type QuestionType, type QuizContext } from './types.ts'
+import { canEnterByCar, portalType } from '../portalType.ts'
+import { QUESTION_TYPES, TYPE_EXAMPLES, type Difficulty, type Question, type QuestionType, type QuizContext } from './types.ts'
 import { WHAT } from './whoAmI.ts'
 
 // Pruebas del motor de preguntas (Fase 3).
@@ -516,6 +517,41 @@ describe('Respuestas en palabras', () => {
         expect(text, q.id).not.toBe('—')
         expect(text.length, q.id).toBeGreaterThan(1)
       }
+    }
+  })
+})
+
+describe('Ejemplos del menú de Practicar (Ajustes, Paso 4)', () => {
+  const street = (name: string) => data.streets.find((s) => s.name === name)!
+  it('Escalera: las tres calles son paralelas', () => {
+    expect(TYPE_EXAMPLES.escalera).toBe('Ordena: Grau, Bolívar, Pizarro.')
+    expect(new Set(['Grau', 'Bolívar', 'Pizarro'].map((n) => street(n).axis)).size).toBe(1)
+  })
+  it('Cruces: entre Orbegoso y Junín, Pizarro cruza una sola calle', () => {
+    const [a, b] = [street('Orbegoso').order, street('Junín').order]
+    const between = data.streets.filter((s) => s.axis === street('Orbegoso').axis && s.order > a && s.order < b)
+    expect(between.map((s) => s.name)).toEqual(['Gamarra'])
+    expect(street('Pizarro').axis).not.toBe(street('Orbegoso').axis)
+  })
+  it('¿Quién soy?: la Catedral está frente a la Plaza de Armas, del otro lado de Orbegoso', () => {
+    const cat = data.landmarks.find((l) => l.id === 'catedral-de-trujillo')!
+    const plaza = data.landmarks.find((l) => l.id === 'plaza-de-armas')!
+    expect(cat.streets).toContain('orbegoso')
+    expect(plaza.streets).toContain('orbegoso')
+  })
+  it('Verdadero o falso: por el Jr. Atahualpa NO se entra en auto (es una salida)', () => {
+    const e = data.entries.find((x) => x.id === 'jr-atahualpa')!
+    expect(canEnterByCar(portalType(e, data.segments))).toBe(false)
+  })
+  it('Brújula: la Av. Larco es una entrada y su calle pasa junto a la Plaza de Armas', () => {
+    const e = data.entries.find((x) => x.id === 'av-larco')!
+    expect(canEnterByCar(portalType(e, data.segments))).toBe(true)
+    expect(data.landmarks.find((l) => l.id === 'plaza-de-armas')!.streets).toContain(e.continuationOf)
+  })
+  it('ningún ejemplo usa arriba, abajo ni izquierda/derecha sin decir desde qué entrada', () => {
+    for (const [type, text] of Object.entries(TYPE_EXAMPLES)) {
+      expect(text, type).not.toMatch(/\b(arriba|abajo)\b/i)
+      if (/izquierda|derecha/.test(text)) expect(text, type).toMatch(/^Entras por /)
     }
   })
 })
