@@ -165,7 +165,7 @@ export const descriptions: Record<string, PlaceDescription> = {
   },
   'iglesia-de-belen': {
     about: 'Iglesia de la orden de los betlemitas, junto al Hospital Belén. Tiene una sola nave, cubierta por una bóveda de cañón (un techo en medio cilindro).',
-    recognize: 'Fachada blanca con bordes rojo oscuro, dos torres y una cúpula detrás. Delante tiene una cruz y una reja blanca baja.',
+    recognize: 'Fachada blanca con bordes rojo oscuro, dos torres y una cúpula detrás. Delante tiene una cruz alta y un muro bajo blanco con rejas negras.',
     seenIn: 'foto',
     facts: [
       { claim: 'Es de la orden de los betlemitas; su única nave tiene una bóveda de cañón.', sources: [S.quincha] },

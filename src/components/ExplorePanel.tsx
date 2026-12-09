@@ -219,7 +219,7 @@ function LandmarkDetails({ id, data, model, onSelect, cover }: { id: string; dat
           {doors ? (
             // Varias puertas (cierre de la Fase 5): cuál es la principal y, debajo, la cuadra de cada una.
             <>
-              <p className="font-semibold text-ink">{doors}</p>
+              <p className="font-semibold text-ink">{doors.replace(/(Jr|Av)\. /g, '$1.\u00a0')}</p>
               {address.doors.map((d) => d.between && <p key={d.name} className="text-muted">{d.name}: {d.between}</p>)}
             </>
           ) : (
