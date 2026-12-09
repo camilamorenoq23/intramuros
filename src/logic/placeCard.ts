@@ -136,56 +136,70 @@ export function placeAddress(ctx: QuizContext, landmarkId: string): PlaceAddress
   }
 }
 
-/** Un tramo del camino: varias cuadras seguidas por la misma calle. */
+/** Un tramo del camino: varias cuadras seguidas por la misma calle (0,5 = media cuadra). */
 export interface WalkLeg { streetId: string; blocks: number; toward: string }
 
 export interface Walk {
   legs: WalkLeg[]
-  /** Esquina donde termina el camino (en la manzana del lugar). */
+  /** Esquina donde termina el camino (en la manzana del lugar), o la última antes de la puerta. */
   endCorner: string
   /** Esquinas compartidas con la plaza: 2 = frente a ella; 1 = en diagonal. */
   sharedWithPlaza: number
+  /** ¿Se sabe por qué calle se entra? Entonces el camino termina EN LA PUERTA (media cuadra por esa calle). */
+  toDoor: boolean
+  /** La puerta da a la Plaza de Armas (o, sin puerta conocida, su manzana está frente a ella). */
+  facesPlaza: boolean
 }
 
+const DOOR = '__puerta'
+
 /**
- * Camino A PIE desde la Plaza de Armas hasta la manzana de un lugar (a pie se puede ir en
- * cualquier sentido). Busca el de menos cuadras y, entre esos, el de menos vueltas (prefiere no
- * usar la Av. España). Termina en una esquina del lado donde está el lugar, si se puede.
+ * Camino A PIE desde la Plaza de Armas hasta un lugar (a pie se puede ir en cualquier sentido).
+ * Busca el de menos cuadras y, entre esos, el de menos vueltas (prefiere no usar la Av. España).
+ * Si se sabe por qué calle se entra (dirección de OSM o confirmada), el camino termina en la
+ * puerta: llega a una esquina de ESE lado y sigue media cuadra por esa calle (Fase 5, Paso B).
+ * Si no, termina en una esquina del lado más cercano a su posición, si se puede.
  */
 export function walkFromPlaza(ctx: QuizContext, landmarkId: string): Walk | null {
   const plaza = ctx.model.landmarks.find((l) => l.id === PLAZA_ID)
   const place = ctx.model.landmarks.find((l) => l.id === landmarkId)
   if (!plaza || !place || !place.cornerIds.length) return null
   const shared = place.cornerIds.filter((c) => plaza.cornerIds.includes(c)).length
+  const category = ctx.data.landmarks.find((l) => l.id === landmarkId)?.category
+  const door = category === 'square' || category === 'walk' ? null : entranceSide(ctx, landmarkId)?.side ?? null
   const front = new Set(blockSides(ctx, landmarkId)[0]?.corners ?? [])
-  // Dijkstra sobre (esquina, calle por la que se llegó): 1 por cuadra, 0,4 por vuelta, 0,5 extra en la Av. España.
-  const adj = new Map<string, { to: string; streetId: string }[]>()
+  const adj = new Map<string, { to: string; streetId: string; length: number }[]>()
+  const link = (a: string, b: string, streetId: string, length = 1) => adj.set(a, [...(adj.get(a) ?? []), { to: b, streetId, length }])
   for (const s of ctx.data.segments) {
-    for (const [a, b] of [[s.from, s.to], [s.to, s.from]]) adj.set(a, [...(adj.get(a) ?? []), { to: b, streetId: s.streetId }])
+    link(s.from, s.to, s.streetId)
+    link(s.to, s.from, s.streetId)
   }
+  // La puerta: un punto a media cuadra de las dos esquinas de su lado.
+  if (door) for (const c of door.corners) link(c, DOOR, door.streetId, 0.5)
+  const facesPlaza = door ? door.corners.every((c) => plaza.cornerIds.includes(c)) : shared >= 2
+  // Dijkstra sobre (esquina, calle por la que se llegó): 1 por cuadra, 0,4 por vuelta, 0,5 extra en la Av. España.
   type State = { corner: string; streetId: string | null; cost: number; prev: State | null }
   const best = new Map<string, number>()
   const queue: State[] = plaza.cornerIds.map((c) => ({ corner: c, streetId: null, cost: 0, prev: null }))
-  const targets = new Set(place.cornerIds)
+  const targets = new Set(door ? [DOOR] : place.cornerIds)
+  // Sin puerta conocida, llegar a una esquina del lado donde está el lugar vale un poco más.
+  const score = (st: State) => st.cost + (door || front.has(st.corner) ? 0 : 0.3)
   let done: State | null = null
   while (queue.length) {
     queue.sort((x, y) => x.cost - y.cost)
     const cur = queue.shift()!
     if (done && cur.cost > done.cost + 0.3) break
     const key = `${cur.corner}|${cur.streetId}`
-    if ((best.get(key) ?? Infinity) <= cur.cost && best.has(key)) continue
+    if (best.has(key) && best.get(key)! <= cur.cost) continue
     best.set(key, cur.cost)
     if (targets.has(cur.corner)) {
-      // Llegar a una esquina del lado donde está el lugar vale un poco más que a otra.
-      const score = cur.cost + (front.has(cur.corner) ? 0 : 0.3)
-      const doneScore = done ? done.cost + (front.has(done.corner) ? 0 : 0.3) : Infinity
-      if (score < doneScore) done = cur
+      if (!done || score(cur) < score(done)) done = cur
       continue
     }
     for (const n of adj.get(cur.corner) ?? []) {
       const turn = cur.streetId && cur.streetId !== n.streetId ? 0.4 : 0
-      const ring = n.streetId === RING ? 0.5 : 0
-      queue.push({ corner: n.to, streetId: n.streetId, cost: cur.cost + 1 + turn + ring, prev: cur })
+      const ring = n.streetId === RING ? 0.5 * n.length : 0
+      queue.push({ corner: n.to, streetId: n.streetId, cost: cur.cost + n.length + turn + ring, prev: cur })
     }
   }
   if (!done) return null
@@ -194,14 +208,28 @@ export function walkFromPlaza(ctx: QuizContext, landmarkId: string): Walk | null
   for (let s: State | null = done; s?.prev; s = s.prev) steps.unshift({ from: s.prev.corner, to: s.corner, streetId: s.streetId! })
   const legs: WalkLeg[] = []
   for (const st of steps) {
+    // La media cuadra hasta la puerta va hacia la otra esquina de ese lado.
+    const to = st.to === DOOR ? door!.corners.find((c) => c !== st.from)! : st.to
     const a = ctx.data.intersections.find((i) => i.id === st.from)!
-    const b = ctx.data.intersections.find((i) => i.id === st.to)!
+    const b = ctx.data.intersections.find((i) => i.id === to)!
     const toward = st.streetId === RING ? '' : towardSide(DIRECTION_SIDE[imageDirection(a, b)])
+    const blocks = st.to === DOOR ? 0.5 : 1
     const last = legs.at(-1)
-    if (last && last.streetId === st.streetId && last.toward === toward) last.blocks++
-    else legs.push({ streetId: st.streetId, blocks: 1, toward })
+    if (last && last.streetId === st.streetId && last.toward === toward) last.blocks += blocks
+    else legs.push({ streetId: st.streetId, blocks, toward })
   }
-  return { legs, endCorner: done.corner, sharedWithPlaza: shared }
+  const endCorner = done.corner === DOOR ? steps.at(-1)!.from : done.corner
+  return { legs, endCorner, sharedWithPlaza: shared, toDoor: !!door, facesPlaza }
+}
+
+/** "2 cuadras", "media cuadra", "1 cuadra y media" (después del primer tramo, "y 1 por…"). */
+function blocksText(n: number, first: boolean): string {
+  const whole = Math.floor(n)
+  const half = n !== whole
+  if (!whole) return 'media cuadra'
+  const unit = whole === 1 ? 'cuadra' : 'cuadras'
+  if (half) return `${whole} ${unit} y media`
+  return first ? `${whole} ${unit}` : `${whole}`
 }
 
 /** "2 cuadras por Pizarro hacia el lado de El Recreo y 1 por Gamarra hacia el lado de Mansiche." */
@@ -209,13 +237,12 @@ export function walkText(ctx: QuizContext, landmarkId: string): string | null {
   if (landmarkId === PLAZA_ID) return null
   const walk = walkFromPlaza(ctx, landmarkId)
   if (!walk) return null
-  if (walk.sharedWithPlaza >= 2) return 'Está frente a la Plaza de Armas.'
-  if (walk.sharedWithPlaza === 1) return 'Está en diagonal a la Plaza de Armas (cruzando una esquina).'
+  if (walk.facesPlaza) return 'Está frente a la Plaza de Armas.'
+  if (!walk.toDoor && walk.sharedWithPlaza === 1) return 'Está en diagonal a la Plaza de Armas (cruzando una esquina).'
   const parts = walk.legs.map((l, i) => {
     const name = streetOf(ctx, l.streetId).name
-    const count = i === 0 ? `${l.blocks} ${l.blocks === 1 ? 'cuadra' : 'cuadras'}` : `${l.blocks}`
-    return `${count} por ${name}${l.toward ? ` ${l.toward}` : ''}`
+    return `${blocksText(l.blocks, i === 0)} por ${name}${l.toward ? ` ${l.toward}` : ''}`
   })
   const joined = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}`
-  return `Desde la Plaza de Armas: ${joined}.`
+  return `Desde la Plaza de Armas: ${joined}${walk.toDoor ? ', hasta la puerta' : ''}.`
 }

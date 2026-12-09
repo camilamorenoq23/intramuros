@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as data from '../data/index.ts'
 import { quizCtx } from './appModel.ts'
-import { placeAddress, streetFromOsm, walkFromPlaza, walkText } from './placeCard.ts'
+import { entranceSide, placeAddress, streetFromOsm, walkFromPlaza, walkText } from './placeCard.ts'
 
 // Ficha de un lugar (Fase 5): dirección, "entre qué calles" y cómo llegar desde la Plaza de Armas.
 
@@ -55,14 +55,31 @@ describe('Cómo llegar desde la Plaza de Armas (a pie)', () => {
 
   it('cuenta las cuadras por calle y dice hacia qué lado del óvalo', () => {
     expect(walkText(quizCtx, 'plazuela-el-recreo')).toBe('Desde la Plaza de Armas: 4 cuadras por Pizarro hacia el lado de El Recreo.')
-    expect(walkText(quizCtx, 'iglesia-santa-ana')).toBe('Desde la Plaza de Armas: 1 cuadra por Orbegoso hacia el lado de Mansiche.')
+    expect(walkText(quizCtx, 'iglesia-santa-ana')).toBe('Desde la Plaza de Armas: 1 cuadra y media por Orbegoso hacia el lado de Mansiche, hasta la puerta.')
   })
 
-  it('todos los lugares con manzana tienen camino, y nunca más de 6 cuadras', () => {
+  it('si se sabe por dónde se entra, el camino termina en la puerta, por esa calle', () => {
+    // Santo Domingo está en Jr. Pizarro (OSM): la ruta no debe ir por Independencia.
+    const walk = walkFromPlaza(quizCtx, 'iglesia-santo-domingo')!
+    expect(walk.toDoor).toBe(true)
+    expect(walk.legs.map((l) => l.streetId)).toEqual(['pizarro'])
+    expect(walkText(quizCtx, 'iglesia-santo-domingo')).toBe('Desde la Plaza de Armas: 1 cuadra y media por Pizarro hacia el lado de Larco, hasta la puerta.')
+    // SUNAT da a la plaza por Orbegoso, pero su puerta está en Pizarro: media cuadra.
+    expect(walkText(quizCtx, 'sunat')).toBe('Desde la Plaza de Armas: media cuadra por Pizarro hacia el lado de El Recreo, hasta la puerta.')
+    for (const l of quizCtx.data.landmarks.filter((x) => x.category !== 'square' && x.category !== 'walk')) {
+      const door = entranceSide(quizCtx, l.id)
+      const w = walkFromPlaza(quizCtx, l.id)
+      if (!door || !w || w.facesPlaza) continue
+      expect(w.legs.at(-1)!.streetId, l.id).toBe(door.side.streetId)
+      expect(door.side.corners, l.id).toContain(w.endCorner)
+    }
+  })
+
+  it('todos los lugares con manzana tienen camino, y nunca más de 7 cuadras', () => {
     for (const l of quizCtx.model.landmarks.filter((x) => x.cornerIds.length && x.id !== 'plaza-de-armas')) {
       const walk = walkFromPlaza(quizCtx, l.id)
       expect(walk, l.id).not.toBe(null)
-      expect(walk!.legs.reduce((s, x) => s + x.blocks, 0), l.id).toBeLessThanOrEqual(6)
+      expect(walk!.legs.reduce((s, x) => s + x.blocks, 0), l.id).toBeLessThanOrEqual(7)
     }
   })
 
