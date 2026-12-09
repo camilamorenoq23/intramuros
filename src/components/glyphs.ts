@@ -40,7 +40,7 @@ const LANDMARK_GLYPH: Record<string, GlyphId> = {
   'colegio-marcial-acharan': 'school',
   'coliseo-inca': 'arena',
   'plazuela-el-recreo': 'tree',
-  'plazuela-pinillos': 'tree',
+  'plazuela-iquitos': 'tree',
 }
 
 /** Símbolo por categoría, para un lugar nuevo que aún no tenga el suyo. */
@@ -63,7 +63,7 @@ export const GLYPH_LABELS: Record<GlyphId, string> = {
   school: 'Colegio o universidad',
   townhall: 'Gobierno',
   receipt: 'Sunat',
-  envelope: 'Correo',
+  envelope: 'Correo',
   bed: 'Hotel',
   bank: 'Banco',
   bolt: 'Hidrandina',
@@ -76,7 +76,7 @@ export const GLYPH_LABELS: Record<GlyphId, string> = {
   arena: 'Coliseo',
   bag: 'Tienda',
   cart: 'Supermercado',
-  stall: 'Mercado',
+  stall: 'Mercado',
   casona: 'Casona',
   museum: 'Museo',
   scales: 'Justicia',

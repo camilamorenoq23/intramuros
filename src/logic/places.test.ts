@@ -13,18 +13,47 @@ import { buildSearchIndex, search } from './search.ts'
 
 const model = buildCityMap({ ...data, areas: data.mapAreas, buildings: data.landmarkBuildings, references: data.referencePoints })
 const REMOVED = ['Chifa Chung Heng', 'Inversiones Lima', 'Copy Ventas', 'Tiendas Boris', 'Fito Pan', 'Walon']
+/** Salieron en los Ajustes de la Fase 4 (Paso 5). */
+const REMOVED_IDS = ['plazuela-pinillos', 'unt-local-central']
 const ids = new Set(data.landmarks.map((l) => l.id))
 
 describe('Lugares que entran a las preguntas', () => {
   it('están los que pidió Camila (y no los quitados)', () => {
     for (const id of [
-      'plaza-de-armas', 'plazuela-el-recreo', 'plazuela-pinillos', 'paseo-peatonal-pizarro',
+      'plaza-de-armas', 'plazuela-el-recreo', 'plazuela-iquitos', 'paseo-peatonal-pizarro',
       'catedral-de-trujillo', 'iglesia-el-carmen', 'iglesia-la-merced', 'iglesia-de-belen', 'iglesia-santa-ana', 'iglesia-santa-clara',
-      'casa-de-gobierno', 'corte-superior', 'unt-local-central', 'casa-urquiaga', 'palacio-iturregui', 'casa-de-la-emancipacion',
+      'casa-de-gobierno', 'corte-superior', 'paraninfo-unt', 'galerias-minchola', 'casa-urquiaga', 'palacio-iturregui', 'casa-de-la-emancipacion',
       'casa-ganoza-chopitea', 'museo-del-juguete', 'bcp', 'bbva', 'interbank', 'banco-de-la-nacion',
     ]) expect(ids.has(id), id).toBe(true)
     const names = data.landmarks.map((l) => l.name)
     for (const name of REMOVED) expect(names).not.toContain(name)
+    for (const id of REMOVED_IDS) expect(ids.has(id), id).toBe(false)
+  })
+
+  it('Ajustes, Paso 5: Iquitos con su forma de OSM; Paraninfo y Minchola en la manzana que dio Camila', () => {
+    const l = (id: string) => data.landmarks.find((x) => x.id === id)!
+    expect(l('plazuela-iquitos').osmId).toBe('way/111216570')
+    expect(data.mapAreas.some((a) => a.id === 'plazuela-iquitos')).toBe(true)
+    expect([...l('paraninfo-unt').streets].sort()).toEqual(['bolognesi', 'd-de-almagro', 'independencia', 'san-martin'])
+    expect([...l('galerias-minchola').streets].sort()).toEqual([...l('zarzar').streets].sort())
+    // Los íconos van junto a su esquina (a menos de 40 m).
+    const near = (id: string, cornerId: string) => {
+      const c = data.intersections.find((n) => n.id === cornerId)!
+      return Math.hypot((l(id).lat - c.lat!) * 110540, (l(id).lon - c.lon!) * 110200)
+    }
+    expect(near('paraninfo-unt', 'd-de-almagro-independencia')).toBeLessThan(40)
+    expect(near('galerias-minchola', 'junin-bolivar')).toBeLessThan(40)
+  })
+
+  it('ninguna pregunta usa los lugares que salieron', () => {
+    const ctx: QuizContext = { data, model }
+    for (const level of ['facil', 'medio', 'dificil'] as SessionLevel[]) {
+      for (let seed = 1; seed <= 40; seed++) {
+        const text = JSON.stringify(buildSession(ctx, seed, { type: 'mezcla', level }))
+        for (const id of REMOVED_IDS) expect(text.includes(id), `${id} · ${level} · ${seed}`).toBe(false)
+        expect(text.includes('Pinillos'), `Pinillos · ${level} · ${seed}`).toBe(false)
+      }
+    }
   })
 
   it('Boulevard, El Virrey, Plaza Vea y Bomberos pasaron a puntos de referencia', () => {
@@ -56,7 +85,9 @@ describe('Lugares que entran a las preguntas', () => {
     expect(first('plaza mayor')).toEqual({ kind: 'landmark', id: 'plaza-de-armas' })
     expect(first('prefectura')).toEqual({ kind: 'landmark', id: 'casa-de-gobierno' })
     expect(first('museo del juguete')).toEqual({ kind: 'landmark', id: 'museo-del-juguete' })
-    expect(search(index, 'la merced').map((r) => r.target.id)).toContain('plazuela-pinillos')
+    expect(search(index, 'la merced').map((r) => r.target.id)).toContain('iglesia-la-merced')
+    expect(first('paraninfo')).toEqual({ kind: 'landmark', id: 'paraninfo-unt' })
+    expect(first('minchola')).toEqual({ kind: 'landmark', id: 'galerias-minchola' })
     expect(first('boulevard')).toEqual({ kind: 'reference', id: 'boulevard' })
   })
 

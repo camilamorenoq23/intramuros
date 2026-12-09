@@ -57,6 +57,13 @@ interface PlaceSpec {
   streets?: string[]
   /** Duda que va a referencia/lugares-dudas.md (el lugar entra igual, con esta posición). */
   doubt?: string
+  /**
+   * OSM no lo tiene, pero Camila dio su esquina y su manzana: el punto va dentro de esa
+   * manzana, a "meters" de la esquina, hacia el centro de la manzana.
+   */
+  inBlock?: { corner: string; streets: string[]; meters: number }
+  /** Nota que va a referencia/lugares-dudas.md (sin ser una duda). */
+  note?: string
 }
 
 interface ReferenceSpec {
@@ -81,14 +88,9 @@ const PLACES: PlaceSpec[] = [
   // Plazas y paseos
   { id: 'plaza-de-armas', name: 'Plaza de Armas', category: 'square', aliases: ['Plaza Mayor'], osm: 'way/28764769', major: true },
   { id: 'plazuela-el-recreo', name: 'Plazuela El Recreo', category: 'square', osm: 'way/111216576', major: true, streets: ['estete', 'pizarro', 'av-espana'] },
-  {
-    id: 'plazuela-pinillos', name: 'Plazuela Pinillos', category: 'square', aliases: ['La Merced', 'Plazuela La Merced'],
-    osm: 'way/1061604304', area: 'plazuela-o-donovan',
-    doubt: 'En OSM la plazuela que está frente a la Iglesia de La Merced se llama "Plazuela O\'donovan" ' +
-      '(https://www.openstreetmap.org/way/1061604304), y OSM tiene OTRA "Plazuela Pinillos" fuera del óvalo, ' +
-      'cruzando la Av. España, cerca de la Av. Moche (https://www.openstreetmap.org/way/111216563). ' +
-      'Por ahora la Plazuela Pinillos (alias La Merced) se dibuja en la de La Merced. ¿Es correcto?',
-  },
+  // Ajustes, Paso 5: la Plazuela Pinillos sale; entra la Plazuela Iquitos (Gamarra con Bolívar), con su forma de OSM.
+  // Las plazuelas O'Donovan y Orbegoso quedan solo como contexto dibujado (sin preguntas).
+  { id: 'plazuela-iquitos', name: 'Plazuela Iquitos', category: 'square', osm: 'way/111216570' },
   {
     id: 'paseo-peatonal-pizarro', name: 'Paseo Peatonal Pizarro', category: 'walk', aliases: ['Paseo Pizarro', 'Jirón Pizarro'],
     walk: { street: 'pizarro', from: 'orbegoso-pizarro', to: 'estete-pizarro' },
@@ -106,24 +108,22 @@ const PLACES: PlaceSpec[] = [
   { id: 'iglesia-san-lorenzo', name: 'Iglesia San Lorenzo', category: 'church', osm: 'way/523824395', major: true },
   // Instituciones y servicios
   { id: 'municipalidad', name: 'Municipalidad Provincial de Trujillo', category: 'government', aliases: ['Municipalidad'], osm: 'way/110959961', major: true },
-  {
-    id: 'casa-de-gobierno', name: 'Casa de Gobierno', category: 'government', aliases: ['Prefectura', 'Gobierno Regional'],
-    osm: 'relation/7549856',
-    doubt: 'OSM no tiene "Casa de Gobierno" ni "Prefectura". Se usó el edificio que OSM llama "Gobierno Regional La Libertad", ' +
-      'en Jr. Almagro frente a la Plaza de Armas (https://www.openstreetmap.org/relation/7549856). ' +
-      'Ojo: OSM tiene otro "Gobierno Regional de La Libertad" fuera del centro (https://www.openstreetmap.org/way/240396776). ¿Es el de la Plaza?',
-  },
+  // Confirmado por Camila (Ajustes, Paso 5): el edificio que OSM llama "Gobierno Regional La Libertad", frente a la Plaza.
+  { id: 'casa-de-gobierno', name: 'Casa de Gobierno', category: 'government', aliases: ['Prefectura', 'Gobierno Regional'], osm: 'relation/7549856' },
   { id: 'corte-superior', name: 'Corte Superior de Justicia de La Libertad', category: 'justice', aliases: ['Corte Superior', 'Poder Judicial'], osm: 'way/468924712' },
   { id: 'sunat', name: 'SUNAT', category: 'government', osm: 'way/469258521' },
   { id: 'serpost', name: 'Serpost', category: 'service', aliases: ['Correo'], osm: 'way/110959963' },
   { id: 'hospital-belen', name: 'Hospital Belén', category: 'health', osm: 'way/110959962' },
   { id: 'hidrandina', name: 'Hidrandina', category: 'service', osm: 'way/524098315' },
+  // Ajustes, Paso 5: sale el "Local Central de la UNT" (en OSM, "Departamento de Pesquería") y entra el Paraninfo.
   {
-    id: 'unt-local-central', name: 'Local Central de la UNT', category: 'university',
-    aliases: ['Universidad Nacional de Trujillo', 'UNT'], osm: 'way/521704149',
-    doubt: 'OSM no tiene un "Local Central" de la UNT. Dentro del óvalo solo tiene dos piezas de la UNT, en la misma cuadra de Jr. San Martín: ' +
-      '"UNT - Departamento de Pesquería" (https://www.openstreetmap.org/way/521704149) y el "Museo de Zoología Juan Ormea Rodríguez" ' +
-      '(https://www.openstreetmap.org/node/5082930474). Por ahora se ubica ahí. ¿Es esa la manzana del Local Central?',
+    id: 'paraninfo-unt', name: 'Paraninfo de la Universidad Nacional de Trujillo', category: 'university',
+    aliases: ['Paraninfo de la UNT', 'Paraninfo UNT', 'Universidad Nacional de Trujillo', 'UNT'],
+    inBlock: { corner: 'd-de-almagro-independencia', streets: ['bolognesi', 'd-de-almagro', 'independencia', 'san-martin'], meters: 24 },
+    doubt: 'OSM no tiene el Paraninfo (se buscó "Paraninfo" y todo lo de la UNT en el centro). Camila dijo: en la esquina de ' +
+      'Independencia con D. de Almagro. Esa esquina toca 4 manzanas; se usó la de Bolognesi–D. de Almagro × Independencia–San Martín ' +
+      'porque ahí está la Iglesia La Compañía en OSM (https://www.openstreetmap.org/way/468924703), y el Paraninfo es parte de ese ' +
+      'conjunto. El ícono va dentro de esa manzana, junto a la esquina. ¿Es esa manzana?',
   },
   // Colegios
   { id: 'colegio-interamericano', name: 'Colegio Interamericano', category: 'school', osm: 'way/1478879610' },
@@ -145,7 +145,13 @@ const PLACES: PlaceSpec[] = [
   { id: 'hotel-costa-del-sol', name: 'Hotel Costa del Sol Trujillo Centro', category: 'service', aliases: ['Hotel Costa del Sol', 'Costa del Sol'], osm: 'relation/7552019' },
   // Comercio
   { id: 'mercado-central', name: 'Mercado Central', category: 'shop', osm: 'way/110959965' },
-  { id: 'galerias-minchola', name: 'Galerías Minchola', category: 'shop', aliases: ['Minchola'] },
+  {
+    id: 'galerias-minchola', name: 'Galerías Minchola', category: 'shop', aliases: ['Minchola'],
+    // Confirmado por Camila: Jr. Bolívar 682, con otra salida por Jr. Junín 648 (la misma manzana que Zarzar).
+    inBlock: { corner: 'junin-bolivar', streets: ['ayacucho', 'bolivar', 'gamarra', 'junin'], meters: 24 },
+    note: 'OSM no lo tiene. Camila dio su dirección: Jr. Bolívar 682, con otra salida por Jr. Junín 648 (manzana ' +
+      'Gamarra–Junín × Ayacucho–Bolívar, la misma de Galerías Zarzar). El ícono va dentro de esa manzana, junto a la esquina Bolívar × Junín.',
+  },
   { id: 'zarzar', name: 'Galerías Zarzar', category: 'shop', aliases: ['Zarzar'] },
   { id: 'portal-f', name: 'Portal F', category: 'shop', osm: 'way/1461365021' },
   { id: 'metro-pizarro', name: 'Supermercado Metro', category: 'shop', aliases: ['Metro', 'Metro Pizarro'], osm: 'node/4211526889' },
@@ -186,6 +192,9 @@ const REFERENCES: ReferenceSpec[] = [
   { id: 'muralla-av-espana', name: 'Muralla', kind: 'wall', aliases: ['Muralla de Trujillo', 'Muralla Defensiva'], osm: 'way/524178153' },
   { id: 'portada-de-la-sierra', name: 'Portada de la Sierra', kind: 'gate', osm: 'way/1459119499' },
 ]
+
+/** Lugares que OSM no tiene, cuya manzana (desde la imagen) confirmó Camila (Ajustes, Paso 5). */
+const BLOCK_CONFIRMED = ['colegio-raimondi', 'club-libertad', 'zarzar']
 
 /** Pedidos que OSM no tiene y que no estaban en nuestros datos: no se dibujan. */
 const NOT_IN_OSM_REFERENCES = [
@@ -423,6 +432,23 @@ for (const spec of PLACES) {
     })
     continue
   }
+  if (spec.inBlock) {
+    // Esquina y manzana dadas por Camila: el punto va dentro de la manzana, junto a la esquina.
+    const { corner: cid, streets: around, meters } = spec.inBlock
+    const face = faces.find((f) => f.streetIds.length === around.length && around.every((x) => f.streetIds.includes(x)))
+    if (!face || !face.cornerIds.includes(cid)) throw new Error(`${spec.name}: no hay una manzana de ${around.join(', ')} con la esquina ${cid}`)
+    const c = xyOf(corner.get(cid)!)
+    const mid = centroidOf(realPoly(face))
+    const len = dist(c, mid)
+    const p = { x: c.x + ((mid.x - c.x) / len) * meters, y: c.y + ((mid.y - c.y) / len) * meters }
+    const img = toImage(p, face)
+    placesOut.push({
+      spec, at: llOf(p), x: img.x, y: img.y, streets: orderBlockStreets(face.streetIds, streets), source: 'confirmado-camila', shapeKind: 'punto',
+    })
+    if (spec.doubt) doubts.push(`### ${spec.name} (entra, con duda)\n\n${spec.doubt}`)
+    if (spec.note) doubts.push(`### ${spec.name} (entra)\n\n${spec.note}`)
+    continue
+  }
   const e = spec.osm ? byKey.get(spec.osm) : undefined
   if (!e) {
     // No está en OSM: se conserva la posición que ya teníamos (de la imagen), si existía.
@@ -438,8 +464,11 @@ for (const spec of PLACES) {
     const real = f && w ? realPoly(f) : null
     const at = real && w ? llOf({ x: w.reduce((s, k, i) => s + k * real[i].x, 0), y: w.reduce((s, k, i) => s + k * real[i].y, 0) }) : { lat: old.lat ?? 0, lon: old.lon ?? 0 }
     placesOut.push({ spec, at, x: old.x, y: old.y, streets: old.streets, source: 'mapa', shapeKind: 'punto' })
-    doubts.push(`### ${spec.name}\n\nOSM no lo tiene (se buscó por nombre en todo el centro). Se conserva la posición que tenía desde la imagen: ` +
-      `manzana de ${old.streets.join(', ')}. ¿Está bien esa manzana?`)
+    doubts.push(BLOCK_CONFIRMED.includes(spec.id)
+      ? `### ${spec.name} (manzana confirmada)\n\nOSM no lo tiene. Se conserva la manzana que tenía desde la imagen (${old.streets.join(', ')}); ` +
+        'Camila la confirmó en los Ajustes de la Fase 4 (Paso 5).'
+      : `### ${spec.name}\n\nOSM no lo tiene (se buscó por nombre en todo el centro). Se conserva la posición que tenía desde la imagen: ` +
+        `manzana de ${old.streets.join(', ')}. ¿Está bien esa manzana?`)
     continue
   }
   const shape = outline(e)
@@ -476,10 +505,21 @@ for (const spec of PLACES) {
   if (spec.doubt) doubts.push(`### ${spec.name} (entra, con duda)\n\n${spec.doubt}`)
 }
 
-// Bancos: ¿su sede está en Jr. Gamarra? (se revisa con la manzana de OSM)
+// Bancos: ¿su sede está en Jr. Gamarra? Se mide a qué lado de su manzana está más cerca su punto de OSM.
+const bankFronts: string[] = []
 for (const id of ['bcp', 'bbva', 'interbank']) {
   const p = placesOut.find((x) => x.spec.id === id)!
-  if (!p.streets.includes('gamarra')) doubts.push(`### ${p.spec.name}\n\nSu sede de OSM no da a Jr. Gamarra (manzana: ${p.streets.join(', ')}). ¿Cuál es la principal?`)
+  const at = xyOf(p.at)
+  const fa = faceAt(at)!
+  const ids = fa.face.cornerIds
+  const sides = ids.map((a, i) => {
+    const b = ids[(i + 1) % ids.length]
+    const street = corner.get(a)!.streets.find((s) => corner.get(b)!.streets.includes(s))!
+    return { street, d: distToPoly(at, [xyOf(corner.get(a)!), xyOf(corner.get(b)!)]) }
+  }).sort((x, y) => x.d - y.d)
+  const name = (sid: string) => streets.find((s) => s.id === sid)?.name ?? sid
+  bankFronts.push(`${p.spec.name}: Jr. ${name(sides[0].street)} (a ${Math.round(sides[0].d)} m; la siguiente calle, ${name(sides[1].street)}, a ${Math.round(sides[1].d)} m)`)
+  if (sides[0].street !== 'gamarra') doubts.push(`### ${p.spec.name}\n\nSu sede de OSM da a ${name(sides[0].street)}, no a Jr. Gamarra. ¿Cuál es la principal?`)
 }
 
 // ── Puntos de referencia ──
@@ -635,12 +675,14 @@ y la calle Minería (el punto medio entre donde cada una llega a la Av. España)
 
 ## Para revisar en el mapa
 
-- Plazuelas Orbegoso, O'Donovan e Iquitos: siguen dibujadas como contexto (con su nombre al acercar) y no entran a las preguntas.
-  La de O'Donovan es la que hoy lleva el nombre "Plazuela Pinillos" (ver la duda de arriba).
+- Plazuelas Orbegoso y O'Donovan: dibujadas como contexto (con su nombre al acercar); no entran a las preguntas.
+  La Plazuela Iquitos (Gamarra con Bolívar) sí entra, con su forma de OSM (https://www.openstreetmap.org/way/111216570).
+- Salieron en los Ajustes (Paso 5): Plazuela Pinillos y Local Central de la UNT.
+- Baluarte de Bazán: no se dibuja hasta saber su punto exacto.
 - Lugares quitados: ${removed.join(', ')}.
 - Pasan a ser puntos de referencia (ya no entran a las preguntas): ${toReferences.join(', ')}.
 - Bancos: BCP (${osmLink('way/111289592')}), BBVA (${osmLink('node/13403426197')}) e Interbank (${osmLink('way/111289590')}) tienen
-  una sola sede dentro del óvalo en OSM. El Banco de la Nación figura en OSM como "Banco de la Nación - Oficina Principal",
+  una sola sede dentro del óvalo en OSM. Calle a la que dan: ${bankFronts.join('; ')}. El Banco de la Nación figura en OSM como "Banco de la Nación - Oficina Principal",
   en Jr. Almagro (${osmLink('way/111289591')}): no hay otra sede suya en Jr. Gamarra, así que se queda donde estaba.
 
 ## Fase 5: lugares con Wikidata en OSM
