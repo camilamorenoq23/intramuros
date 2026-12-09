@@ -17,8 +17,8 @@ Camila, estudiante de Ingeniería de Sistemas e IA. No quiere programar; quiere 
 - No encadenes términos técnicos sin definirlos.
 
 ## Stack
-Vite, React, TypeScript, Tailwind CSS, Motion (animaciones), Zustand (estado + progreso en localStorage), dnd-kit (arrastrar y soltar), vite-plugin-pwa (app instalable), Vitest (pruebas). Publicación: GitHub + Vercel.
-No instales librerías fuera de esta lista sin preguntar.
+Vite, React, TypeScript, Tailwind CSS, Zustand (estado + progreso en localStorage), dnd-kit (arrastrar y soltar), vite-plugin-pwa (app instalable), Vitest (pruebas). Publicación: GitHub + Vercel.
+No instales librerías fuera de esta lista sin preguntar. Las animaciones se hacen con CSS y SVG (sin librerías; Motion salió del stack en los Ajustes 2, Paso 7) y siempre respetan "reducir movimiento".
 
 ## Arquitectura (3 capas)
 - src/data: datos del mapa como grafo (esquinas = nodos, cuadras = aristas con sentido).
@@ -41,6 +41,7 @@ No instales librerías fuera de esta lista sin preguntar.
 Fases 0 a 3 cerradas. Se trabajan en orden: 4 → 5 → 6 → 7 → 8.
 - Estructura final (mapa del sitio, caminos de primera visita y de regreso, y 3 propuestas para el recorrido guiado de la Fase 6): referencia/estructura-final.md (privado). Recomendada: "Un paseo desde tu lugar" con el Guardián de la muralla (personaje original).
 - Alcance de la Fase 5 (fichas): cada lugar y punto de referencia ya tiene campos opcionales `description`, `photo` {url, author, license, source} y `wikidata` / `commons` (src/data/types.ts, PlaceCard). Fotos SOLO de Wikimedia Commons (licencia abierta, con el crédito del autor), nunca de Google Maps. Descripciones con palabras propias, no copiadas de Wikipedia. Las etiquetas `wikidata` / `wikimedia_commons` de OSM se guardan al generar (`npm run osm:places`).
+- Modelo de ficha de la Fase 5 (Ajustes 2, Paso 7), de arriba hacia abajo: 1) foto (Wikimedia Commons, con el crédito del autor y la licencia); 2) nombre; 3) tipo (iglesia, museo…); 4) dirección, tomada de las etiquetas `addr:*` de OSM si existen (si no, la manzana: "Entre Gamarra y Junín…"); 5) descripción corta con palabras propias. Al empezar la Fase 5, `npm run osm:places` debe guardar también `addr:street` y `addr:housenumber`. (Ej.: el Teatro San Juan, Jr. Independencia 681, no tiene `addr:*` en OSM; su forma sí queda del lado de Independencia, verificado en los Ajustes 2.)
 
 ## Identidad visual (Fase 4)
 - Estilo oficial: dirección A "Ciudad amurallada". Colores en src/components/identity/theme.ts y en src/index.css (@theme); una prueba revisa que coincidan y que el contraste sea accesible.
