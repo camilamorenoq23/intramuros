@@ -10,7 +10,7 @@ import { GlyphBadge } from './mapIcons.tsx'
 import { ArchMark } from './identity/IdentityParts.tsx'
 import { MAP_STYLE } from './mapStyle.ts'
 import MapLegend from './MapLegend.tsx'
-import { PhotoCredit, PlaceAbout, PlaceCover, StreetViewButton } from './PlaceCardParts.tsx'
+import { PhotoCredit, PhotoImage, PlaceAbout, PlaceCover, StreetViewButton } from './PlaceCardParts.tsx'
 import { placeAddress, walkText } from '../logic/placeCard.ts'
 import { streetViewLink } from '../logic/streetView.ts'
 import { placeDescription, placePhoto } from '../logic/placePhotos.ts'
@@ -263,7 +263,7 @@ function ReferenceDetails({ id, data, model, onSelect }: { id: string; data: Exp
   const streetView = streetViewLink({ data, model }, id)
   return (
     <>
-      {photo && <img src={photo.url} alt={`Foto: ${info.name}`} loading="lazy" className="block aspect-[16/9] w-full rounded-card bg-sand object-cover" />}
+      {photo && <PhotoImage photo={photo} alt={`Foto: ${info.name}`} className="rounded-card" />}
       {description && <PlaceAbout {...description} />}
       <section className="space-y-1.5">
         {info.sentences.map((t) => <p key={t}>{t}</p>)}

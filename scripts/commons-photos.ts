@@ -99,7 +99,16 @@ interface Photo {
   author: string
   license: string
   licenseUrl?: string
-  origin: 'wikidata (P18)' | 'categoría de Commons' | 'foto cercana' | 'OSM (wikimedia_commons)'
+  origin: 'wikidata (P18)' | 'categoría de Commons' | 'foto cercana' | 'OSM (wikimedia_commons)' | 'búsqueda a mano'
+}
+
+/**
+ * Fotos encontradas A MANO en Commons (no salen de Wikidata ni de la búsqueda cercana). Van al
+ * final de la lista, para no cambiar el número de las candidatas que ya se revisaron (C1, C2…).
+ */
+const EXTRA_FILES: Record<string, string[]> = {
+  // Cierre de la Fase 5: las otras eran fachadas sueltas; esta muestra el paseo a lo largo.
+  'paseo-peatonal-pizarro': ['File:Jirón Pizarro.jpg'],
 }
 const FREE = /^(cc0|public domain|pd\b|pd-|cc[ -]by(-sa)?[ -]\d(\.\d)?)/i
 const stripHtml = (s: string) => s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
@@ -197,6 +206,11 @@ for (const place of places) {
     .flatMap((w) => (info.has(w.file) ? [{ ...info.get(w.file)!, origin: w.origin }] : []))
     .sort((a, b) => Number(b.origin === 'wikidata (P18)') - Number(a.origin === 'wikidata (P18)') || Number(b.width >= b.height) - Number(a.width >= a.height) || b.width - a.width)
     .slice(0, 8)
+  const extra = (EXTRA_FILES[place.id] ?? []).filter((f) => !photos.some((p) => p.file === f))
+  if (extra.length) {
+    const more = await fileInfo(extra)
+    for (const f of extra) if (more.has(f)) photos.push({ ...more.get(f)!, origin: 'búsqueda a mano' })
+  }
   results.push({ place, wikidata: wd, photos })
   console.log(`   ${photos.length ? '✓' : '·'} ${place.name}${wd ? ` (${wd.id}, ${wd.how})` : ''}: ${photos.length} foto(s)`)
 }

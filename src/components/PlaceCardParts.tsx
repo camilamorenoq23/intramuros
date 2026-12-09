@@ -1,5 +1,5 @@
 import type { LandmarkCategory, PlacePhoto } from '../data/types.ts'
-import { PROVIDER_NAMES } from '../logic/placePhotos.ts'
+import { photoFrame, PROVIDER_NAMES } from '../logic/placePhotos.ts'
 import { CATEGORY_LABELS } from './categories.ts'
 import { glyphFor } from './glyphs.ts'
 import { Band } from './identity/IdentityParts.tsx'
@@ -8,7 +8,35 @@ import { GlyphBadge } from './mapIcons.tsx'
 // Piezas de la FICHA de un lugar (Fase 5): la foto de portada (o "Foto pendiente"), el crédito
 // de la foto y la vista previa que aparece al pasar el cursor por un lugar (en la compu).
 
-/** Foto de portada de la ficha (16:9). Sin foto: un recuadro con las almenas, su ícono y "Foto pendiente". */
+/**
+ * Una foto en su marco (Fase 5, cierre): el marco toma la forma de la foto (de 4:3 a 16:9) y, si
+ * hay que recortar en pantalla, se ve la parte de su punto de enfoque. El archivo no cambia.
+ * `maxHeight` (opcional, CSS): achica el marco sin deformarlo (en "Reconócelo").
+ */
+export function PhotoImage({ photo, alt, className = '', eager = false, maxHeight }: {
+  photo: PlacePhoto
+  alt: string
+  className?: string
+  eager?: boolean
+  maxHeight?: string
+}) {
+  const frame = photoFrame(photo)
+  return (
+    <div
+      className={`relative mx-auto w-full overflow-hidden bg-sand ${className}`}
+      style={{ aspectRatio: String(frame.aspect), ...(maxHeight ? { maxHeight, maxWidth: `calc(${maxHeight} * ${frame.aspect.toFixed(4)})` } : {}) }}
+    >
+      <img
+        src={photo.url} alt={alt} loading={eager ? 'eager' : 'lazy'}
+        width={photo.width} height={photo.height}
+        className="absolute inset-0 block h-full w-full"
+        style={{ objectFit: frame.fit, objectPosition: frame.position }}
+      />
+    </div>
+  )
+}
+
+/** Foto de portada de la ficha. Sin foto: un recuadro de 16:9 con las almenas, su ícono y "Foto pendiente". */
 export function PlaceCover({ id, name, category, photo, className = '', eager = false, streetView }: {
   id: string
   name: string
@@ -21,12 +49,7 @@ export function PlaceCover({ id, name, category, photo, className = '', eager = 
   streetView?: string | null
 }) {
   if (photo) {
-    return (
-      <img
-        src={photo.url} alt={`Foto: ${name}`} loading={eager ? 'eager' : 'lazy'}
-        className={`block aspect-[16/9] w-full bg-sand object-cover ${className}`}
-      />
-    )
+    return <PhotoImage photo={photo} alt={`Foto: ${name}`} eager={eager} className={className} />
   }
   return (
     <div className={`flex aspect-[16/9] w-full flex-col overflow-hidden bg-sand ${className}`} role="img" aria-label={`${name}: foto pendiente`}>
@@ -110,7 +133,7 @@ export function PlacePreview({ id, name, category, photo, at, bounds }: {
   bounds: { x: number; y: number; width: number; height: number }
 }) {
   const W = 220
-  const H = 124 + 52
+  const H = Math.round(W / (photo ? photoFrame(photo).aspect : 16 / 9)) + 52
   const left = Math.min(Math.max(at.x - W / 2, bounds.x + 8), bounds.x + bounds.width - W - 8)
   const above = at.y - 22 - H >= bounds.y + 8
   const top = above ? at.y - 22 - H : at.y + 22

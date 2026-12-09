@@ -390,7 +390,7 @@ describe('Forma de las preguntas', () => {
   it('los textos son neutros y completos (sin "undefined" ni referencias personales)', () => {
     for (const q of all) {
       const text = [q.prompt, ...(q.clues ?? []), q.explanation, ...(q.body.mode === 'choice' ? q.body.options.map((o) => o.label) : [])].join(' ')
-      expect(text, q.id).not.toMatch(/undefined|NaN|\[object|imagen|Camila/i)
+      expect(text, q.id).not.toMatch(/undefined|\bNaN\b|\[object|imagen|Camila/i)
     }
   })
 

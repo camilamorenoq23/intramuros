@@ -18,9 +18,35 @@ export const placeDescription = (id: string, card?: PlaceCard): { about: string;
 
 /**
  * Fotos con una duda pendiente: se ven en la ficha, pero no entran a "Reconócelo por la foto"
- * hasta confirmarlas (San Francisco: sobre la puerta de la foto dice "Padres Carmelitas").
+ * hasta confirmarlas. Hoy ninguna: Camila confirmó San Francisco (el letrero "Padres Carmelitas"
+ * de su foto no importa) y el Paraninfo de la UNT.
  */
-export const PHOTO_IN_DOUBT = new Set(['iglesia-san-francisco'])
+export const PHOTO_IN_DOUBT = new Set<string>()
+
+/** Proporciones del marco de una foto: entre 4:3 (más alta) y 16:9 (más ancha). */
+export const FRAME_TALLEST = 4 / 3
+export const FRAME_WIDEST = 16 / 9
+
+/**
+ * Cómo se muestra una foto (Fase 5, cierre). El ARCHIVO nunca se recorta: el marco toma la forma
+ * de la foto (si es de 4:3 a 16:9, se ve entera); si es más ancha o más alta, se recorta en
+ * pantalla alrededor de su punto de enfoque (focusX, focusY). Con fit 'contain' se ve entera,
+ * con bordes, en un marco de 4:3.
+ */
+export function photoFrame(photo: PlacePhoto): { aspect: number; fit: 'cover' | 'contain'; position: string } {
+  const ratio = photo.width && photo.height ? photo.width / photo.height : FRAME_WIDEST
+  const fit = photo.fit ?? 'cover'
+  const aspect = fit === 'contain' ? FRAME_TALLEST : Math.min(FRAME_WIDEST, Math.max(FRAME_TALLEST, ratio))
+  return { aspect, fit, position: `${photo.focusX ?? 50}% ${photo.focusY ?? 50}%` }
+}
+
+/** ¿Cuánto de la foto se ve en su marco? (1 = entera; 0,8 = el 80 %). Para las pruebas. */
+export function visibleShare(photo: PlacePhoto): number {
+  const { aspect, fit } = photoFrame(photo)
+  if (fit === 'contain' || !photo.width || !photo.height) return 1
+  const ratio = photo.width / photo.height
+  return ratio > aspect ? aspect / ratio : ratio / aspect
+}
 
 /** Nombre del sitio de donde sale la foto, para el crédito. */
 export const PROVIDER_NAMES: Record<PlacePhoto['provider'], string> = {

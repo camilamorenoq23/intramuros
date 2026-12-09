@@ -86,7 +86,7 @@ export const descriptions: Record<string, PlaceDescription> = {
   },
   'paseo-peatonal-pizarro': {
     about: 'Tramo del Jr. Pizarro cerrado a los autos: se camina entre casonas antiguas, tiendas y cafés.',
-    recognize: 'El piso de adoquines y los balcones de madera de las casonas. No pasan autos.',
+    recognize: 'Una calle ancha de adoquines, sin autos, con casonas de balcones de madera a los dos lados y faroles negros.',
     seenIn: 'foto',
     facts: [],
   },
@@ -129,6 +129,8 @@ export const descriptions: Record<string, PlaceDescription> = {
   },
   'iglesia-san-francisco': {
     about: 'Iglesia de los franciscanos.',
+    recognize: 'Fachada blanca con zócalo verde oscuro. Sobre la puerta de madera hay una estatua en un nicho, y delante tiene un atrio con árboles y jardines; la torre asoma detrás de las copas.',
+    seenIn: 'foto',
     facts: [],
   },
   'iglesia-santo-domingo': {
@@ -145,13 +147,13 @@ export const descriptions: Record<string, PlaceDescription> = {
   },
   'iglesia-de-belen': {
     about: 'Iglesia y monasterio de Belén, junto al Hospital Belén.',
-    recognize: 'Fachada blanca con dos torres y detalles oscuros.',
+    recognize: 'Fachada blanca con bordes rojo oscuro, dos torres y una cúpula detrás. Delante tiene una cruz y una reja blanca baja.',
     seenIn: 'foto',
     facts: [],
   },
   'iglesia-santa-ana': {
     about: 'Iglesia católica del Centro Histórico.',
-    recognize: 'Fachada amarilla con dos torres.',
+    recognize: 'Fachada amarilla entre dos torres, con columnas blancas y una puerta de madera en arco. En lo alto tiene una ventana redonda y a los costados, árboles grandes.',
     seenIn: 'foto',
     facts: [],
   },
@@ -209,7 +211,7 @@ export const descriptions: Record<string, PlaceDescription> = {
   // ── Educación ──
   'paraninfo-unt': {
     about: 'Local histórico de la Universidad Nacional de Trujillo. La universidad fue fundada por Simón Bolívar en 1824.',
-    recognize: 'Un muro amarillo con una fachada blanca y roja al medio, como de iglesia. Delante tiene una reja verde.',
+    recognize: 'Edificio amarillo con una portada blanca y roja (como de iglesia) y la puerta verde; detrás asoma una cúpula roja. Delante tiene una reja oscura baja.',
     seenIn: 'foto',
     facts: [
       { claim: 'La Universidad Nacional de Trujillo fue fundada en 1824 por Simón Bolívar.', sources: [S.peruanoUnt, S.expresoUnt] },
@@ -269,7 +271,7 @@ export const descriptions: Record<string, PlaceDescription> = {
   },
   'casa-de-la-emancipacion': {
     about: 'En esta casa se preparó la independencia de Trujillo, proclamada el 29 de diciembre de 1820. Hoy es un centro cultural de la Fundación BBVA.',
-    recognize: 'Fachada amarilla con zócalo rojo y una ventana con reja blanca de hierro.',
+    recognize: 'Casona amarilla de esquina con zócalo rojo, ventanas con rejas blancas que terminan en punta y una portada blanca con un remate en triángulo.',
     seenIn: 'foto',
     facts: [
       { claim: 'La independencia de Trujillo se proclamó el 29 de diciembre de 1820.', sources: [S.wikiIndependencia, S.peruanoIndependencia] },

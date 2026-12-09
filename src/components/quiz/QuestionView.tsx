@@ -10,7 +10,7 @@ import { placePhoto } from '../../logic/placePhotos.ts'
 import { useSettings } from '../../logic/settingsStore.ts'
 import { TopBar } from '../identity/IdentityParts.tsx'
 import { SideColumn, SplitSheet } from '../PanelParts.tsx'
-import { PhotoCredit } from '../PlaceCardParts.tsx'
+import { PhotoCredit, PhotoImage } from '../PlaceCardParts.tsx'
 import { WIDE_SCREEN, useMediaQuery } from '../useMediaQuery.ts'
 import LadderList from './LadderList.tsx'
 import { Mark } from './Mark.tsx'
@@ -134,11 +134,7 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
       {/* Reconócelo por la foto: la foto (sin el nombre del lugar) y su crédito debajo */}
       {photo && (
         <figure className="flex flex-col gap-1.5">
-          <img
-            src={photo.url} alt="Foto del lugar de la pregunta" loading="eager"
-            width={photo.width} height={photo.height}
-            className="block max-h-[38vh] w-full rounded-card bg-sand object-contain"
-          />
+          <PhotoImage photo={photo} alt="Foto del lugar de la pregunta" eager maxHeight="38vh" className="rounded-card" />
           <figcaption><PhotoCredit photo={photo} /></figcaption>
         </figure>
       )}

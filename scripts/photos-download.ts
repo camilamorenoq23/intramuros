@@ -8,8 +8,10 @@
 // 2. La descarga, la achica a 800 px de ancho y la guarda como WebP (formato liviano) en
 //    public/fotos/<id>.webp. La conversión la hace Edge sin ventana (un <canvas>): no hace falta
 //    instalar nada, y de paso se borran todos los datos internos del archivo (EXIF).
-// 3. Escribe src/data/photos.ts con la ruta y el crédito (autor, licencia y enlace). Conserva las
-//    fotos propias de Camila (las agrega `npm run fotos:propias`).
+// 3. Escribe src/data/photos.ts con la ruta, el crédito (autor, licencia y enlace) y el encuadre
+//    (focus / fit de photo-picks.ts). Conserva las fotos propias de Camila (las agrega
+//    `npm run fotos:propias`). Si la foto elegida es la misma que ya estaba descargada, no se
+//    vuelve a bajar: solo se actualizan el crédito y el encuadre.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import type { PlacePhoto } from '../src/data/types.ts'
@@ -89,8 +91,13 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
   const flickr = JSON.parse(readFileSync(new URL('referencia/fotos/flickr.json', ROOT), 'utf8')) as Record<string, any[]>
   mkdirSync(OUT_DIR, { recursive: true })
   const photos = await readPhotos()
+  const before = { ...photos }
   // Las elegidas antes (no propias) se vuelven a armar desde la lista.
   for (const id of Object.keys(photos)) if (photos[id].provider !== 'propia') delete photos[id]
+  const framing = (pick: (typeof photoPicks)[number]) => ({
+    ...(pick.focus ? { focusX: pick.focus[0], focusY: pick.focus[1] } : {}),
+    ...(pick.fit ? { fit: pick.fit } : {}),
+  })
   const edge = await openEdge({ port: 9335 })
   let total = 0
   try {
@@ -116,10 +123,16 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
         photo = { author: f.author, license: f.license, licenseUrl: f.licenseUrl, source: f.page, provider: 'flickr' }
         from = f.url
       }
+      const old = before[pick.id]
+      if (old?.source === photo.source && old.width && existsSync(new URL(`${pick.id}.webp`, OUT_DIR))) {
+        photos[pick.id] = { url: old.url, ...photo, width: old.width, height: old.height, ...framing(pick) }
+        console.log(`   = ${pick.id}: misma foto (solo crédito y encuadre)`)
+        continue
+      }
       const bytes = await download(from)
       const webp = await toWebp(edge, bytes)
       writeFileSync(new URL(`${pick.id}.webp`, OUT_DIR), webp.data)
-      photos[pick.id] = { url: `/fotos/${pick.id}.webp`, ...photo, width: webp.width, height: webp.height }
+      photos[pick.id] = { url: `/fotos/${pick.id}.webp`, ...photo, width: webp.width, height: webp.height, ...framing(pick) }
       total += webp.data.length
       console.log(`   ✓ ${pick.id}: ${webp.width}×${webp.height}, ${Math.round(webp.data.length / 1024)} KB · ${photo.author} · ${photo.license}`)
       await wait(1000)

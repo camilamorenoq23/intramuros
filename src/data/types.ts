@@ -121,6 +121,14 @@ export interface PlacePhoto {
   provider: 'commons' | 'flickr' | 'propia'
   width?: number
   height?: number
+  /**
+   * Encuadre (Fase 5, cierre): el punto de la foto que debe quedar a la vista, en % (0 a 100;
+   * sin dato, el centro). El archivo NO se recorta: solo se elige qué parte se muestra.
+   */
+  focusX?: number
+  focusY?: number
+  /** 'contain': se muestra la foto entera, con bordes (cuando la fachada no cabe en ningún recorte). */
+  fit?: 'contain'
 }
 
 /**
