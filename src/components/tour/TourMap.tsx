@@ -3,6 +3,7 @@ import * as data from '../../data/index.ts'
 import type { CityMapModel, Pt } from '../../logic/cityMap.ts'
 import { fitView, lerpView, toScreen, type MapView, type ViewLimits } from '../../logic/mapView.ts'
 import type { Tour } from '../../logic/tour.ts'
+import { tourMarkerRects, tourMarkers, tourView } from '../../logic/tourView.ts'
 import MapCanvas, { type MapCanvasApi } from '../MapCanvas.tsx'
 import type { ScreenRect } from '../mapOverlay.tsx'
 import { MAP_STYLE } from '../mapStyle.ts'
@@ -17,10 +18,6 @@ import { REDUCED_MOTION, useMediaQuery } from '../useMediaQuery.ts'
 // - La brújula vuelve a la vista del tramo (si moviste el mapa).
 
 const FLY_MS = 650
-/** Píxeles por metro, como máximo: un tramo corto no llena toda la pantalla. */
-const MAX_SCALE = 2.2
-/** Margen alrededor del tramo (px). */
-const PADDING = { top: 90, bottom: 80, left: 70, right: 70 }
 
 interface TourMapProps {
   model: CityMapModel
@@ -38,15 +35,8 @@ function TourMap({ model, tour, leg, run, reserved = [] }: TourMapProps) {
   const [view, setView] = useState<MapView | null>(null)
   const reducedMotion = useMediaQuery(REDUCED_MOTION)
   const l = tour.legs[leg]
-  const r = l.runs[run]
-  const target = model.landmarks.find((x) => x.id === l.to)?.at
-
   /** La vista de este tramo: girada según la calle, con todo el tramo (y su llegada) a la vista. */
-  const fit = (w: number, h: number): MapView => {
-    const pts = [...l.runs.flatMap((x) => x.path), ...(target ? [target] : [])]
-    const fitted = fitView(pts, r.rotation, w, h, PADDING)
-    return { ...fitted, scale: Math.min(fitted.scale, MAX_SCALE) }
-  }
+  const fit = (w: number, h: number): MapView => tourView(model, tour, leg, run, w, h)
 
   // Medir el espacio (y volver a encuadrar si cambia de tamaño).
   useLayoutEffect(() => {
@@ -91,13 +81,15 @@ function TourMap({ model, tour, leg, run, reserved = [] }: TourMapProps) {
   }, [model, W, H])
 
   const free: ScreenRect = useMemo(() => ({ x: 0, y: 0, width: W, height: H }), [W, H])
+  // Los marcadores (dónde estás y dónde llegas) no tapan nombres de calles: sus espacios se reservan.
+  const allReserved = useMemo(() => (view ? [...reserved, ...tourMarkerRects(view, tour, leg, run)] : reserved), [view, reserved, tour, leg, run])
   const selection = useMemo(() => ({ kind: 'landmark' as const, id: l.to }), [l.to])
   const none = useMemo(() => new Set<string>(), [])
 
   const line = (pts: Pt[]) => (view ? pts.map((p) => toScreen(view, p)).map((s) => `${s.x},${s.y}`).join(' ') : '')
   const walked = tour.legs.slice(0, leg).flatMap((x) => x.runs.map((y) => y.path))
-  const me = view ? toScreen(view, r.path[0]) : null
-  const end = view ? toScreen(view, l.runs.at(-1)!.path.at(-1)!) : null
+  const markers = view ? tourMarkers(view, tour, leg, run) : null
+  const [me, end] = [markers?.me ?? null, markers?.end ?? null]
 
   return (
     <div ref={box} className="relative h-full w-full overflow-hidden" style={{ background: MAP_STYLE.background }}>
@@ -105,7 +97,7 @@ function TourMap({ model, tour, leg, run, reserved = [] }: TourMapProps) {
         <MapCanvas
           model={model} streets={data.streets} view={view} limits={limits}
           layers={{ names: true, arrows: true, places: true, buildings: true, context: true, references: true, traffic: false }}
-          ghost={false} revealed={none} selection={selection} reserved={reserved} free={free} apiRef={canvas}
+          ghost={false} revealed={none} selection={selection} reserved={allReserved} free={free} apiRef={canvas}
           onCommit={(next) => setView(next)} onTap={() => {}} onReveal={() => {}} onDoubleTap={() => {}}
           onCompass={() => flyTo(fit(W, H))}
         />
