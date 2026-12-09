@@ -39,10 +39,11 @@ describe('Dirección', () => {
   })
 
   it('si no se sabe por dónde se entra, no adivina la calle: solo "entre X e Y"', () => {
-    const palacio = placeAddress(quizCtx, 'palacio-iturregui')!
-    expect(palacio.street).toBe(null)
-    expect(palacio.source).toBe('manzana')
-    expect(palacio.between).toMatch(/^entre /)
+    // (El Palacio Iturregui era el ejemplo hasta el cierre de la Fase 6, cuando Camila confirmó su puerta.)
+    const museo = placeAddress(quizCtx, 'museo-del-juguete')!
+    expect(museo.street).toBe(null)
+    expect(museo.source).toBe('manzana')
+    expect(museo.between).toMatch(/^entre /)
     for (const l of quizCtx.data.landmarks) {
       const a = placeAddress(quizCtx, l.id)
       if (a?.source === 'manzana') expect(a.street, l.id).toBe(null)
@@ -63,7 +64,9 @@ describe('Dirección', () => {
 describe('Cómo llegar desde la Plaza de Armas (a pie)', () => {
   it('frente a la plaza y en diagonal', () => {
     expect(walkText(quizCtx, 'catedral-de-trujillo')).toBe('Está frente a la Plaza de Armas.')
-    expect(walkText(quizCtx, 'iglesia-la-merced')).toMatch(/diagonal/)
+    expect(walkText(quizCtx, 'bcp')).toMatch(/diagonal/)
+    // La Merced está en diagonal, pero su puerta (confirmada) da a Pizarro: se llega hasta ella.
+    expect(walkText(quizCtx, 'iglesia-la-merced')).toBe('Desde la Plaza de Armas: media cuadra por Pizarro hacia el lado de El Recreo, hasta la puerta.')
   })
 
   it('cuenta las cuadras por calle y dice hacia qué lado del óvalo', () => {

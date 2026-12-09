@@ -106,11 +106,13 @@ describe('Recorrido guiado: los tramos', () => {
       expect(p.why.length, id).toBeGreaterThan(10)
       for (const url of p.sources) expect(url, id).toMatch(/^https:\/\//)
     }
-    // Los casos raros del Paso A: la Catedral por Gamarra (su parte trasera) y La Merced por Bolívar.
+    // Los casos raros del Paso A (la Catedral llegaba por Gamarra, su parte trasera, y La Merced por
+    // Bolívar): desde el cierre de la Fase 6 son puertas confirmadas, y la ficha también las muestra.
     expect(tourDoors(quizCtx, 'catedral-de-trujillo')[0].side.streetId).toBe('orbegoso')
     expect(tourDoors(quizCtx, 'iglesia-la-merced')[0].side.streetId).toBe('pizarro')
-    // La ficha no muestra lo propuesto: solo lo confirmado o lo de OSM.
-    expect(placeDoors(quizCtx, 'catedral-de-trujillo')).toEqual([])
+    expect(placeDoors(quizCtx, 'catedral-de-trujillo')[0].side.streetId).toBe('orbegoso')
+    // El Carmen: dos entradas principales.
+    expect(placeDoors(quizCtx, 'iglesia-el-carmen').map((d) => d.side.streetId).sort()).toEqual(['bolivar', 'colon'])
   })
 
   it('el paseo llega por la puerta (si el lugar tiene varias, por una de ellas)', () => {

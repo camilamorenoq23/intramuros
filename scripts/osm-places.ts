@@ -133,7 +133,8 @@ const PLACES: PlaceSpec[] = [
   { id: 'colegio-raimondi', name: 'Colegio Antonio Raimondi', category: 'school', aliases: ['Colegio Raimondi'] },
   // Casonas y museos
   { id: 'casa-urquiaga', name: 'Casa Urquiaga', category: 'casona', aliases: ['Museo del BCR', 'Banco Central de Reserva', 'BCR'], osm: 'relation/19973993' },
-  { id: 'palacio-iturregui', name: 'Palacio Iturregui', category: 'casona', osm: 'relation/20001853' },
+  // Cierre de la Fase 6 (Camila): hoy es la sede del Club Central de Trujillo; se conoce por los dos nombres.
+  { id: 'palacio-iturregui', name: 'Club Central de Trujillo (Palacio Iturregui)', category: 'casona', aliases: ['Palacio Iturregui', 'Club Central'], osm: 'relation/20001853' },
   { id: 'casa-de-la-emancipacion', name: 'Casa de la Emancipación', category: 'casona', osm: 'relation/7551382' },
   { id: 'casa-ganoza-chopitea', name: 'Casa Ganoza Chopitea', category: 'casona', osm: 'way/468947769' },
   // Pulido final de la Fase 4: en OSM figura "Museo de Juguete"; el nombre correcto es "del Juguete".

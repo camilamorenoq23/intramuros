@@ -26,4 +26,19 @@ export const confirmedAddresses: Record<string, ConfirmedAddress> = {
   'iglesia-san-agustin': { street: 'bolivar' },
   // Dos puertas principales; se entra por las dos. "Colón 744" (Andina) no coincide: descartada.
   'iglesia-san-francisco': { street: 'gamarra', also: [{ street: 'independencia', main: true }] },
+  // Cierre de la Fase 6 (confirmadas por Camila; eran las propuestas de referencia/puertas-por-confirmar.md).
+  // Sin número: Camila confirmó la calle (los números de las guías no tienen dos fuentes que coincidan).
+  // Catedral: su puerta da a Orbegoso, frente a la Plaza de Armas (Gamarra es su parte trasera).
+  'catedral-de-trujillo': { street: 'orbegoso' },
+  // La Merced: su puerta da a la plazuela de Pizarro.
+  'iglesia-la-merced': { street: 'pizarro' },
+  'casa-urquiaga': { street: 'pizarro' },
+  'palacio-iturregui': { street: 'pizarro' },
+  'teatro-municipal': { street: 'bolivar' },
+  'casa-ganoza-chopitea': { street: 'independencia' },
+  // Dos entradas principales, una por calle.
+  'iglesia-el-carmen': { street: 'bolivar', also: [{ street: 'colon', main: true }] },
+  'iglesia-santa-clara': { street: 'junin' },
+  'iglesia-de-belen': { street: 'd-de-almagro' },
+  'paraninfo-unt': { street: 'independencia' },
 }
