@@ -1,3 +1,4 @@
+import { portalType } from '../logic/portalType.ts'
 import type { ReactNode } from 'react'
 import type { CityMapModel } from '../logic/cityMap.ts'
 import { accessInfo } from '../logic/accesses.ts'
@@ -42,8 +43,15 @@ export function PanelHeader({ selection, data, onClose }: { selection: MapTarget
     subtitle = 'Esquina'
     icon = <CornerBadge size={30} />
   } else if (selection?.kind === 'entry') {
-    title = data.entries.find((x) => x.id === selection.id)?.name ?? selection.id
-    subtitle = 'Portada: entrada al óvalo'
+    const e = data.entries.find((x) => x.id === selection.id)
+    title = e?.name ?? selection.id
+    const type = e ? portalType(e, data.segments) : 'entrada'
+    subtitle = {
+      entrada: 'Portada de entrada (los autos entran)',
+      salida: 'Portada de salida (los autos salen)',
+      doble: 'Portada de doble sentido',
+      peatonal: 'Portada peatonal',
+    }[type]
     icon = <EntryBadge size={30} />
   } else if (selection?.kind === 'access') {
     title = data.accesses?.find((x) => x.id === selection.id)?.name ?? selection.id

@@ -4,7 +4,7 @@ import { dist } from './cityMap.ts'
 import { joinAnd } from './describe.ts'
 
 // Accesos a la Av. España (Fase 4, Paso 2): lo que dice el panel de Explorar al elegir uno.
-// Un acceso es una vía de afuera que llega a la Av. España pero no es una de las 8 portadas.
+// Un acceso es una vía de afuera que llega a la Av. España pero no es una de las portadas.
 // Solo datos y textos: nada visual.
 
 export interface AccessData {

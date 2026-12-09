@@ -3,8 +3,9 @@ import type { MapView } from './mapView.ts'
 import { fitWithPortals } from './portals.ts'
 import type { ScreenRect } from './screenBox.ts'
 
-// Encuadre del mapa de las preguntas. La cámara SIEMPRE muestra el óvalo completo
-// con sus 8 portadas y sus nombres (por eso nunca hacen falta letreros en el borde).
+// Encuadre del mapa de las preguntas. La cámara SIEMPRE muestra el óvalo completo con
+// todas sus portadas. Llevan nombre solo las que importan en la pregunta (la de la
+// perspectiva y las que se nombran); las demás van atenuadas, sin nombre.
 
 /** Margen mínimo alrededor de todo (px). */
 export const QUIZ_MAP_MARGIN = 6
@@ -22,6 +23,6 @@ export function quizReserved(width: number, height: number): ScreenRect[] {
  * `withAccesses`: si el mapa muestra también los accesos a la Av. España (las lecciones de
  * Aprende sí; las preguntas no, para que el mapa quede más limpio).
  */
-export function quizMapView(model: CityMapModel, rotationDeg: number, width: number, height: number, withAccesses = false): MapView {
-  return fitWithPortals(model, rotationDeg, width, height, QUIZ_MAP_MARGIN, quizReserved(width, height), [], withAccesses)
+export function quizMapView(model: CityMapModel, rotationDeg: number, width: number, height: number, withAccesses = false, named?: ReadonlySet<string>): MapView {
+  return fitWithPortals(model, rotationDeg, width, height, QUIZ_MAP_MARGIN, quizReserved(width, height), [], withAccesses, named)
 }

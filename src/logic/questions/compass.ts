@@ -1,10 +1,12 @@
 import { ahead, blockSide, LEFT_HINT, capitalize, entryFrame, inPhrase, landmarkAt, lateral, leftIsLower, nameOf, placeInPhrase, streetsOfAxis } from './facts.ts'
+import { canEnterByCar, portalType } from '../portalType.ts'
 import { pick, sample, shuffle } from './random.ts'
 import type { Generator, Option, Question, QuizContext } from './types.ts'
 
 // BRÚJULA: izquierda y derecha desde una perspectiva (entrando por una avenida).
 // El mapa gira como si entraras caminando hacia el centro.
-// - Fácil: "Entras por la Av. Perú. ¿La Catedral te queda a la izquierda o a la derecha?"
+// - Fácil: "Entras en auto por la Av. Perú (es una entrada)… ¿La Catedral te queda a la izquierda o a la derecha?"
+//   Si la portada es una salida, se entra a pie: "Entras a pie por la Av. Mansiche (es una salida…)"
 // - Medio: "Entras por la Av. Perú. ¿Cuál es la calle paralela de tu derecha?"
 // - Difícil: "Entras por la Av. Perú. ¿Cuál de estos lugares te queda a la izquierda?" (uno solo)
 
@@ -40,7 +42,11 @@ export const compass: Generator = (ctx, rng, difficulty): Question | null => {
   // Mientras respondes, el mapa (girado como si entraras) no muestra nombres ni íconos:
   // si los mostrara, bastaría mirar de qué lado quedan.
   const map = { perspective: `entry:${entry.id}` as const, names: false, places: false }
-  const intro = `Entras por ${E} mirando hacia el centro (sigues por ${S}).`
+  // Si la portada es una salida, en auto no se puede entrar: entras a pie (Fase 4, Ajustes).
+  const type = portalType(entry, ctx.data.segments)
+  const intro = canEnterByCar(type)
+    ? `Entras en auto por ${E} (${type === 'doble' ? 'es de doble sentido' : 'es una entrada'}) y sigues por ${S} hacia el centro.`
+    : `Entras a pie por ${E} (es una salida: en auto no se puede entrar) y sigues por ${S} hacia el centro.`
   // Qué es "a tu izquierda" se explica UNA vez, junto al enunciado (no en cada frase).
   const hint = LEFT_HINT(S)
 

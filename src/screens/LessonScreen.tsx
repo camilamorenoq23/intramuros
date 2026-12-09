@@ -131,7 +131,8 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
     <div className="relative h-full">
       <QuizMap
         model={model} perspective={m.perspective} names={m.names} places={m.places} onlyNames={m.onlyNames}
-        selection={null} highlights={m.highlights} focusEntries={m.focusEntries}
+        selection={null} highlights={m.highlights}
+        focusEntries={m.focusEntries === 'all' ? undefined : (m.focusEntries ?? (m.perspective.startsWith('entry:') ? [m.perspective.slice(6)] : []))}
         accesses references traffic={!!m.traffic}
       />
     </div>

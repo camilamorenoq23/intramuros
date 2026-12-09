@@ -214,6 +214,13 @@ function check(q: Question): void {
           truth = blocksBetween(e.continuationOf!, e.intersectionId, far).every((b) => drivable(b.seg, b.from))
           break
         }
+        case 'portal-auto': {
+          // ¿Se puede avanzar en auto por la primera cuadra, desde la Av. España hacia adentro?
+          const e = data.entries.find((x) => x.id === p.entry)!
+          const first = data.segments.find((s) => s.streetId === e.continuationOf && (s.from === e.intersectionId || s.to === e.intersectionId))!
+          truth = drivable(first, e.intersectionId)
+          break
+        }
         case 'espana-sentido': {
           const twoway = data.segments.filter((s) => s.streetId === 'av-espana').every((s) => s.flow === 'twoway')
           truth = (p.claim === 'doble') === twoway
@@ -446,7 +453,7 @@ describe('Textos según las reglas de la app', () => {
     for (const q of all) {
       const text = texts(q)
       expect(text, q.id).not.toMatch(/arriba|abajo|clásica|de a una/i)
-      if (/izquierda|derecha/i.test(text)) expect(q.prompt, q.id).toMatch(/^Entras por /)
+      if (/izquierda|derecha/i.test(text)) expect(q.prompt, q.id).toMatch(/^Entras (en auto |a pie )?por /)
     }
   })
 

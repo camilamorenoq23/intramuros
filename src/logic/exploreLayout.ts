@@ -44,7 +44,7 @@ export function reservedFor(wide: boolean, W: number, H: number, sheetHeight: nu
 }
 
 /**
- * Todo el óvalo con sus 8 portadas y sus nombres. Si se entra por una avenida,
+ * Todo el óvalo con sus portadas y sus nombres. Si se entra por una avenida,
  * también su tramo de afuera, para que se vea por dónde llegas.
  */
 export function overviewView(

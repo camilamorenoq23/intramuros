@@ -3,6 +3,7 @@ import * as data from '../data/index.ts'
 import { buildCityMap } from './cityMap.ts'
 import { boldParts, generateMatching, LESSON6_PLACES, LESSONS, lessonQuestions } from './lessons.ts'
 import { entryOrientation } from './perspective.ts'
+import { portalType } from './portalType.ts'
 import { DIRECTION_SIDE, SIDE_NAME } from './questions/facts.ts'
 import { migrateProgress, PROGRESS_VERSION, recordLesson } from './questions/progress.ts'
 import { createRng } from './questions/random.ts'
@@ -18,6 +19,8 @@ const ctx: QuizContext = { data, model }
 const lesson = (id: string) => LESSONS.find((l) => l.id === id)!
 const plain = (id: string) => lesson(id).paragraphs.join(' ').replaceAll('**', '')
 const axis = (a: 'horizontal' | 'vertical') => data.streets.filter((s) => s.axis === a).sort((x, y) => x.order - y.order)
+/** Para buscar un nombre tal cual dentro de una expresión regular (el punto de "Av." no es comodín). */
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const nameOf = (id: string) => data.streets.find((s) => s.id === id)!.name
 
 describe('Las lecciones', () => {
@@ -60,17 +63,17 @@ describe('Las lecciones', () => {
 })
 
 describe('Lo que enseñan, comparado con los datos', () => {
-  it('Lección 1: la Av. España es de doble sentido, hay 8 portadas y el Baluarte Herrera es un resto de la muralla', () => {
+  it('Lección 1: la Av. España es de doble sentido, hay 11 portadas y el Baluarte Herrera es un resto de la muralla', () => {
     const text = plain('ovalo')
     expect(data.segments.filter((s) => s.streetId === 'av-espana').every((s) => s.flow === 'twoway')).toBe(true)
     expect(text).toContain('doble sentido')
-    expect(data.entries).toHaveLength(8)
-    expect(text).toContain('8 avenidas')
+    expect(data.entries).toHaveLength(11)
+    expect(text).toContain('hay 11')
     expect(text).toContain('entre 1687 y 1690')
     const herrera = data.referencePoints.find((r) => r.id === 'baluarte-herrera')!
     expect(herrera.kind).toBe('bastion')
     expect(text).toContain('Baluarte Herrera')
-    // Portadas (siguen adentro como una calle) y accesos (no son portadas): ninguno se repite.
+    // Portadas (siguen de frente como una calle) y accesos (en T): ninguno se repite.
     expect(data.entries.every((e) => e.continuationOf)).toBe(true)
     expect(data.accesses.length).toBeGreaterThan(0)
     expect(data.accesses.some((a) => data.entries.some((e) => e.name === a.name))).toBe(false)
@@ -162,23 +165,50 @@ describe('Lo que enseñan, comparado con los datos', () => {
     for (const name of ['Catedral', 'Municipalidad', 'Casa de Gobierno', 'Hotel Costa del Sol', 'Casa Urquiaga', 'Palacio Iturregui']) expect(text).toContain(name)
   })
 
-  it('Lección 7: a qué calle lleva cada portada y por cuáles se entra en auto', () => {
-    const text = plain('portadas')
+  it('Lección 7: qué portadas son entradas, cuáles salidas y a qué calle llevan', () => {
+    const [intro, ins, outs] = lesson('portadas').paragraphs.map((p) => p.replaceAll('**', ''))
+    expect(intro).toContain('entrada')
+    const type = (id: string) => portalType(data.entries.find((e) => e.id === id)!, data.segments)
     for (const e of data.entries) {
-      // Cada portada aparece junto a su calle: "Av. Larco al Pizarro" o "Junín (Av. Vera Enríquez)".
       const street = nameOf(e.continuationOf!)
-      expect(text.includes(`${e.name} al ${street}`) || text.includes(`${e.name} a ${street}`) || text.includes(`${street} (${e.name})`), e.id).toBe(true)
+      const t = type(e.id)
+      // Cada portada está en su párrafo (entradas y doble sentido, o salidas), junto a su calle.
+      const paragraph = t === 'salida' ? outs : ins
+      expect(paragraph, `${e.id} (${t})`).toMatch(new RegExp(`${esc(e.name)} [(](al |a )?${esc(street)}`))
+      expect(t === 'salida' ? ins : outs, e.id).not.toContain(e.name)
     }
+    expect(type('av-vera-enriquez')).toBe('doble')
+    expect(ins).toContain('Av. Vera Enríquez (a Junín) es de doble sentido')
     const drive = Object.fromEntries(data.entries.map((e) => [e.id, entryOrientation(e.id, data, model)!]))
-    // De frente: El Ejército y Perú. Solo un tramo: Larco (hasta Orbegoso) y Vera Enríquez (hasta Zepita).
-    expect(data.entries.filter((e) => drive[e.id].canDrive === 'yes').map((e) => e.id).sort()).toEqual(['av-el-ejercito', 'av-peru'])
-    expect(data.entries.filter((e) => drive[e.id].canDrive === 'partial').map((e) => e.id).sort()).toEqual(['av-larco', 'av-vera-enriquez'])
     expect(drive['av-larco'].driveUntil).toBe('Orbegoso')
-    expect(drive['av-larco'].stopReason).toBe('pedestrian')
     expect(drive['av-vera-enriquez'].driveUntil).toBe('Zepita')
-    expect(text).toContain('solo hasta Orbegoso')
-    expect(text).toContain('solo hasta Zepita')
-    expect(text).toContain('En auto puedes entrar por 4')
+    expect(ins).toContain('en auto solo hasta Orbegoso')
+    expect(ins).toContain('solo hasta Zepita')
+  })
+
+  it('Lección 7: la regla se cumple: en cada lado del óvalo, las entradas y las salidas se turnan', () => {
+    const ring = data.intersections.filter((i) => i.streets.includes('av-espana'))
+    // Las 4 puntas: cada calle llega a la Av. España por un lado (Moche, Mansiche, Larco o El Recreo).
+    const sides = [['horizontal', 'izquierda'], ['horizontal', 'derecha'], ['vertical', 'arriba'], ['vertical', 'abajo']] as const
+    let checked = 0
+    for (const [ax, end] of sides) {
+      const ends = axis(ax).map((s) => {
+        const c = ring.find((i) => i.streets.includes(s.id) && i.id.endsWith(`-${end}`))
+        return c ? { order: s.order, type: portalType({ intersectionId: c.id, continuationOf: s.id }, data.segments) } : null
+      }).filter((x) => x !== null)
+      // Dos calles de un solo sentido a 1 (o 3, 5…) de distancia en el orden: una entra y la otra sale.
+      for (const a of ends) for (const b of ends) {
+        if (a.order >= b.order || a.type === 'doble' || b.type === 'doble' || a.type === 'peatonal' || b.type === 'peatonal') continue
+        expect(a.type === b.type, `${ax} ${end}: ${a.order} y ${b.order}`).toBe((b.order - a.order) % 2 === 0)
+        checked++
+      }
+    }
+    expect(checked).toBeGreaterThan(40)
+    // El ejemplo del texto (lado de Moche).
+    const text = plain('portadas')
+    expect(text).toContain('D. de Almagro sale (Av. Moche), Orbegoso entra, Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela)')
+    const atMoche = (id: string) => portalType({ intersectionId: `espana-${id}-izquierda`, continuationOf: id }, data.segments)
+    expect(['d-de-almagro', 'orbegoso', 'gamarra', 'junin'].map(atMoche)).toEqual(['salida', 'entrada', 'salida', 'entrada'])
   })
 })
 

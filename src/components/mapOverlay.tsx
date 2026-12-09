@@ -5,7 +5,8 @@ import { ALL_PLACES_SCALE, dist, landmarkVisible, pointInPolygon, WIDTHS } from 
 import { readableAngle, toScreen, type MapView } from '../logic/mapView.ts'
 import { glyphFor } from './glyphs.ts'
 import { GlyphIcon } from './mapIcons.tsx'
-import { accessMarkRadius, markBox, placePortal, portalsOf, portalMarkRadius, visibleAccesses, type PortalSpot } from '../logic/portals.ts'
+import type { PortalType } from '../logic/portalType.ts'
+import { accessMarkRadius, markBox, portalSignAt, portalSignRadius, placePortal, portalsOf, portalMarkRadius, visibleAccesses, type PortalSpot } from '../logic/portals.ts'
 import { boxesOverlap, boxPoints, rectToBox, type Box, type ScreenRect } from '../logic/screenBox.ts'
 import { MAP_FONT as FONT, MAP_STYLE } from './mapStyle.ts'
 
@@ -233,7 +234,7 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
     }
   }
 
-  // ── Portadas: las 8 entradas (marca sobre la Av. España + nombre afuera) ──
+  // ── Portadas: entradas, salidas y una doble (marca sobre la Av. España + nombre afuera) ──
   const portalNodes: ReactNode[] = []
   const edgeChips: EdgeChip[] = []
   const entryBoxes: OverlayLayout['entryBoxes'] = []
@@ -248,12 +249,25 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
   const fitsFree = (box: Box) => boxPoints(box).every((p) => inside(p, o.free, 2) && inView(p, 2))
   const markR = portalMarkRadius(model, view, o.accesses !== false)
   const marks = portalsOf(model).map((p) => ({ p, at: S(p.at) }))
-  const allMarkBoxes = marks.map((m) => markBox({ mark: m.at, markR }))
+  // Señal de entrada / salida / doble: un círculo chico junto a la marca, sobre la avenida
+  // (del lado de afuera), con una flecha que entra al óvalo, sale de él, o las dos.
+  // (Pegada a la marca, la monta un poco, para ocupar poco lugar: ver portals.ts.)
+  const signR = portalSignRadius(markR)
+  const signs = marks.map((m) => {
+    const ahead = S({ x: m.p.at.x + m.p.dir.x * 10, y: m.p.at.y + m.p.dir.y * 10 })
+    const len = Math.hypot(ahead.x - m.at.x, ahead.y - m.at.y) || 1
+    const d = { x: (ahead.x - m.at.x) / len, y: (ahead.y - m.at.y) / len }
+    return { at: portalSignAt(m.at, d, markR), d }
+  })
+  const allMarkBoxes = marks.flatMap((m, i) => [markBox({ mark: m.at, markR }), markBox({ mark: signs[i].at, markR: signR })])
   const shown = marks.map((m) => inside(m.at, o.free, 2) && inView(m.at, 2))
   const focus = o.portalFocus
   marks.forEach((m, i) => {
     if (!shown[i]) return
-    for (const occ of [occupied, textsOnly, hard]) occ.add(allMarkBoxes[i])
+    for (const occ of [occupied, textsOnly, hard]) {
+      occ.add(allMarkBoxes[2 * i])
+      occ.add(allMarkBoxes[2 * i + 1])
+    }
     portalMarks.push({ entryId: m.p.id, at: m.at, r: markR, kind: 'portal' })
   })
   // Las marcas de los accesos también se reservan desde ya (ningún nombre de portada las tapa).
@@ -267,7 +281,11 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
     portalMarks.push({ entryId: m.p.id, at: m.at, r: accessR, kind: 'access' })
   })
   const needChip: { id: string; name: string; at: Pt }[] = []
+  // Con un foco (lecciones y preguntas), solo las portadas y accesos del foco llevan nombre;
+  // las demás se ven atenuadas y sin nombre (Fase 4, Ajustes).
+  const named = (id: string) => !focus || focus.has(id)
   marks.forEach((m, i) => {
+    if (!named(m.p.id)) return
     if (!shown[i]) {
       // Fuera de la pantalla: con el mapa alejado, un letrero en el borde, en su dirección real.
       // (Acercado no se ponen, para no llenar de letreros la calle que estás mirando.)
@@ -313,7 +331,7 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
   // ── Accesos a la Av. España: marca chica y nombre más chico; ceden el lugar a las portadas ──
   // (Si su nombre no cabe, no se escribe: los accesos no llevan letreros en el borde.)
   accessMarks.forEach((m, i) => {
-    if (!accessShown[i]) return
+    if (!accessShown[i] || !named(m.p.id)) return
     const avoid = [...hard.list(), ...allMarkBoxes, ...accessBoxes]
     const shortName = m.p.name.replace(/^(Av|Jr)\.\s*/, '')
     let spot: PortalSpot | null = null
@@ -346,9 +364,11 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
   })
   marks.forEach((m, i) => {
     if (!shown[i]) return
+    const dim = focus && !focus.has(m.p.id)
     portalNodes.push(
-      <PortalMark key={`portada-${m.p.id}`} at={m.at} r={markR} strong={focus?.has(m.p.id)} dim={focus && !focus.has(m.p.id)} />,
+      <PortalMark key={`portada-${m.p.id}`} at={m.at} r={markR} strong={focus?.has(m.p.id)} dim={dim} />,
     )
+    if (m.p.type) portalNodes.push(<PortalSign key={`senal-${m.p.id}`} at={signs[i].at} out={signs[i].d} r={signR} type={m.p.type} dim={dim} />)
   })
   accessMarks.forEach((m, i) => {
     if (!accessShown[i]) return
@@ -847,6 +867,38 @@ function BastionMark({ at, r }: { at: Pt; r: number }) {
     <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`}>
       <path d={`M${p.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`} fill={MAP_STYLE.wallRemain} stroke="#ffffff" strokeWidth={1.3} strokeLinejoin="round" />
       <path d={`M${(-r * 0.45).toFixed(1)} ${(r * 0.35).toFixed(1)}H${(r * 0.45).toFixed(1)}`} stroke={MAP_STYLE.portalArch} strokeWidth={Math.max(1.2, r * 0.18)} strokeLinecap="round" />
+    </g>
+  )
+}
+
+/**
+ * Señal de una portada: ENTRADA (verde, la flecha apunta hacia el óvalo), SALIDA (almagre,
+ * la flecha apunta hacia afuera) o DOBLE (color de la muralla, flecha de dos puntas).
+ * `out` es la dirección de la avenida hacia afuera, en la pantalla.
+ */
+export function PortalSign({ at, out, r, type, dim }: { at: Pt; out: Pt; r: number; type: PortalType; dim?: boolean }) {
+  const fill = type === 'entrada' ? MAP_STYLE.portalIn : type === 'salida' ? MAP_STYLE.portalOut : MAP_STYLE.portal
+  // La flecha se dibuja apuntando a la derecha y se gira: entrada → hacia adentro; salida → hacia afuera.
+  const toward = type === 'entrada' ? { x: -out.x, y: -out.y } : out
+  const angle = (Math.atan2(toward.y, toward.x) * 180) / Math.PI
+  const [a, h] = [r * 0.58, r * 0.42]
+  const w = Math.max(1.3, r * 0.22)
+  const head = (x: number, dir: 1 | -1) => `M${x - dir * h} ${-h} L${x} 0 L${x - dir * h} ${h}`
+  const label = { entrada: 'Entrada', salida: 'Salida', doble: 'Doble sentido', peatonal: 'Peatonal' }[type]
+  return (
+    <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`} opacity={dim ? 0.45 : 1} aria-label={label}>
+      <circle r={r} fill={fill} stroke="#ffffff" strokeWidth={1.3} />
+      <g transform={`rotate(${angle.toFixed(1)})`} stroke="#ffffff" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" fill="none">
+        {type === 'peatonal' ? (
+          <circle r={r * 0.25} fill="#ffffff" stroke="none" />
+        ) : (
+          <>
+            <path d={`M${-a} 0 H${a}`} />
+            <path d={head(a, 1)} />
+            {type === 'doble' && <path d={head(-a, -1)} />}
+          </>
+        )}
+      </g>
     </g>
   )
 }

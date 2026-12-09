@@ -56,7 +56,7 @@ interface ExploreScreenProps {
   onBack: () => void
 }
 
-/** ¿La perspectiva "entry:<id>" es un acceso a la Av. España (y no una de las 8 portadas)? */
+/** ¿La perspectiva "entry:<id>" es un acceso a la Av. España (y no una de las portadas)? */
 const isAccess = (id: string) => model.accesses.some((a) => a.id === id)
 /** Lo que se selecciona al elegir una perspectiva de entrada: la portada o el acceso. */
 const targetOfPerspective = (id: PerspectiveId): MapTarget | null =>
@@ -287,12 +287,12 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
           style={{ left: wide ? CARD_WIDTH + 28 : 8 }}
         >
           <span aria-hidden="true">🧭</span>
-          <span className="truncate">{perspectiveLabel(settings.perspective, data.entries, data.accesses)}</span>
+          <span className="truncate">{perspectiveLabel(settings.perspective, data.entries, data.accesses, data.segments)}</span>
           <span aria-hidden="true" className="text-faint">▾</span>
         </button>
         {menu === 'perspective' && (
           <div className="absolute inset-0 z-30" style={{ left: wide ? CARD_WIDTH + 20 : 0 }}>
-            <PerspectiveMenu value={settings.perspective} entries={data.entries} accesses={data.accesses} onPick={choosePerspective} onClose={() => setMenu(null)} />
+            <PerspectiveMenu value={settings.perspective} entries={data.entries} segments={data.segments} accesses={data.accesses} onPick={choosePerspective} onClose={() => setMenu(null)} />
           </div>
         )}
 

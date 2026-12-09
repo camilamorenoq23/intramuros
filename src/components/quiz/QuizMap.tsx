@@ -17,7 +17,8 @@ import { Mark } from './Mark.tsx'
 // - un toque no abre un panel: le avisa a la pregunta qué se tocó, y solo cuenta la clase
 //   de cosa que pide (esquina, calle o manzana);
 // - puede resaltar varias cosas a la vez (la respuesta) y marcar con ✗ dónde tocaste mal;
-// - se ven las 8 portadas; las que menciona la pregunta se resaltan y las demás se atenúan.
+// - se ven todas las portadas; las que importan (focusEntries) llevan nombre y se resaltan,
+//   y las demás se atenúan sin nombre. Sin focusEntries, todas llevan nombre.
 
 const NONE: ReadonlySet<string> = new Set()
 
@@ -36,7 +37,7 @@ interface QuizMapProps {
   highlights?: MapTarget[]
   /** Dónde tocó la persona si se equivocó (se marca con una ✗ roja). */
   missedAt?: Pt | null
-  /** Portadas que menciona la pregunta: se resaltan y las demás se atenúan. */
+  /** Portadas (y accesos) que importan: llevan nombre y se resaltan; las demás se atenúan. */
   focusEntries?: string[]
   /** Qué se puede tocar; sin esto, tocar no hace nada. */
   accept?: 'corner' | 'street' | 'block'
@@ -54,6 +55,8 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
   const canvas = useRef<MapCanvasApi>(null)
   const [view, setView] = useState<MapView | null>(null)
   const rotation = perspectiveRotation(perspective, model)
+  const focusKey = focusEntries ? focusEntries.join() : null
+  const focus = useMemo(() => (focusKey === null ? undefined : new Set(focusKey ? focusKey.split(',') : [])), [focusKey])
 
   // Mide el espacio y encuadra el óvalo completo con la perspectiva de la pregunta.
   useLayoutEffect(() => {
@@ -61,13 +64,13 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
     if (!el) return
     const measure = () => {
       const [w, h] = [el.clientWidth, el.clientHeight]
-      setView((v) => (v && v.width === w && v.height === h && v.rotationDeg === rotation ? v : quizMapView(model, rotation, w, h, accesses)))
+      setView((v) => (v && v.width === w && v.height === h && v.rotationDeg === rotation ? v : quizMapView(model, rotation, w, h, accesses, focus)))
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [model, rotation, accesses])
+  }, [model, rotation, accesses, focus])
 
   const W = view?.width ?? 0
   const H = view?.height ?? 0
@@ -86,8 +89,6 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
   const reserved: ScreenRect[] = useMemo(() => quizReserved(W, H), [W, H])
   const free: ScreenRect = useMemo(() => ({ x: 0, y: 0, width: W, height: H }), [W, H])
   const only = useMemo(() => (onlyNames ? new Set(onlyNames) : undefined), [onlyNames])
-  const focusKey = focusEntries?.join() ?? ''
-  const focus = useMemo(() => (focusKey ? new Set(focusKey.split(',')) : undefined), [focusKey])
 
   // Qué se tocó, según lo que pide la pregunta. Se recuerda también el punto (para la ✗).
   const tapPoint = useRef<Pt | null>(null)
@@ -112,7 +113,7 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
           onTap={(t) => t && tapPoint.current && onTap?.(t, tapPoint.current)}
           onReveal={() => {}}
           onDoubleTap={() => {}}
-          onCompass={() => setView(quizMapView(model, rotation, W, H, accesses))}
+          onCompass={() => setView(quizMapView(model, rotation, W, H, accesses, focus))}
         />
       )}
       {view && missedAt && (() => {

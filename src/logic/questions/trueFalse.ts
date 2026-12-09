@@ -1,14 +1,15 @@
 import { entryOrientation } from '../perspective.ts'
+import { canEnterByCar, firstBlock, portalType } from '../portalType.ts'
 import { cornersOf, crossLabel, inPhrase, nameOf, ofPlace, RING, streetById, streetPath, streetsOfAxis, joinAnd } from './facts.ts'
 import { pick } from './random.ts'
 import type { Generator, Question, QuizContext, Rng } from './types.ts'
 
 // VERDADERO O FALSO: una frase sobre el mapa. La mitad de las veces es verdadera.
 // - Fácil: si dos calles se cruzan; por qué calle sigues al entrar por una avenida; si la
-//   Av. España es de doble sentido.
+//   Av. España es de doble sentido; si por una portada se puede entrar en auto (entrada o salida).
 // - Medio: qué calle está entre otras dos; a qué calle da la manzana de un lugar; de dónde a
 //   dónde va el Paseo Peatonal Pizarro.
-// - Difícil: el sentido de una cuadra; si se puede seguir de frente en auto al entrar.
+// - Difícil: el sentido de una cuadra; si al entrar en auto se puede cruzar todo el centro de frente.
 
 type Built = { statement: string; truth: boolean; explanation: string; params: Record<string, string>; about: Question['about'] }
 
@@ -146,17 +147,41 @@ function blockFlow(ctx: QuizContext, rng: Rng, wantTrue: boolean): Built | null 
   }
 }
 
+/** ¿Por esta portada se puede entrar en auto al centro? (Entrada o doble: sí; salida: no.) */
+function carEntry(ctx: QuizContext, rng: Rng, wantTrue: boolean): Built | null {
+  const candidates = ctx.data.entries.filter((e) => canEnterByCar(portalType(e, ctx.data.segments)) === wantTrue)
+  if (candidates.length === 0) return null
+  const e = pick(rng, candidates)
+  const type = portalType(e, ctx.data.segments)
+  const S = nameOf(ctx, e.continuationOf!)
+  const seg = firstBlock(e, ctx.data.segments)!
+  const why =
+    type === 'salida'
+      ? `es una salida: ${S} va hacia la Av. España, así que por ahí los autos salen del centro (a pie sí se entra).`
+      : type === 'doble'
+        ? `la primera cuadra de ${S} es de doble sentido: por ahí los autos entran y salen.`
+        : `es una entrada: ${S} se aleja de la Av. España, así que por ahí los autos entran al centro.`
+  return {
+    statement: `Por ${inPhrase(e.name)} se puede entrar en auto al centro.`,
+    truth: wantTrue,
+    explanation: `${wantTrue ? 'Verdadero' : 'Falso'}: ${inPhrase(e.name)} ${why}`,
+    params: { fact: 'portal-auto', entry: e.id },
+    about: { streets: [e.continuationOf!], landmarks: [], corners: [seg.from, seg.to] },
+  }
+}
+
 function entryDrive(ctx: QuizContext, rng: Rng, wantTrue: boolean): Built | null {
-  // Solo entradas donde la respuesta es clara: o se puede toda la calle, o ni una cuadra.
+  // Solo portadas por donde SÍ se entra en auto: ¿se puede cruzar todo el centro de frente
+  // (verdadero) o solo un tramo (falso: Larco hasta Orbegoso, Vera Enríquez hasta Zepita)?
   const candidates = ctx.data.entries.filter((e) => {
     const drive = entryOrientation(e.id, ctx.data, ctx.model)?.canDrive
-    return wantTrue ? drive === 'yes' : drive === 'no'
+    return wantTrue ? drive === 'yes' : drive === 'partial'
   })
   if (candidates.length === 0) return null
   const e = pick(rng, candidates)
   const o = entryOrientation(e.id, ctx.data, ctx.model)!
   return {
-    statement: `Entrando en auto por ${inPhrase(e.name)}, puedes seguir de frente por ${o.streetName}.`,
+    statement: `Entrando en auto por ${inPhrase(e.name)}, puedes seguir de frente por ${o.streetName} hasta cruzar todo el centro.`,
     truth: wantTrue,
     explanation: `${wantTrue ? 'Verdadero' : 'Falso'}. ${o.sentences.at(-1)}`,
     params: { fact: 'entrar-en-auto', entry: e.id },
@@ -165,7 +190,7 @@ function entryDrive(ctx: QuizContext, rng: Rng, wantTrue: boolean): Built | null
 }
 
 const FAMILIES = {
-  facil: [crosses, entryStreet, ringFlow],
+  facil: [crosses, entryStreet, ringFlow, carEntry],
   medio: [between, blockStreet, walkEnds],
   dificil: [blockFlow, entryDrive],
 } as const

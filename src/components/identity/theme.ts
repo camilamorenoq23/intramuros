@@ -71,6 +71,8 @@ export interface MapColors {
   highlight: string
   portal: string
   portalArch: string
+  portalIn: string
+  portalOut: string
   icon: string
   pedestrian: string
   walkText: string
@@ -104,6 +106,10 @@ export function contrastPairs(map: MapColors): { what: string; fg: string; bg: s
     { what: 'Mapa: resaltado sobre las manzanas', fg: map.highlight, bg: map.block, min: 3 },
     { what: 'Mapa: arco de la portada', fg: map.portalArch, bg: map.portal, min: 3 },
     { what: 'Mapa: portada sobre el fondo', fg: map.portal, bg: map.background, min: 3 },
+    { what: 'Mapa: flecha blanca de una ENTRADA', fg: '#ffffff', bg: map.portalIn, min: 3 },
+    { what: 'Mapa: señal de ENTRADA sobre el fondo', fg: map.portalIn, bg: map.background, min: 3 },
+    { what: 'Mapa: flecha blanca de una SALIDA', fg: '#ffffff', bg: map.portalOut, min: 3 },
+    { what: 'Mapa: señal de SALIDA sobre el fondo', fg: map.portalOut, bg: map.background, min: 3 },
     { what: 'Mapa: íconos sobre su círculo blanco', fg: map.icon, bg: '#ffffff', min: 4.5 },
     { what: 'Mapa: adoquines del Pizarro y manzanas', fg: map.pedestrian, bg: map.block, min: 3 },
     { what: 'Mapa: nombre del Paseo Peatonal Pizarro sobre los adoquines', fg: map.walkText, bg: map.pedestrian, min: 4.5 },

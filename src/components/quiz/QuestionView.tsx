@@ -76,9 +76,10 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
   const highlights = checked ? q.reveal : spec?.highlight ? [spec.highlight] : []
   const entryName = perspective.startsWith('entry:') ? data.entries.find((e) => `entry:${e.id}` === perspective)?.name : undefined
   // Portadas que menciona la pregunta (la de la perspectiva y las que se nombran en el texto, por
-  // ejemplo "más cercana a la Av. Moche" o "hacia el lado de Mansiche"): se resaltan en el mapa.
-  const texts = [q.prompt, q.hint ?? '', ...(q.clues?.slice(0, checked ? q.clues.length : cluesShown) ?? [])].join(' ')
-  const focusEntries = data.entries
+  // ejemplo "más cercana a la Av. Moche" o "hacia el lado de Mansiche"): se resaltan en el mapa
+  // con su nombre. Las demás se ven atenuadas y sin nombre. Al comprobar, cuenta también la explicación.
+  const texts = [q.prompt, q.hint ?? '', checked ? q.explanation : '', ...(q.clues?.slice(0, checked ? q.clues.length : cluesShown) ?? [])].join(' ')
+  const focusEntries = [...data.entries, ...data.accesses]
     .filter((e) => `entry:${e.id}` === perspective || texts.includes(e.name.replace(/^(Av|Jr)\.\s*/, '')))
     .map((e) => e.id)
 

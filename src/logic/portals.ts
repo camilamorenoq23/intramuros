@@ -1,9 +1,10 @@
 import type { CityMapModel, Pt } from './cityMap.ts'
 import { dist, pointInPolygon } from './cityMap.ts'
 import { fromScreen, toScreen, type MapView, type Padding } from './mapView.ts'
+import type { PortalType } from './portalType.ts'
 import { boxesOverlap, boxPoints, rectToBox, type Box, type ScreenRect } from './screenBox.ts'
 
-// Las 8 entradas como "portadas de la muralla" (Fase 4, Paso 1).
+// Las portadas de la muralla (Fase 4, Paso 1; desde los Ajustes, 11: entradas, salidas y una doble).
 // La Av. España sigue el trazo de la antigua muralla y las avenidas que llegan a ella
 // son como sus puertas. Cada entrada se dibuja SIEMPRE igual:
 // - una marca de portada sobre la Av. España, justo donde llega la avenida;
@@ -16,7 +17,7 @@ import { boxesOverlap, boxPoints, rectToBox, type Box, type ScreenRect } from '.
 export interface Portal {
   id: string
   name: string
-  /** Portada (una de las 8 entradas) o acceso a la Av. España. */
+  /** Portada (entrada, salida o doble) o acceso a la Av. España. */
   kind: 'portal' | 'access'
   /** Dónde va la marca: el cruce de la avenida con la Av. España (metros). */
   at: Pt
@@ -24,6 +25,8 @@ export interface Portal {
   gate: Pt
   /** Dirección de la avenida hacia afuera (vector de largo 1, en metros). */
   dir: Pt
+  /** Solo portadas: entrada, salida, doble o peatonal. */
+  type?: PortalType
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -49,21 +52,32 @@ export function portalsOf(model: CityMapModel): Portal[] {
   const portals = model.entries.map((e) => {
     const len = dist(e.from, e.to) || 1
     const dir = { x: (e.to.x - e.from.x) / len, y: (e.to.y - e.from.y) / len }
-    return { id: e.id, name: e.name, kind: 'portal' as const, at: e.from, gate: crossing(e.from, e.to, model.ovalExtent) ?? e.from, dir }
+    return { id: e.id, name: e.name, kind: 'portal' as const, at: e.from, gate: crossing(e.from, e.to, model.ovalExtent) ?? e.from, dir, type: e.type }
   })
   cache.set(model, portals)
   return portals
 }
+
+/** Un acceso a menos de esto (metros) de una portada comparte su esquina. */
+const SHARED_CORNER = 45
+/** Cuánto se corre (metros, por su propia avenida) la marca de un acceso que comparte esquina. */
+const SHARED_SHIFT = 80
 
 const accessCache = new WeakMap<CityMapModel, Portal[]>()
 /** Los accesos a la Av. España, con la misma forma que las portadas. */
 export function accessesOf(model: CityMapModel): Portal[] {
   const hit = accessCache.get(model)
   if (hit) return hit
+  const portals = portalsOf(model)
   const list = model.accesses.map((a) => {
     const len = dist(a.from, a.to) || 1
     const dir = { x: (a.to.x - a.from.x) / len, y: (a.to.y - a.from.y) / len }
-    return { id: a.id, name: a.name, kind: 'access' as const, at: a.from, gate: crossing(a.from, a.to, model.ovalExtent) ?? a.from, dir }
+    // Si el acceso llega a la misma esquina que una portada (Av. Juan Pablo II y Av. Pedro
+    // Muñiz), su marca se corre unos metros por su propia avenida, hacia afuera: así no tapa
+    // la portada ni obliga a achicar todas las marcas.
+    const crowded = portals.some((p) => dist(p.at, a.from) < SHARED_CORNER)
+    const at = crowded ? { x: a.from.x + dir.x * SHARED_SHIFT, y: a.from.y + dir.y * SHARED_SHIFT } : a.from
+    return { id: a.id, name: a.name, kind: 'access' as const, at, gate: crossing(a.from, a.to, model.ovalExtent) ?? a.from, dir }
   })
   accessCache.set(model, list)
   return list
@@ -89,7 +103,7 @@ export function portalMarkRadius(model: CityMapModel, view: MapView, withAccesse
   if (withAccesses) {
     for (const a of accessesOf(model)) for (const q of pts) room = Math.min(room, dist(toScreen(view, a.at), q) / (1.45 * 1.6))
   }
-  return clamp(Math.min(baseMarkRadius(view.scale), room), 4.5, 12)
+  return clamp(Math.min(baseMarkRadius(view.scale), room), 3.5, 12)
 }
 
 /**
@@ -108,6 +122,18 @@ export function accessMarkRadius(model: CityMapModel, view: MapView): number {
   }
   return clamp(Math.min(portalR * 0.6, room), 3.5, 8)
 }
+
+/**
+ * Señal de entrada / salida / doble de cada portada (Fase 4, Ajustes): un círculo chico pegado
+ * a la marca, sobre la avenida, del lado de afuera. Su radio y su distancia al centro de la marca.
+ */
+export const portalSignRadius = (markR: number) => Math.max(4, markR * 0.62)
+export const portalSignOffset = (markR: number) => markR + portalSignRadius(markR) * 0.4
+/** Centro de la señal, en la pantalla (mark y dir ya en la pantalla). */
+export const portalSignAt = (mark: Pt, dir: Pt, markR: number): Pt => ({
+  x: mark.x + dir.x * portalSignOffset(markR),
+  y: mark.y + dir.y * portalSignOffset(markR),
+})
 
 /** Nombre en una o dos líneas (los largos se parten por el espacio más cercano al medio). */
 export function portalLines(name: string): string[] {
@@ -129,7 +155,7 @@ export function portalLabelSize(lines: string[], font: number): { hw: number; hh
  */
 export function visibleAccesses(model: CityMapModel, view: MapView): Portal[] {
   const [portalR, accessR] = [portalMarkRadius(model, view), accessMarkRadius(model, view)]
-  const taken: Box[] = portalsOf(model).map((p) => markBox({ mark: toScreen(view, p.at), markR: portalR }))
+  const taken: Box[] = portalsOf(model).flatMap((p) => portalBoxes(view, p, portalR))
   const out: Portal[] = []
   for (const a of accessesOf(model)) {
     const box = markBox({ mark: toScreen(view, a.at), markR: accessR })
@@ -161,6 +187,15 @@ export interface PortalSpot {
 /** Caja (derecha) de la marca. */
 export const markBox = (s: Pick<PortalSpot, 'mark' | 'markR'>): Box => ({ cx: s.mark.x, cy: s.mark.y, hw: s.markR, hh: s.markR, angle: 0 })
 
+/** Cajas de la marca de una portada y de su señal de entrada / salida, en la pantalla. */
+export function portalBoxes(view: MapView, p: Portal, markR: number): Box[] {
+  const mark = toScreen(view, p.at)
+  const tip = toScreen(view, { x: p.at.x + p.dir.x, y: p.at.y + p.dir.y })
+  const l = dist(mark, tip) || 1
+  const sign = portalSignAt(mark, { x: (tip.x - mark.x) / l, y: (tip.y - mark.y) / l }, markR)
+  return [markBox({ mark, markR }), markBox({ mark: sign, markR: portalSignRadius(markR) })]
+}
+
 /** Ubica una sola portada: el nombre se aleja por la avenida hasta no chocar con nada de `avoid`. */
 export function placePortal(model: CityMapModel, view: MapView, p: Portal, name: string, oval: Pt[], avoid: Box[], withAccesses = true): PortalSpot {
   const mark = toScreen(view, p.at)
@@ -175,7 +210,9 @@ export function placePortal(model: CityMapModel, view: MapView, p: Portal, name:
   // Cuánto mide el rectángulo en la dirección de la avenida (desde su centro hasta su borde).
   const along = Math.abs(dir.x) * hw + Math.abs(dir.y) * hh
   // (La marca es un cuadrado: su punta en diagonal llega a 1,42 veces su radio.)
-  const start = Math.max(dist(mark, toScreen(view, p.gate)), markR * 1.42) + 2
+  // Las portadas llevan además su señal de entrada / salida, sobre la avenida: el nombre empieza después.
+  const markEnd = access ? markR * 1.42 : portalSignOffset(markR) + portalSignRadius(markR) * 1.42
+  const start = Math.max(dist(mark, toScreen(view, p.gate)), markEnd) + 2
   const at = (k: number): Box => {
     const s = start + k * 5 + along
     return { cx: mark.x + dir.x * s, cy: mark.y + dir.y * s, hw, hh, angle: 0 }
@@ -205,27 +242,28 @@ export function placePortal(model: CityMapModel, view: MapView, p: Portal, name:
 }
 
 /**
- * Las 8 portadas y los accesos: primero todas las marcas, después los nombres (cada uno
+ * Las portadas y los accesos: primero todas las marcas, después los nombres (cada uno
  * esquiva lo ya puesto). Las portadas van primero: los accesos se acomodan alrededor.
  */
-export function placePortals(model: CityMapModel, view: MapView, withAccesses = true): PortalSpot[] {
+export function placePortals(model: CityMapModel, view: MapView, withAccesses = true, named?: ReadonlySet<string>): PortalSpot[] {
   const gates = [...portalsOf(model), ...(withAccesses ? visibleAccesses(model, view) : [])]
   const oval = model.ovalExtent.map((q) => toScreen(view, q))
   const [portalR, accessR] = [portalMarkRadius(model, view, withAccesses), accessMarkRadius(model, view)]
-  const marks = gates.map((p) => markBox({ mark: toScreen(view, p.at), markR: p.kind === 'access' ? accessR : portalR }))
+  const marks = gates.flatMap((p) => (p.kind === 'access' ? [markBox({ mark: toScreen(view, p.at), markR: accessR })] : portalBoxes(view, p, portalR)))
   const placed: Box[] = []
-  return gates.map((p) => {
+  // Las marcas de todas se reservan; los nombres, solo los de `named` (si viene).
+  return gates.filter((p) => !named || named.has(p.id)).map((p) => {
     const spot = placePortal(model, view, p, p.name, oval, [...marks, ...placed], withAccesses)
     placed.push(spot.label)
     return spot
   })
 }
 
-// ── Cámara que encuadra el óvalo CON sus 8 portadas (y sus accesos) ──
+// ── Cámara que encuadra el óvalo CON sus portadas (y sus accesos) ──
 const toPadding = (p: number | Padding): Padding => (typeof p === 'number' ? { top: p, right: p, bottom: p, left: p } : p)
 
 /**
- * Encuadra el óvalo completo y los nombres de las 8 portadas en el espacio libre
+ * Encuadra el óvalo completo y los nombres de las portadas en el espacio libre
  * (la pantalla menos `padding`), sin tapar las zonas `reserved` (brújula, botones…).
  * Como los nombres miden lo mismo en píxeles a cualquier acercamiento, se busca el
  * acercamiento más grande en el que todo cabe (búsqueda por mitades).
@@ -240,6 +278,8 @@ export function fitWithPortals(
   extra: Pt[] = [],
   /** ¿También caben los nombres de los accesos a la Av. España? (Sí en Explorar; no en las preguntas.) */
   withAccesses = true,
+  /** Si viene, solo esas portadas y accesos llevan nombre (los demás, solo la marca). */
+  named?: ReadonlySet<string>,
 ): MapView {
   const pad = toPadding(padding)
   const [freeW, freeH] = [width - pad.left - pad.right, height - pad.top - pad.bottom]
@@ -249,8 +289,8 @@ export function fitWithPortals(
   // Recuadro de todo (óvalo, puntos extra, marcas y nombres) con cierto acercamiento.
   const frame = (scale: number) => {
     const view: MapView = { rotationDeg, center: middle, scale, width, height }
-    const spots = placePortals(model, view, withAccesses)
-    const pts = [...model.ovalExtent, ...extra].map((q) => toScreen(view, q))
+    const spots = placePortals(model, view, withAccesses, named)
+    const pts = [...model.ovalExtent, ...extra, ...portalsOf(model).map((p) => p.at)].map((q) => toScreen(view, q))
     const boxes = spots.flatMap((s) => [s.label, markBox(s)])
     const xs = [...pts.map((q) => q.x), ...boxes.flatMap((b) => [b.cx - b.hw, b.cx + b.hw])]
     const ys = [...pts.map((q) => q.y), ...boxes.flatMap((b) => [b.cy - b.hh, b.cy + b.hh])]
@@ -261,7 +301,7 @@ export function fitWithPortals(
     return { fits: box.x1 - box.x0 <= freeW && box.y1 - box.y0 <= freeH, view: centered }
   }
   const covers = (view: MapView) => {
-    const spots = placePortals(model, view, withAccesses)
+    const spots = placePortals(model, view, withAccesses, named)
     const zones = reserved.map(rectToBox)
     return spots.some((s) => zones.some((z) => boxesOverlap(z, s.label) || boxesOverlap(z, markBox(s))))
   }
@@ -284,7 +324,7 @@ export function fitWithPortals(
   // Los nombres de los accesos no pueden achicar mucho el óvalo: si obligan a alejar el mapa
   // más de un 15 %, se encuadra solo con las portadas (y el acceso que no quepa va sin nombre).
   if (withAccesses) {
-    const portalsOnly = fitWithPortals(model, rotationDeg, width, height, padding, reserved, extra, false)
+    const portalsOnly = fitWithPortals(model, rotationDeg, width, height, padding, reserved, extra, false, named)
     if (result.scale < portalsOnly.scale * 0.8) return portalsOnly
   }
   return result

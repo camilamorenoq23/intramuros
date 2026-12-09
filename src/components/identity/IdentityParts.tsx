@@ -107,7 +107,7 @@ export function OvalPicture({ model, width, height }: { model: CityMapModel; wid
     }
   }, [model, width, height])
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-full w-full" role="img" aria-label="El óvalo del Centro Histórico con sus 8 portadas">
+    <svg viewBox={`0 0 ${width} ${height}`} className="h-full w-full" role="img" aria-label="El óvalo del Centro Histórico con sus portadas">
       <path d={shapes.oval} fill={MAP_STYLE.street} stroke={C.wall} strokeWidth={5} strokeLinejoin="round" />
       {shapes.blocks.map((b) => <path key={b.id} d={b.d} fill={b.square ? MAP_STYLE.squareFloor : MAP_STYLE.block} />)}
       {shapes.portals.map((p) => (

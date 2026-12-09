@@ -4,31 +4,32 @@ import { accessInfo } from './accesses.ts'
 import { buildCityMap, dist, pointInPolygon } from './cityMap.ts'
 import { perspectiveLabel, perspectiveRotation, rotationText } from './perspective.ts'
 
-// Accesos a la Av. España (Fase 4, Paso 2): vías de afuera que llegan a ella sin ser portadas.
+// Accesos a la Av. España (Fase 4, Paso 2): vías de afuera que llegan a ella sin seguir de
+// frente hacia el centro (en forma de T). Desde los Ajustes de la Fase 4, Jr. Atahualpa y
+// Jr. Francisco de Zela son portadas (siguen de frente en Gamarra y en Junín).
 
 const model = buildCityMap({ ...data, areas: data.mapAreas })
 const info = (id: string) => accessInfo(id, data, model)!
 
 describe('Accesos a la Av. España: datos (de OpenStreetMap)', () => {
-  it('las 8 portadas no cambian', () => {
-    expect(data.entries.map((e) => e.id).sort()).toEqual(
-      ['av-el-ejercito', 'av-larco', 'av-mansiche', 'av-miraflores', 'av-moche', 'av-peru', 'av-vera-enriquez', 'jr-union'],
-    )
+  it('las 11 portadas (las de la tabla de referencia/portadas-tabla.md)', () => {
+    expect(data.entries.map((e) => e.id).sort()).toEqual([
+      'av-el-ejercito', 'av-larco', 'av-mansiche', 'av-miraflores', 'av-moche', 'av-pedro-muniz', 'av-peru', 'av-vera-enriquez',
+      'jr-atahualpa', 'jr-francisco-de-zela', 'jr-union',
+    ])
   })
 
-  it('son 6, cada uno en su propio punto (ninguno comparte lugar con otro)', () => {
-    expect(data.accesses.map((a) => a.id).sort()).toEqual(
-      ['av-28-de-julio', 'av-29-de-diciembre', 'av-jose-maria-eguren', 'av-juan-pablo-ii', 'jr-atahualpa', 'jr-francisco-de-zela'],
-    )
+  it('son 4, cada uno en su propio punto (ninguno comparte lugar con otro)', () => {
+    expect(data.accesses.map((a) => a.id).sort()).toEqual(['av-28-de-julio', 'av-29-de-diciembre', 'av-jose-maria-eguren', 'av-juan-pablo-ii'])
+    // Ningún acceso es a la vez portada.
+    expect(data.accesses.some((a) => data.entries.some((e) => e.id === a.id))).toBe(false)
     const pts = model.accesses.map((a) => a.from)
     pts.forEach((p, i) => pts.slice(i + 1).forEach((q) => expect(dist(p, q)).toBeGreaterThan(40)))
   })
 
-  it('cada uno sale hacia afuera del óvalo (Atahualpa queda fuera; 28 de Julio no entra)', () => {
+  it('cada uno sale hacia afuera del óvalo (28 de Julio no entra a la Av. España: solo sale de ella)', () => {
     for (const a of model.accesses) expect(pointInPolygon(a.to, model.ovalExtent), a.id).toBe(false)
     expect(data.accesses.find((a) => a.id === 'av-28-de-julio')!.flow).toBe('leave')
-    expect(data.accesses.find((a) => a.id === 'jr-atahualpa')!.flow).toBe('leave')
-    expect(data.accesses.find((a) => a.id === 'jr-francisco-de-zela')!.flow).toBe('arrive')
   })
 
   it('sus esquinas vecinas existen y son de la Av. España', () => {
@@ -49,11 +50,9 @@ describe('Accesos a la Av. España: lo que dice el panel', () => {
     expect(s.join(' ')).toContain('La portada más cercana es Av. Larco')
   })
 
-  it('Jr. Francisco de Zela: llega a la esquina con Junín y por ahí se sigue hacia el centro', () => {
-    const s = info('jr-francisco-de-zela').sentences.join(' ')
-    expect(s).toContain('en la esquina con Junín, del lado de Moche')
-    expect(s).toContain('Junín (en la misma esquina)')
-    expect(s).toContain('En esa misma esquina empieza Junín')
+  it('Av. Juan Pablo II: llega a la misma esquina que la Av. Pedro Muñiz, pero en T', () => {
+    const s = info('av-juan-pablo-ii').sentences.join(' ')
+    expect(s).toContain('en la esquina con Bolognesi, del lado de Mansiche')
   })
 
   it('Av. José María Eguren: entre Estete y Ayacucho, de doble sentido', () => {

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import type { EntryPoint } from '../data/types.ts'
+import type { EntryPoint, Segment } from '../data/types.ts'
+import { portalType } from '../logic/portalType.ts'
 import type { PerspectiveId } from '../logic/perspective.ts'
 import type { MapLayers } from '../logic/settingsStore.ts'
 
@@ -20,13 +21,19 @@ export function Popover({ onClose, className = '', children }: { onClose: () => 
 interface PerspectiveMenuProps {
   value: PerspectiveId
   entries: EntryPoint[]
+  /** Cuadras (para saber si cada portada es entrada o salida). */
+  segments: Segment[]
   /** Accesos a la Av. España: van en un grupo aparte, después de las portadas. */
   accesses?: { id: string; name: string }[]
   onPick: (id: PerspectiveId) => void
   onClose: () => void
 }
 
-export function PerspectiveMenu({ value, entries, accesses = [], onPick, onClose }: PerspectiveMenuProps) {
+export function PerspectiveMenu({ value, entries, segments, accesses = [], onPick, onClose }: PerspectiveMenuProps) {
+  // Portadas en dos grupos: por dónde entran los autos (las de doble sentido también) y por dónde salen.
+  const typed = entries.map((e) => ({ e, type: portalType(e, segments) }))
+  const ins = typed.filter((x) => x.type === 'entrada' || x.type === 'doble')
+  const outs = typed.filter((x) => x.type === 'salida' || x.type === 'peatonal')
   const option = (id: PerspectiveId, label: string, hint?: string) => (
     <button
       key={id} type="button" role="menuitemradio" aria-checked={value === id}
@@ -46,12 +53,16 @@ export function PerspectiveMenu({ value, entries, accesses = [], onPick, onClose
     <Popover onClose={onClose} className="left-2 top-14 max-h-[70vh] w-64 overflow-y-auto">
       <div role="menu" aria-label="Perspectiva">
         {option('north', 'Norte arriba', 'como los mapas del celular')}
-        <p className="px-3 pb-1 pt-3 text-[13px] font-bold text-muted">Entrar por una portada</p>
-        {entries.map((e) => option(`entry:${e.id}`, e.name))}
+        <p className="px-3 pb-0.5 pt-3 text-[13px] font-bold text-muted">Entradas</p>
+        <p className="px-3 pb-1 text-[11px] leading-snug text-muted">Portadas por donde los autos entran al centro.</p>
+        {ins.map(({ e, type }) => option(`entry:${e.id}`, e.name, type === 'doble' ? 'doble sentido' : undefined))}
+        <p className="px-3 pb-0.5 pt-3 text-[13px] font-bold text-muted">Salidas</p>
+        <p className="px-3 pb-1 text-[11px] leading-snug text-muted">Portadas por donde los autos salen; a pie sí se entra.</p>
+        {outs.map(({ e }) => option(`entry:${e.id}`, e.name))}
         {accesses.length > 0 && (
           <>
-            <p className="px-3 pb-0.5 pt-3 text-[13px] font-bold text-muted">Llegar por un acceso a la Av. España</p>
-            <p className="px-3 pb-1 text-[11px] leading-snug text-muted">Vías que llegan a la Av. España sin seguir hacia el centro.</p>
+            <p className="px-3 pb-0.5 pt-3 text-[13px] font-bold text-muted">Accesos</p>
+            <p className="px-3 pb-1 text-[11px] leading-snug text-muted">Vías que llegan a la Av. España sin seguir de frente hacia el centro.</p>
             {accesses.map((a) => option(`entry:${a.id}`, a.name))}
           </>
         )}

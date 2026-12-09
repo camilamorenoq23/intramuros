@@ -26,6 +26,10 @@ export const MAP_STYLE = {
   portal: '#4a3426',
   /** Arco dibujado dentro de la marca de la portada (ocre). */
   portalArch: '#f2c879',
+  /** Señal junto a la portada (Fase 4, Ajustes): ENTRADA (verde, la flecha entra al óvalo)… */
+  portalIn: '#2e6b3f',
+  /** …y SALIDA (almagre, la flecha sale). Las de doble sentido usan el color de la muralla. */
+  portalOut: '#a8391b',
   icon: '#4a3426',
   labelBox: '#ffffff',
   building: '#b55a44',

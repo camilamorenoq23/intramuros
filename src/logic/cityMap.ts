@@ -16,6 +16,7 @@ import type {
   Street,
 } from '../data/types.ts'
 import { blockAt, findBlocks } from './blocks.ts'
+import { portalType, type PortalType } from './portalType.ts'
 import { averageLatLon, createLocalProjection } from './projection.ts'
 
 // "Modelo del dibujo" del mapa (Fase 2): todas las formas en METROS sobre un plano,
@@ -132,6 +133,11 @@ export interface EntryShape {
   to: Pt
 }
 
+/** Portada: además, si es entrada, salida, doble o peatonal (ver portalType.ts). */
+export interface PortalShape extends EntryShape {
+  type: PortalType
+}
+
 /** Acceso a la Av. España (no es portada): dónde la toca y hacia dónde se aleja. */
 export interface AccessShape extends EntryShape {
   flow: RingAccess['flow']
@@ -158,7 +164,7 @@ export interface CityMapModel {
   splitSegmentIds: Set<string>
   /** Berma central de la Av. España: entre la calzada exterior y la interior. */
   median: { outer: Pt[]; inner: Pt[] } | null
-  entries: EntryShape[]
+  entries: PortalShape[]
   /** Accesos a la Av. España (Fase 4, Paso 2): vías que llegan a ella sin seguir al centro. */
   accesses: AccessShape[]
   landmarks: LandmarkSpot[]
@@ -335,11 +341,12 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
   }
 
   // ── Entradas ───────────────────────────────────────────────────
-  const entries: EntryShape[] = data.entries.map((e) => ({
+  const entries: PortalShape[] = data.entries.map((e) => ({
     id: e.id,
     name: e.name,
     from: node.get(e.intersectionId)!,
     to: toPlan({ lat: e.outerLat, lon: e.outerLon }),
+    type: portalType(e, data.segments),
   }))
 
   const accesses: AccessShape[] = (data.accesses ?? []).map((a) => ({

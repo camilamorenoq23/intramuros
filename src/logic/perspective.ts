@@ -1,5 +1,7 @@
 import type { CityMapModel, Pt } from './cityMap.ts'
+import type { Segment } from '../data/types.ts'
 import { orderedSegments, positionAlong, type ExploreData } from './explore.ts'
+import { portalType, type PortalType } from './portalType.ts'
 
 // Perspectivas del mapa: desde dónde se mira y, por lo tanto, qué es
 // "izquierda" y qué es "derecha".
@@ -69,11 +71,20 @@ export function rotationText(rotationDeg: number, model: CityMapModel, entries: 
 }
 
 /** Nombre de la perspectiva para mostrar: "Norte arriba", "Entrada Av. Perú", "Acceso Av. 28 de Julio"... */
-export function perspectiveLabel(id: PerspectiveId, entries: { id: string; name: string }[], accesses: { id: string; name: string }[] = []): string {
+export function perspectiveLabel(
+  id: PerspectiveId,
+  entries: { id: string; name: string; intersectionId?: string; continuationOf?: string }[],
+  accesses: { id: string; name: string }[] = [],
+  /** Con las cuadras, una portada de salida se nombra "Salida …" (si no, "Entrada …"). */
+  segments?: Segment[],
+): string {
   if (id === 'north') return 'Norte arriba'
   if (id === 'free') return 'Giro libre'
   const e = entries.find((x) => `entry:${x.id}` === id)
-  if (e) return `Entrada ${e.name}`
+  if (e) {
+    const salida = segments && e.intersectionId && portalType({ intersectionId: e.intersectionId, continuationOf: e.continuationOf }, segments) === 'salida'
+    return `${salida ? 'Salida' : 'Entrada'} ${e.name}`
+  }
   const a = accesses.find((x) => `entry:${x.id}` === id)
   return a ? `Acceso ${a.name}` : 'Perspectiva'
 }
@@ -192,6 +203,8 @@ export interface EntryOrientation {
   rightLandmark?: string
   /** Primera calle que cruzas. */
   firstCross?: string
+  /** Entrada, salida, doble o peatonal (según la primera cuadra de la calle). */
+  type: PortalType
   /** El texto completo, en frases. */
   sentences: string[]
 }
@@ -244,7 +257,12 @@ export function entryOrientation(entryId: string, data: ExploreData, model: City
   const leftLandmark = picks.left
   const rightLandmark = picks.right
 
-  const sentences = [`Entraste por ${entry.name}: sigues por ${street.name}.`]
+  // Por una SALIDA los autos salen: se cuenta primero eso, y después qué ves si entras a pie.
+  const type = portalType(entry, data.segments)
+  const sentences =
+    type === 'salida'
+      ? [`Por aquí salen los autos de ${street.name}. En auto no puedes entrar; a pie, sí.`, `Si entras a pie, sigues por ${street.name}.`]
+      : [`Entraste por ${entry.name}: sigues por ${street.name}.`]
   if (leftLandmark && rightLandmark) sentences.push(`A tu izquierda queda ${leftLandmark} y a tu derecha ${rightLandmark}.`)
   else if (leftLandmark) sentences.push(`A tu izquierda queda ${leftLandmark}; a tu derecha no hay lugares de referencia sobre ${street.name}.`)
   else if (rightLandmark) sentences.push(`A tu derecha queda ${rightLandmark}; a tu izquierda no hay lugares de referencia sobre ${street.name}.`)
@@ -252,7 +270,7 @@ export function entryOrientation(entryId: string, data: ExploreData, model: City
   else if (leftStreet) sentences.push(`La calle paralela de tu izquierda es ${leftStreet}.`)
   else if (rightStreet) sentences.push(`La calle paralela de tu derecha es ${rightStreet}.`)
   if (firstCross) sentences.push(`La primera calle que cruzas es ${firstCross}.`)
-  sentences.push(
+  if (type !== 'salida') sentences.push(
     canDrive === 'yes'
       ? `${street.name} va en tu mismo sentido: en auto puedes seguir de frente.`
       : canDrive === 'partial'
@@ -265,7 +283,7 @@ export function entryOrientation(entryId: string, data: ExploreData, model: City
   )
 
   return {
-    entryId, entryName: entry.name, streetId, streetName: street.name, canDrive, driveUntil,
+    entryId, entryName: entry.name, streetId, streetName: street.name, canDrive, driveUntil, type,
     stopReason: canDrive === 'partial' ? stopReason : undefined,
     leftStreet, rightStreet, leftLandmark, rightLandmark, firstCross, sentences,
   }

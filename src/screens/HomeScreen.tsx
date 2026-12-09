@@ -4,7 +4,7 @@ import * as data from '../data/index.ts'
 import { buildCityMap } from '../logic/cityMap.ts'
 
 // Portada de la app, con la identidad "Ciudad amurallada": la banda de la muralla con el
-// logotipo, el óvalo con sus 8 portadas y los caminos para empezar.
+// logotipo, el óvalo con sus portadas y los caminos para empezar.
 // La herramienta interna "Verificar" no tiene botón aquí: se abre escribiendo #verificar.
 
 const model = buildCityMap({ ...data, areas: data.mapAreas, buildings: data.landmarkBuildings, references: data.referencePoints })

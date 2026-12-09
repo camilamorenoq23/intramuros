@@ -1,5 +1,6 @@
 // Accesos a la Av. España (Fase 4, Paso 2): vías de afuera que llegan a la Av. España pero
-// no siguen hacia el centro con el mismo nombre (las 8 portadas no cambian).
+// no siguen de frente hacia el centro (en forma de T). Las portadas están en src/data/entries.ts;
+// Jr. Atahualpa y Jr. Francisco de Zela pasaron a ser portadas (ver scripts/osm-portals.ts).
 // Lee la descarga de OpenStreetMap guardada en referencia/osm/overpass.json (la misma caché
 // de osm-compare y osm-geometry) y GENERA src/data/accesses.ts. No editar ese archivo a mano.
 //   npm run osm:accesses
@@ -11,8 +12,6 @@ import { dist, insideOval, LAT0, LON0, nearRing, normalize, osmWays, pos, ringCe
 
 /** Las vías pedidas (nombre en OSM → nombre visible e id). */
 const WANTED: { pattern: RegExp; id: string; name: string; kind: 'avenue' | 'jiron' }[] = [
-  { pattern: /^jiron francisco de zela$/, id: 'jr-francisco-de-zela', name: 'Jr. Francisco de Zela', kind: 'jiron' },
-  { pattern: /^jiron atahualpa$/, id: 'jr-atahualpa', name: 'Jr. Atahualpa', kind: 'jiron' },
   { pattern: /^avenida jose maria eguren$/, id: 'av-jose-maria-eguren', name: 'Av. José María Eguren', kind: 'avenue' },
   { pattern: /^avenida juan pablo ii$/, id: 'av-juan-pablo-ii', name: 'Av. Juan Pablo II', kind: 'avenue' },
   { pattern: /^avenida 28 de julio$/, id: 'av-28-de-julio', name: 'Av. 28 de Julio', kind: 'avenue' },
@@ -130,7 +129,7 @@ const file = `import type { RingAccess } from './types.ts'
 
 // ARCHIVO GENERADO por scripts/osm-accesses.ts (npm run osm:accesses). No editar a mano.
 // Accesos a la Av. España: vías de afuera que llegan a la Av. España pero no siguen hacia el
-// centro (las 8 portadas están en entries.ts). Datos: © OpenStreetMap contributors (ODbL).
+// centro (las portadas están en entries.ts). Datos: © OpenStreetMap contributors (ODbL).
 // - lat, lon: dónde toca la Av. España (si tiene dos calzadas, el punto medio).
 // - outerLat, outerLon: un punto de la vía ~${OUTER} m afuera (da su dirección).
 // - flow: 'arrive' solo llega a la Av. España; 'leave' solo sale de ella; 'twoway' las dos cosas.

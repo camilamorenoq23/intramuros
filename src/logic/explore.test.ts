@@ -195,7 +195,22 @@ describe('Izquierda y derecha', () => {
       'av-el-ejercito': 'yes', // Independencia sube desde la Av. El Ejército
       'av-peru': 'yes', // Bolívar sube desde la Av. Perú
       'jr-union': 'no', // Ayacucho baja hacia el Jr. Unión
+      'jr-atahualpa': 'no', // Gamarra va hacia el lado de Moche: termina en el Jr. Atahualpa
+      'jr-francisco-de-zela': 'yes', // Junín va hacia el lado de Mansiche desde el Jr. Francisco de Zela
+      'av-pedro-muniz': 'no', // Bolognesi va hacia el lado de Mansiche: termina en la Av. Pedro Muñiz
     })
+  })
+
+  it('en una salida, el panel dice que por ahí salen los autos y que a pie sí se entra', () => {
+    const o = entryOrientation('jr-atahualpa', data, model)!
+    expect(o.type).toBe('salida')
+    expect(o.sentences[0]).toBe('Por aquí salen los autos de Gamarra. En auto no puedes entrar; a pie, sí.')
+    expect(o.sentences[1]).toBe('Si entras a pie, sigues por Gamarra.')
+    // No repite al final que no se puede entrar en auto.
+    expect(o.sentences.join(' ')).not.toContain('Ojo')
+    const e = entryOrientation('av-el-ejercito', data, model)!
+    expect(e.type).toBe('entrada')
+    expect(e.sentences[0]).toBe('Entraste por Av. El Ejército: sigues por Independencia.')
   })
 
   it('dice hasta dónde se puede seguir en auto cuando es solo una parte', () => {
