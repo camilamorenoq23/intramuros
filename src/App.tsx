@@ -16,6 +16,8 @@ import VerifyScreen from './screens/VerifyScreen.tsx'
 // Galería interna de fichas (Fase 5, Paso B): SOLO en desarrollo (npm run dev). En la versión
 // publicada esta línea queda en null y la pantalla ni siquiera se incluye.
 const ReviewCardsScreen = import.meta.env.DEV ? lazy(() => import('./screens/ReviewCardsScreen.tsx')) : null
+// Maqueta del recorrido guiado (Fase 6, Paso A): también SOLO en desarrollo (#maqueta-recorrido/<vista>).
+const TourMockScreen = import.meta.env.DEV ? lazy(() => import('./screens/TourMockScreen.tsx')) : null
 
 // Componente raíz: decide qué pantalla mostrar.
 // La pantalla se guarda en el "hash" de la dirección (lo que va después de #),
@@ -33,6 +35,7 @@ type Route =
   | { screen: 'home' }
   | { screen: 'verify' }
   | { screen: 'review'; id?: string }
+  | { screen: 'tourMock'; view: string }
   | { screen: 'practice' }
   | { screen: 'learn' }
   | { screen: 'lesson'; number: number; key: string }
@@ -51,6 +54,7 @@ function readRoute(): Route {
   const [screen, kind, id] = hash.split('/')
   if (screen === 'verificar') return { screen: 'verify' }
   if (screen === 'revisar-fichas' && ReviewCardsScreen) return { screen: 'review', id: kind }
+  if (screen === 'maqueta-recorrido' && TourMockScreen) return { screen: 'tourMock', view: hash.split('/').slice(1).join('/') }
   if (screen === 'aprender') {
     const n = Number(kind)
     return lessonByNumber(n) ? { screen: 'lesson', number: n, key: hash } : { screen: 'learn' }
@@ -122,6 +126,9 @@ function App() {
   if (route.screen === 'verify') return <VerifyScreen onBack={() => go('')} />
   if (route.screen === 'review' && ReviewCardsScreen) {
     return <Suspense fallback={null}><ReviewCardsScreen id={route.id} onGo={(id) => go(`revisar-fichas/${id}`)} /></Suspense>
+  }
+  if (route.screen === 'tourMock' && TourMockScreen) {
+    return <Suspense fallback={null}><TourMockScreen key={route.view} view={route.view} onGo={go} /></Suspense>
   }
   if (route.screen === 'explore') {
     const back = () => {

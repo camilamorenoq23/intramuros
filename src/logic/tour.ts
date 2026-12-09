@@ -1,0 +1,388 @@
+import type { Pt } from './cityMap.ts'
+import { imageDirection } from './graph.ts'
+import { generateMatching, type LessonQuestion } from './lessons.ts'
+import { blockSides, PLAZA_ID, placeDoors, walkSearch, type Door, type WalkStart, type WalkStep } from './placeCard.ts'
+import { normalizeDeg, sideOf, type Side } from './perspective.ts'
+import { placePhoto } from './placePhotos.ts'
+import { DIRECTION_SIDE, RING, canDriveFrom, ofPlace, placeInPhrase, segmentBetween, towardSide } from './questions/facts.ts'
+import { createRng } from './questions/random.ts'
+import type { Question, QuizContext } from './questions/types.ts'
+
+// RECORRIDO GUIADO (Fase 6, Paso A: propuesta B, "Un paseo desde tu lugar").
+// Sin código visual: arma el paseo a pie, sus frases y sus mini preguntas a partir de los datos.
+//
+// Cómo se arma, en 4 pasos:
+// 1. PUNTO DE PARTIDA: de los lugares que la persona conoce, el más lejano a la Plaza de Armas
+//    (así el paseo va hacia el centro, donde hay más lugares). Si no conoce ninguno, la Plaza.
+// 2. PARADAS: los otros lugares que conoce, del más cercano al más lejano. Si son menos de 6,
+//    se agregan lugares con foto, uno por uno: cada vez, el que MENOS alarga el paseo
+//    ("inserción más barata"), sin paradas pegadas (cada tramo de al menos 1 cuadra).
+// 3. TRAMOS: entre parada y parada, el camino a pie más corto por el grafo de esquinas
+//    (walkSearch, el mismo de "Cómo llegar"); si el lugar tiene varias puertas, llega a la más
+//    cercana. Cada tramo se parte por calle: dónde doblas y hacia qué lado del óvalo sigues.
+// 4. FRASES: el mapa gira para que siempre avances hacia arriba (como un GPS), así que izquierda
+//    y derecha se calculan según la dirección en que caminas: con el producto cruz (sideOf).
+
+/** Los 12 lugares de "¿Qué lugares conoces?": los más reconocibles, todos con foto confirmada. */
+export const TOUR_GRID = [
+  'plaza-de-armas',
+  'catedral-de-trujillo',
+  'plazuela-el-recreo',
+  'paseo-peatonal-pizarro',
+  'municipalidad',
+  'casa-urquiaga',
+  'casa-de-la-emancipacion',
+  'palacio-iturregui',
+  'iglesia-la-merced',
+  'iglesia-santo-domingo',
+  'teatro-municipal',
+  'paraninfo-unt',
+]
+
+/** Cuántas paradas (contando el punto de partida). */
+export const TOUR_SIZE = { min: 5, target: 6, max: 7 }
+/** Una mini pregunta cada tantos tramos. */
+export const QUESTION_EVERY = 2
+/** Un tramo nuevo tiene al menos esta distancia (en cuadras, con las vueltas). */
+const MIN_LEG = 1
+
+/** Dónde estás parada: en una puerta del lugar o, si no se sabe por dónde se entra, en una esquina. */
+interface Spot { placeId: string; door: Door | null; corner: string | null }
+
+/** Un movimiento: una cuadra (o media, desde o hasta una puerta) por una calle. */
+interface Move { from: Pt; to: Pt; streetId: string; blocks: number; corners: [string, string] | null; dirFrom: string; dirTo: string }
+
+/** Un tramo por UNA calle, sin doblar. */
+export interface TourRun {
+  streetId: string
+  blocks: number
+  /** "hacia el lado de El Recreo" ('' en la Av. España, que da la vuelta). */
+  toward: string
+  /** Al empezar este tramo: doblas a la izquierda, a la derecha o sigues de frente (null en el primero). */
+  turn: Side | 'straight' | null
+  /** Hacia dónde caminas (en el plano del mapa: x al este, y al sur). */
+  heading: Pt
+  /** Giro del mapa para que avances hacia arriba de la pantalla (como un GPS). */
+  rotation: number
+  /** Los puntos del tramo (para dibujarlo). */
+  path: Pt[]
+  /** Lugares que te quedan a un lado al pasar. */
+  mentions: { id: string; side: Side }[]
+}
+
+export interface TourLeg {
+  from: string
+  to: string
+  runs: TourRun[]
+  blocks: number
+  /** Al llegar: de qué lado te queda la puerta (o el lugar). */
+  arrival: { side: Side; door: Door | null }
+  /** Dato de tránsito (en auto), si sirve. */
+  traffic: string | null
+  /** Lo que dice el Guardián en este tramo. */
+  sentences: string[]
+}
+
+export interface Tour {
+  known: string[]
+  stops: string[]
+  legs: TourLeg[]
+  /** Después de qué tramos (1, 2, 3…) va una mini pregunta. */
+  questionAfter: number[]
+  /** Calles caminadas y lugares vistos (al terminar quedan como "vistos" en el progreso). */
+  streets: string[]
+  places: string[]
+}
+
+// ── Ayudas ──────────────────────────────────────────────────────────
+
+const cornerPt = (ctx: QuizContext, id: string): Pt => ctx.model.corners.find((c) => c.id === id)!.at
+const placePt = (ctx: QuizContext, id: string): Pt => ctx.model.landmarks.find((l) => l.id === id)!.at
+const nameOf = (ctx: QuizContext, id: string) => ctx.data.landmarks.find((l) => l.id === id)!.name
+const streetName = (ctx: QuizContext, id: string) => ctx.data.streets.find((s) => s.id === id)!.name
+const mid = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+const unit = (a: Pt, b: Pt): Pt => {
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
+  return { x: (b.x - a.x) / len, y: (b.y - a.y) / len }
+}
+const SIDE_WORD: Record<Side, string> = { left: 'izquierda', right: 'derecha' }
+/** "a la Catedral", "al Teatro Municipal". */
+const toPlace = (name: string) => placeInPhrase(name).replace(/^el /, 'al ').replace(/^(?!al )/, 'a ')
+
+/** Giro del mapa que pone "heading" hacia arriba de la pantalla (lo contrario de screenUp). */
+export function headingRotation(heading: Pt): number {
+  return normalizeDeg((-Math.atan2(heading.x, -heading.y) * 180) / Math.PI)
+}
+
+/** "hacia el lado de El Recreo": hacia qué lado del óvalo vas de la esquina a a la b (por sus posiciones en la imagen). */
+function towardOf(ctx: QuizContext, streetId: string, a: string, b: string): string {
+  if (streetId === RING) return ''
+  const [ia, ib] = [a, b].map((id) => ctx.data.intersections.find((i) => i.id === id)!)
+  return towardSide(DIRECTION_SIDE[imageDirection(ia, ib)])
+}
+
+/** "media cuadra", "1 cuadra", "1 cuadra y media", "3 cuadras". */
+export function blocksPhrase(n: number): string {
+  const whole = Math.floor(n)
+  const half = n - whole >= 0.5
+  if (!whole) return 'media cuadra'
+  return `${whole} ${whole === 1 ? 'cuadra' : 'cuadras'}${half ? ' y media' : ''}`
+}
+
+/**
+ * Las esquinas de una parada: las de su manzana o, si es un paseo (el Paseo Peatonal Pizarro, que
+ * no tiene manzana propia), las de su calle con las calles que lo cortan.
+ */
+export function stopCorners(ctx: QuizContext, placeId: string): string[] {
+  const own = ctx.model.landmarks.find((l) => l.id === placeId)?.cornerIds ?? []
+  if (own.length) return own
+  const l = ctx.data.landmarks.find((x) => x.id === placeId)
+  if (l?.category !== 'walk') return []
+  const [main, ...cuts] = l.streets
+  return ctx.data.intersections.filter((i) => i.streets.includes(main) && cuts.some((c) => i.streets.includes(c))).map((i) => i.id)
+}
+
+const isWalk = (ctx: QuizContext, id: string) => ctx.data.landmarks.find((l) => l.id === id)?.category === 'walk'
+const search = (ctx: QuizContext, to: string, starts: WalkStart[]) => walkSearch(ctx, to, starts, isWalk(ctx, to) ? stopCorners(ctx, to) : undefined)
+
+/** Desde dónde puede salir alguien que está en un lugar (para planear): sus puertas o sus esquinas. */
+function placeStarts(ctx: QuizContext, placeId: string): WalkStart[] {
+  const doors = placeDoors(ctx, placeId)
+  if (doors.length) return doors.flatMap((d) => d.side.corners.map((corner) => ({ corner, cost: 0.5, streetId: d.side.streetId })))
+  return stopCorners(ctx, placeId).map((corner) => ({ corner }))
+}
+
+const spotStarts = (spot: Spot): WalkStart[] =>
+  spot.door ? spot.door.side.corners.map((corner) => ({ corner, cost: 0.5, streetId: spot.door!.side.streetId })) : [{ corner: spot.corner! }]
+
+/** Lugares de cada lado de cuadra: "calle|esquinaA|esquinaB" → ids. */
+function placesBySide(ctx: QuizContext): Map<string, string[]> {
+  const map = new Map<string, string[]>()
+  for (const l of ctx.data.landmarks) {
+    for (const s of blockSides(ctx, l.id)) {
+      const key = `${s.streetId}|${[...s.corners].sort().join('|')}`
+      map.set(key, [...(map.get(key) ?? []), l.id])
+    }
+  }
+  return map
+}
+
+// ── 1 y 2: las paradas ──────────────────────────────────────────────
+
+/** Las paradas del paseo, en orden (la primera es el punto de partida). */
+export function planStops(ctx: QuizContext, known: string[]): string[] {
+  const valid = known.filter((id, i) => known.indexOf(id) === i && stopCorners(ctx, id).length > 0)
+  const memo = new Map<string, number>()
+  const cost = (a: string, b: string): number => {
+    const key = `${a}>${b}`
+    if (!memo.has(key)) memo.set(key, a === b ? 0 : search(ctx, b, placeStarts(ctx, a))?.cost ?? Infinity)
+    return memo.get(key)!
+  }
+  // 1. Punto de partida: el lugar conocido más lejano a la Plaza de Armas (o la Plaza).
+  const start = valid.length ? [...valid].sort((a, b) => cost(PLAZA_ID, b) - cost(PLAZA_ID, a))[0] : PLAZA_ID
+  // 2. Los demás conocidos, del más cercano al último agregado (vecino más cercano).
+  const stops = [start]
+  const rest = valid.filter((id) => id !== start)
+  while (rest.length && stops.length < TOUR_SIZE.max) {
+    rest.sort((a, b) => cost(stops.at(-1)!, a) - cost(stops.at(-1)!, b))
+    stops.push(rest.shift()!)
+  }
+  // Relleno: lugares con foto, cada vez el que menos alarga el paseo (sin paradas pegadas).
+  const candidates = ctx.data.landmarks.filter((l) => placePhoto(l.id, l) && !stops.includes(l.id)).map((l) => l.id)
+  while (stops.length < TOUR_SIZE.target) {
+    let best: { id: string; at: number; extra: number } | null = null
+    for (const id of candidates) {
+      if (stops.includes(id)) continue
+      for (let at = 1; at <= stops.length; at++) {
+        const prev = stops[at - 1]
+        const next = stops[at]
+        const toIt = cost(prev, id)
+        const fromIt = next ? cost(id, next) : 0
+        if (toIt < MIN_LEG || (next && fromIt < MIN_LEG)) continue
+        const extra = toIt + fromIt - (next ? cost(prev, next) : 0)
+        if (!best || extra < best.extra - 1e-9) best = { id, at, extra }
+      }
+    }
+    if (!best) break
+    stops.splice(best.at, 0, best.id)
+  }
+  return stops
+}
+
+// ── 3 y 4: los tramos y sus frases ──────────────────────────────────
+
+/** Los movimientos de un tramo: la media cuadra desde la puerta (si sales de una) y cada paso. */
+function movesOf(ctx: QuizContext, spot: Spot, steps: WalkStep[]): Move[] {
+  const moves: Move[] = []
+  if (spot.door && steps.length) {
+    const first = steps[0].from
+    const other = spot.door.side.corners.find((c) => c !== first)!
+    moves.push({
+      from: mid(cornerPt(ctx, first), cornerPt(ctx, other)), to: cornerPt(ctx, first),
+      streetId: spot.door.side.streetId, blocks: 0.5, corners: null, dirFrom: other, dirTo: first,
+    })
+  }
+  for (const st of steps) {
+    const [a, b] = [cornerPt(ctx, st.from), cornerPt(ctx, st.to)]
+    moves.push({
+      from: a, to: st.toDoor ? mid(a, b) : b, streetId: st.streetId, blocks: st.toDoor ? 0.5 : 1,
+      corners: st.toDoor ? null : [st.from, st.to], dirFrom: st.from, dirTo: st.to,
+    })
+  }
+  return moves
+}
+
+/** Arma un tramo: de qué lado te quedan los lugares, dónde doblas, el dato de tránsito y las frases. */
+function buildLeg(ctx: QuizContext, from: Spot, to: string, steps: WalkStep[], door: Door | null, priority: (id: string) => number, sides: Map<string, string[]>, used: Set<string>): TourLeg {
+  const moves = movesOf(ctx, from, steps)
+  const runs: TourRun[] = []
+  for (const m of moves) {
+    const toward = towardOf(ctx, m.streetId, m.dirFrom, m.dirTo)
+    const last = runs.at(-1)
+    const heading = unit(m.from, m.to)
+    if (last && last.streetId === m.streetId && last.toward === toward) {
+      last.blocks += m.blocks
+      last.path.push(m.to)
+      last.heading = unit(last.path[0], m.to)
+    } else {
+      let turn: TourRun['turn'] = null
+      if (last) {
+        const cross = last.heading.x * heading.y - last.heading.y * heading.x
+        turn = Math.abs(cross) < 0.42 ? 'straight' : sideOf(m.from, last.heading, { x: m.from.x + heading.x, y: m.from.y + heading.y })
+      }
+      runs.push({ streetId: m.streetId, blocks: m.blocks, toward, turn, heading, rotation: 0, path: [m.from, m.to], mentions: [] })
+    }
+    // Lugares a los lados de esta cuadra (no el de partida ni el de llegada).
+    if (m.corners) {
+      const run = runs.at(-1)!
+      const key = `${m.streetId}|${[...m.corners].sort().join('|')}`
+      for (const id of sides.get(key) ?? []) {
+        // Cada lugar se nombra una sola vez en todo el paseo, y las paradas no (ya tienen lo suyo).
+        if (used.has(id) || run.mentions.some((x) => x.id === id)) continue
+        run.mentions.push({ id, side: sideOf(m.from, heading, placePt(ctx, id)) })
+      }
+    }
+  }
+  for (const run of runs) {
+    run.rotation = headingRotation(run.heading)
+    // Se nombra el más importante (2 si el tramo es largo): con foto primero. Una vez por paseo.
+    run.mentions = run.mentions.filter((m) => !used.has(m.id)).sort((a, b) => priority(a.id) - priority(b.id)).slice(0, run.blocks >= 3 ? 2 : 1)
+    for (const m of run.mentions) used.add(m.id)
+  }
+  // Al llegar: la puerta (o el lugar) queda a un lado de la última dirección.
+  const lastRun = runs.at(-1)
+  const end = lastRun?.path.at(-1) ?? placePt(ctx, to)
+  const arrival = { side: lastRun ? sideOf(end, lastRun.heading, placePt(ctx, to)) : ('left' as Side), door }
+  // Dato de tránsito: en la calle del tramo más largo (con al menos una cuadra entera).
+  let traffic: string | null = null
+  const main = [...runs].filter((r) => r.streetId !== RING).sort((a, b) => b.blocks - a.blocks)[0]
+  const fullMove = main && moves.find((m) => m.streetId === main.streetId && m.corners)
+  if (main && fullMove?.corners) {
+    const seg = segmentBetween(ctx, ...fullMove.corners)
+    const name = streetName(ctx, main.streetId)
+    if (seg?.flow === 'pedestrian') traffic = `Aquí ${name} es peatonal: no pasan autos.`
+    else if (seg?.flow === 'twoway') traffic = `En auto, esta cuadra de ${name} es de doble sentido.`
+    else if (seg) {
+      const carToward = towardOf(ctx, main.streetId, seg.from, seg.to)
+      traffic = canDriveFrom(seg, fullMove.corners[0])
+        ? `En auto, ${name} va ${carToward}, en el mismo sentido en que caminas.`
+        : `En auto, ${name} va ${carToward}: al revés de como caminas.`
+    }
+  }
+  const leg: TourLeg = { from: from.placeId, to, runs, blocks: runs.reduce((s, r) => s + r.blocks, 0), arrival, traffic, sentences: [] }
+  leg.sentences = legSentences(ctx, leg, !!from.door)
+  return leg
+}
+
+/** Lo que dice el Guardián en un tramo. */
+function legSentences(ctx: QuizContext, leg: TourLeg, fromDoor: boolean): string[] {
+  const out: string[] = []
+  const toName = nameOf(ctx, leg.to)
+  const mentionText = (run: TourRun) =>
+    run.mentions.map((m) => `a tu ${SIDE_WORD[m.side]} queda ${placeInPhrase(nameOf(ctx, m.id))}`).join(', y ')
+  leg.runs.forEach((run, i) => {
+    const street = streetName(ctx, run.streetId)
+    const along = `${run.toward ? ` ${run.toward}` : ''} (${blocksPhrase(run.blocks)})`
+    let text: string
+    if (i === 0) {
+      text = fromDoor
+        ? `Sales ${ofPlace(nameOf(ctx, leg.from))} y caminas por ${street}${along}`
+        : `Desde ${placeInPhrase(nameOf(ctx, leg.from))}, caminas por ${street}${along}`
+    } else {
+      const prev = leg.runs[i - 1]
+      const corner = `En la esquina con ${street}`
+      text = run.turn === 'straight'
+        ? `${corner}, sigue de frente por ${street}${along}`
+        : `${corner}, dobla a la ${SIDE_WORD[run.turn as Side]} y sigue por ${street}${along}`
+      if (prev.streetId === RING) text = `${corner}, deja la Av. España y entra por ${street}${along}`
+    }
+    const mentions = mentionText(run)
+    out.push(`${text}${mentions ? `; ${mentions}` : ''}.`)
+  })
+  if (leg.traffic) out.push(leg.traffic)
+  const side = SIDE_WORD[leg.arrival.side]
+  if (isWalk(ctx, leg.to)) out.push(`Llegaste ${toPlace(toName)}: desde aquí, la calle es solo para caminar.`)
+  else out.push(leg.arrival.door
+    ? `Llegaste ${toPlace(toName)}: su puerta queda a tu ${side}.`
+    : `Llegaste ${toPlace(toName)}: queda a tu ${side}.`)
+  return out
+}
+
+/** El paseo completo, desde los lugares que la persona conoce (lista vacía: "No conozco ninguno"). */
+export function buildTour(ctx: QuizContext, known: string[]): Tour {
+  const stops = planStops(ctx, known)
+  const knownSet = new Set(known)
+  const priority = (id: string) => (knownSet.has(id) ? 0 : stops.includes(id) ? 1 : placePhoto(id, ctx.data.landmarks.find((l) => l.id === id)) ? 2 : 3)
+  const sides = placesBySide(ctx)
+  const used = new Set(stops)
+  const legs: TourLeg[] = []
+  // Salida: la puerta (o esquina) del primer lugar que queda más cerca de la segunda parada.
+  let spot: Spot = firstSpot(ctx, stops[0], stops[1])
+  for (const to of stops.slice(1)) {
+    const found = search(ctx, to, spotStarts(spot))
+    if (!found) break
+    // Si la salida fue por la otra esquina de la puerta, el primer paso ya está en "steps".
+    legs.push(buildLeg(ctx, spot, to, found.steps, found.door, priority, sides, used))
+    spot = found.door ? { placeId: to, door: found.door, corner: null } : { placeId: to, door: null, corner: found.endCorner }
+  }
+  const questionAfter = legs.map((_, i) => i + 1).filter((n) => n % QUESTION_EVERY === 0 && n < legs.length)
+  const streets = [...new Set(legs.flatMap((l) => l.runs.map((r) => r.streetId)))]
+  const places = [...new Set([...stops, ...legs.flatMap((l) => l.runs.flatMap((r) => r.mentions.map((m) => m.id)))])]
+  return { known: [...knownSet], stops, legs, questionAfter, streets, places }
+}
+
+/** Dónde empieza el paseo: la puerta del primer lugar más cercana a la siguiente parada (o su esquina más cercana). */
+function firstSpot(ctx: QuizContext, placeId: string, next?: string): Spot {
+  const doors = placeDoors(ctx, placeId)
+  const options: Spot[] = doors.length
+    ? doors.map((door) => ({ placeId, door, corner: null }))
+    : stopCorners(ctx, placeId).map((corner) => ({ placeId, door: null, corner }))
+  if (!next) return options[0]
+  const costOf = (s: Spot) => search(ctx, next, spotStarts(s))?.cost ?? Infinity
+  return options.reduce((best, s) => (costOf(s) < costOf(best) ? s : best))
+}
+
+// ── Mini preguntas ──────────────────────────────────────────────────
+
+/**
+ * La mini pregunta que va después del tramo n (1, 2, 3…): de los generadores de Practicar, en
+ * nivel fácil y SOBRE el paseo (un lugar ya visto o una calle ya caminada). Se turnan:
+ * Reconócelo por la foto, Flechas y Cruces.
+ */
+export function tourQuestion(ctx: QuizContext, tour: Tour, afterLeg: number, seed: number): Question | null {
+  const legs = tour.legs.slice(0, afterLeg)
+  const seen = new Set([tour.stops[0], ...legs.map((l) => l.to), ...legs.flatMap((l) => l.runs.flatMap((r) => r.mentions.map((m) => m.id)))])
+  const walked = new Set(legs.flatMap((l) => l.runs.map((r) => r.streetId)).filter((s) => s !== RING))
+  const specs: LessonQuestion[] = [
+    { type: 'foto', difficulty: 'facil', accept: (q) => q.about.landmarks.some((id) => seen.has(id)) && !!q.photo && seen.has(q.photo) },
+    { type: 'flechas', difficulty: 'facil', accept: (q) => q.about.streets.some((s) => walked.has(s)) },
+    { type: 'cruces', difficulty: 'facil', accept: (q) => q.about.streets.length > 0 && q.about.streets.every((s) => walked.has(s) || s === RING) },
+  ]
+  const turn = tour.questionAfter.indexOf(afterLeg)
+  const rng = createRng(seed + afterLeg)
+  for (let k = 0; k < specs.length; k++) {
+    const q = generateMatching(ctx, rng, specs[(Math.max(0, turn) + k) % specs.length])
+    if (q) return q
+  }
+  return null
+}
