@@ -5,7 +5,7 @@ import { blockSides, placeDoors, tourDoors } from './placeCard.ts'
 import { leftIsLower, screenUp } from './perspective.ts'
 import { PHOTO_IN_DOUBT, placePhoto } from './placePhotos.ts'
 import { blockSide, RING } from './questions/facts.ts'
-import { arrivalText, buildTour, headingRotation, isCommercial, planStops, relativeSide, TOUR_GRID, TOUR_SIZE, tourQuestion, type Tour } from './tour.ts'
+import { arrivalText, buildTour, famousPlaces, headingRotation, isCommercial, planStops, relativeSide, TOUR_GRID, TOUR_SIZE, tourQuestion, type Tour } from './tour.ts'
 
 // Recorrido guiado (Fase 6, Paso A): el paseo, sus frases y sus mini preguntas.
 
@@ -13,6 +13,7 @@ const CASES: string[][] = [
   [],
   ['catedral-de-trujillo', 'mercado-central'],
   ['plazuela-el-recreo'],
+  ['casa-de-la-emancipacion', 'iglesia-san-agustin'],
   ...TOUR_GRID.map((id) => [id]),
   ['iglesia-santo-domingo', 'casa-urquiaga', 'teatro-municipal'],
 ]
@@ -33,20 +34,44 @@ describe('Recorrido guiado: las paradas', () => {
     }
   })
 
-  it('de 5 a 7 paradas; sin conocer nada empieza en la Plaza de Armas; si conoces, empieza en uno de tus lugares', () => {
+  it('de 5 a 7 paradas: sale de tu lugar más lejano a la Plaza (o de la Plaza) y TERMINA SIEMPRE en la Plaza de Armas', () => {
     CASES.forEach((known, i) => {
       const stops = tours[i].stops
       expect(stops.length, known.join()).toBeGreaterThanOrEqual(TOUR_SIZE.min)
       expect(stops.length, known.join()).toBeLessThanOrEqual(TOUR_SIZE.max)
-      expect(new Set(stops).size, known.join()).toBe(stops.length)
+      expect(stops.at(-1), known.join()).toBe('plaza-de-armas')
+      // Sin repetir paradas (salvo la Plaza, si el paseo sale y vuelve a ella).
+      const inner = stops[0] === 'plaza-de-armas' ? stops.slice(0, -1) : stops
+      expect(new Set(inner).size, known.join()).toBe(inner.length)
       if (!known.length) expect(stops[0]).toBe('plaza-de-armas')
       else expect(known).toContain(stops[0])
+      // Pasa por todos los lugares que conoces.
       for (const id of known) expect(stops, known.join()).toContain(id)
     })
   })
 
   it('el punto de partida es el lugar conocido más lejano a la Plaza de Armas', () => {
     expect(planStops(quizCtx, ['catedral-de-trujillo', 'mercado-central'])[0]).toBe('mercado-central')
+    expect(planStops(quizCtx, ['casa-de-la-emancipacion', 'iglesia-san-agustin'])[0]).toBe('iglesia-san-agustin')
+  })
+
+  it('las paradas nuevas son lugares conocidos (con foto), y no todos los paseos repiten las mismas', () => {
+    const famous = famousPlaces(quizCtx)
+    const count = new Map<string, number>()
+    CASES.forEach((known, i) => {
+      for (const id of tours[i].stops) {
+        if (known.includes(id) || id === 'plaza-de-armas') continue
+        expect(famous, id).toContain(id)
+        expect(placePhoto(id, quizCtx.data.landmarks.find((l) => l.id === id)), id).toBeDefined()
+      }
+      for (const id of new Set(tours[i].stops)) if (id !== 'plaza-de-armas') count.set(id, (count.get(id) ?? 0) + 1)
+    })
+    // Ninguna parada (fuera de la Plaza) sale en más de las tres cuartas partes de los paseos.
+    for (const [id, n] of count) expect(n, id).toBeLessThanOrEqual(Math.floor(CASES.length * 0.75))
+    // Los mismos lugares dan el mismo paseo; otra semilla ("Hacer otro paseo") puede dar otro.
+    expect(planStops(quizCtx, ['plazuela-el-recreo'])).toEqual(planStops(quizCtx, ['plazuela-el-recreo']))
+    const others = [1, 2, 3, 4, 5].map((seed) => planStops(quizCtx, [], seed).join())
+    expect(new Set(others).size).toBeGreaterThan(1)
   })
 })
 

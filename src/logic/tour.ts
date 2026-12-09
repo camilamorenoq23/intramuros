@@ -12,11 +12,11 @@ import type { Question, QuizContext } from './questions/types.ts'
 // Sin código visual: arma el paseo a pie, sus frases y sus mini preguntas a partir de los datos.
 //
 // Cómo se arma, en 4 pasos:
-// 1. PUNTO DE PARTIDA: de los lugares que la persona conoce, el más lejano a la Plaza de Armas
-//    (así el paseo va hacia el centro, donde hay más lugares). Si no conoce ninguno, la Plaza.
-// 2. PARADAS: los otros lugares que conoce, del más cercano al más lejano. Si son menos de 6,
-//    se agregan lugares con foto, uno por uno: cada vez, el que MENOS alarga el paseo
-//    ("inserción más barata"), sin paradas pegadas (cada tramo de al menos 1 cuadra).
+// 1. SALIDA Y LLEGADA: sale del lugar conocido más lejano a la Plaza de Armas y termina SIEMPRE en
+//    la Plaza (Paso B). Si no conoce ninguno, sale de la Plaza y vuelve a ella.
+// 2. PARADAS: los otros lugares que conoce y, hasta completar 6, lugares famosos: cada vez el que
+//    menos alarga el paseo ("inserción más barata"), con ventaja para los más conocidos y sin
+//    paradas pegadas (cada tramo nuevo de al menos 1 cuadra).
 // 3. TRAMOS: entre parada y parada, el camino a pie más corto por el grafo de esquinas
 //    (walkSearch, el mismo de "Cómo llegar"); si el lugar tiene varias puertas, llega a la más
 //    cercana. Cada tramo se parte por calle: dónde doblas y hacia qué lado del óvalo sigues.
@@ -45,6 +45,24 @@ export const TOUR_SIZE = { min: 5, target: 6, max: 7 }
 export const QUESTION_EVERY = 2
 /** Un tramo nuevo tiene al menos esta distancia (en cuadras, con las vueltas). */
 const MIN_LEG = 1
+/** Una parada nueva queda al menos a esta distancia de todas las demás (en cuadras, con las vueltas). */
+const MIN_GAP = 1.5
+/** El paseo no pasa de este largo (en cuadras, con las vueltas): unos 15 a 20 minutos a pie. */
+const MAX_BLOCKS = 12
+/** Hasta cuántas cuadras de "suerte" puede sumar o restar el azar fijo al elegir una parada nueva. */
+const LUCK_BLOCKS = 1.5
+
+/** Si sales a menos de esto de la Plaza (en cuadras), el sector del paseo lo elige la semilla. */
+const NEAR_PLAZA = 3
+/** Cuánto cuesta (en cuadras) una parada en el lado opuesto al sector del paseo. */
+const SECTOR_BLOCKS = 4
+
+/** Semilla del paseo, a partir de los lugares que conoces (los mismos lugares dan el mismo paseo). */
+export function tourSeed(known: string[]): number {
+  let h = 7
+  for (const ch of [...known].sort().join('|')) h = (h * 31 + ch.charCodeAt(0)) % 1_000_003
+  return h
+}
 
 /** Dónde estás parada: en una puerta del lugar o, si no se sabe por dónde se entra, en una esquina. */
 interface Spot { placeId: string; door: Door | null; corner: string | null }
@@ -196,8 +214,28 @@ function placesBySide(ctx: QuizContext): Map<string, string[]> {
 
 // ── 1 y 2: las paradas ──────────────────────────────────────────────
 
-/** Las paradas del paseo, en orden (la primera es el punto de partida). */
-export function planStops(ctx: QuizContext, known: string[]): string[] {
+/**
+ * Los lugares más conocidos, en orden: primero los 12 de "¿Qué lugares conoces?" y después las
+ * iglesias y casonas con foto. Como paradas nuevas se prefieren los primeros de la lista.
+ */
+export function famousPlaces(ctx: QuizContext): string[] {
+  const withPhoto = (id: string) => !!placePhoto(id, ctx.data.landmarks.find((l) => l.id === id))
+  const heritage = ctx.data.landmarks.filter((l) => (l.category === 'church' || l.category === 'casona') && withPhoto(l.id)).map((l) => l.id)
+  const rest = ctx.data.landmarks.filter((l) => withPhoto(l.id) && !isCommercial(ctx, l.id)).map((l) => l.id)
+  return [...new Set([...TOUR_GRID, ...heritage, ...rest])]
+}
+
+/** Cuánto "cuesta" (en cuadras) elegir un lugar menos conocido: un lugar del puesto 10 vale 2 cuadras más que el primero. */
+const FAME_STEP = 0.15
+
+/**
+ * Las paradas del paseo, en orden. Empieza en el lugar conocido más lejano a la Plaza de Armas y
+ * TERMINA SIEMPRE en la Plaza (si no conoces ninguno, sale de la Plaza y vuelve a ella). Pasa por los
+ * otros lugares que conoces y completa con lugares famosos, eligiendo cada vez el que menos alarga
+ * el paseo, con ventaja para los más conocidos. Como el paseo sale de tu lugar y va hacia la Plaza,
+ * las paradas cambian según dónde empiezas.
+ */
+export function planStops(ctx: QuizContext, known: string[], seed = tourSeed(known)): string[] {
   const valid = known.filter((id, i) => known.indexOf(id) === i && stopCorners(ctx, id).length > 0)
   const memo = new Map<string, number>()
   const cost = (a: string, b: string): number => {
@@ -205,33 +243,57 @@ export function planStops(ctx: QuizContext, known: string[]): string[] {
     if (!memo.has(key)) memo.set(key, a === b ? 0 : search(ctx, b, placeStarts(ctx, a))?.cost ?? Infinity)
     return memo.get(key)!
   }
-  // 1. Punto de partida: el lugar conocido más lejano a la Plaza de Armas (o la Plaza).
+  // 1. Punto de partida (el conocido más lejano a la Plaza) y llegada (la Plaza).
   const start = valid.length ? [...valid].sort((a, b) => cost(PLAZA_ID, b) - cost(PLAZA_ID, a))[0] : PLAZA_ID
-  // 2. Los demás conocidos, del más cercano al último agregado (vecino más cercano).
-  const stops = [start]
-  const rest = valid.filter((id) => id !== start)
-  while (rest.length && stops.length < TOUR_SIZE.max) {
-    rest.sort((a, b) => cost(stops.at(-1)!, a) - cost(stops.at(-1)!, b))
-    stops.push(rest.shift()!)
-  }
-  // Relleno: lugares con foto, cada vez el que menos alarga el paseo (sin paradas pegadas).
-  const candidates = ctx.data.landmarks.filter((l) => placePhoto(l.id, l) && !stops.includes(l.id)).map((l) => l.id)
-  while (stops.length < TOUR_SIZE.target) {
-    let best: { id: string; at: number; extra: number } | null = null
-    for (const id of candidates) {
-      if (stops.includes(id)) continue
-      for (let at = 1; at <= stops.length; at++) {
-        const prev = stops[at - 1]
-        const next = stops[at]
-        const toIt = cost(prev, id)
-        const fromIt = next ? cost(id, next) : 0
-        if (toIt < MIN_LEG || (next && fromIt < MIN_LEG)) continue
-        const extra = toIt + fromIt - (next ? cost(prev, next) : 0)
-        if (!best || extra < best.extra - 1e-9) best = { id, at, extra }
-      }
+  const stops = [start, PLAZA_ID]
+  /** Mete `id` donde menos alarga el paseo (entre la salida y la Plaza). */
+  const bestInsertion = (id: string, minLeg: number) => {
+    let best: { at: number; extra: number } | null = null
+    for (let at = 1; at < stops.length; at++) {
+      const [prev, next] = [stops[at - 1], stops[at]]
+      const [toIt, fromIt] = [cost(prev, id), cost(id, next)]
+      if (toIt < minLeg || fromIt < minLeg) continue
+      const extra = toIt + fromIt - cost(prev, next)
+      if (!best || extra < best.extra - 1e-9) best = { at, extra }
     }
-    if (!best) break
-    stops.splice(best.at, 0, best.id)
+    return best
+  }
+  // 2. Los otros lugares que conoces, del más lejano al más cercano a la Plaza, cada uno donde menos alarga.
+  const rest = valid.filter((id) => id !== start && id !== PLAZA_ID).sort((a, b) => cost(PLAZA_ID, b) - cost(PLAZA_ID, a))
+  for (const id of rest.slice(0, TOUR_SIZE.max - 2)) {
+    const at = bestInsertion(id, 0)
+    if (at) stops.splice(at.at, 0, id)
+  }
+  // 3. Relleno con lugares famosos: el que menos alarga, con ventaja para los más conocidos.
+  const famous = famousPlaces(ctx)
+  // Un poco de azar FIJO (sale de la semilla): dos personas con lugares distintos reciben paradas
+  // distintas, y "Hacer otro paseo" (otra semilla) da otro paseo.
+  const rng = createRng(seed)
+  const luck = new Map(famous.map((id) => [id, rng.next() * LUCK_BLOCKS]))
+  // Cada paseo recorre un SECTOR del centro: el de tu lugar de partida (visto desde la Plaza) o, si
+  // empiezas en la Plaza o muy cerca, uno que elige la semilla. Lo que queda lejos de ese sector cuesta más.
+  const plaza = placePt(ctx, PLAZA_ID)
+  const angleOf = (id: string) => {
+    const p = placePt(ctx, id)
+    return Math.atan2(p.y - plaza.y, p.x - plaza.x)
+  }
+  const sector = cost(start, PLAZA_ID) >= NEAR_PLAZA ? angleOf(start) : rng.next() * 2 * Math.PI
+  const length = () => stops.slice(1).reduce((sum, id, i) => sum + cost(stops[i], id), 0)
+  while (stops.length < TOUR_SIZE.target) {
+    let pick: { id: string; at: number; score: number } | null = null
+    famous.forEach((id, rank) => {
+      if (stops.includes(id)) return
+      // Separada de TODAS las paradas (no solo de las vecinas): así el paseo se reparte por el centro.
+      if (stops.some((other) => Math.min(cost(other, id), cost(id, other)) < MIN_GAP)) return
+      const at = bestInsertion(id, MIN_LEG)
+      if (!at || length() + at.extra > MAX_BLOCKS) return
+      const offSector = (1 - Math.cos(angleOf(id) - sector)) / 2 // 0 en el sector, 1 en el lado opuesto
+      const score = at.extra + FAME_STEP * rank + luck.get(id)! + SECTOR_BLOCKS * offSector
+      if (!pick || score < pick.score - 1e-9) pick = { id, at: at.at, score }
+    })
+    if (!pick) break
+    const chosen: { id: string; at: number } = pick
+    stops.splice(chosen.at, 0, chosen.id)
   }
   return stops
 }
@@ -239,10 +301,12 @@ export function planStops(ctx: QuizContext, known: string[]): string[] {
 // ── 3 y 4: los tramos y sus frases ──────────────────────────────────
 
 /** Los movimientos de un tramo: la media cuadra desde la puerta (si sales de una) y cada paso. */
-function movesOf(ctx: QuizContext, spot: Spot, steps: WalkStep[]): Move[] {
+function movesOf(ctx: QuizContext, spot: Spot, steps: WalkStep[], endCorner: string): Move[] {
   const moves: Move[] = []
-  if (spot.door && steps.length) {
-    const first = steps[0].from
+  // Desde una puerta: la media cuadra hasta la esquina (aunque ahí mismo termine el tramo, como de
+  // la Catedral a la Plaza de Armas, que está cruzando la calle).
+  if (spot.door && (steps.length || spot.door.side.corners.includes(endCorner))) {
+    const first = steps[0]?.from ?? endCorner
     const other = spot.door.side.corners.find((c) => c !== first)!
     moves.push({
       from: mid(cornerPt(ctx, first), cornerPt(ctx, other)), to: cornerPt(ctx, first),
@@ -260,8 +324,9 @@ function movesOf(ctx: QuizContext, spot: Spot, steps: WalkStep[]): Move[] {
 }
 
 /** Arma un tramo: de qué lado te quedan los lugares, dónde doblas, el dato de tránsito y las frases. */
-function buildLeg(ctx: QuizContext, from: Spot, to: string, steps: WalkStep[], door: Door | null, priority: (id: string) => number, sides: Map<string, string[]>, used: Set<string>): TourLeg {
-  const moves = movesOf(ctx, from, steps)
+function buildLeg(ctx: QuizContext, from: Spot, to: string, found: { steps: WalkStep[]; door: Door | null; endCorner: string }, priority: (id: string) => number, sides: Map<string, string[]>, used: Set<string>): TourLeg {
+  const { steps, door } = found
+  const moves = movesOf(ctx, from, steps, found.endCorner)
   const runs: TourRun[] = []
   for (const m of moves) {
     const toward = towardOf(ctx, m.streetId, m.dirFrom, m.dirTo)
@@ -386,7 +451,7 @@ export function buildTour(ctx: QuizContext, known: string[]): Tour {
     const found = search(ctx, to, spotStarts(spot))
     if (!found) break
     // Si la salida fue por la otra esquina de la puerta, el primer paso ya está en "steps".
-    legs.push(buildLeg(ctx, spot, to, found.steps, found.door, priority, sides, used))
+    legs.push(buildLeg(ctx, spot, to, found, priority, sides, used))
     spot = found.door ? { placeId: to, door: found.door, corner: null } : { placeId: to, door: null, corner: found.endCorner }
   }
   const questionAfter = legs.map((_, i) => i + 1).filter((n) => n % QUESTION_EVERY === 0 && n < legs.length)

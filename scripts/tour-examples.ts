@@ -6,17 +6,18 @@ import { writeFileSync } from 'node:fs'
 import { quizCtx } from '../src/logic/appModel.ts'
 import { answerText, correctAnswer } from '../src/logic/questions/answers.ts'
 import { TYPE_LABELS } from '../src/logic/questions/types.ts'
-import { buildTour, tourQuestion, TOUR_GRID } from '../src/logic/tour.ts'
+import { blocksPhrase, buildTour, tourQuestion, TOUR_GRID } from '../src/logic/tour.ts'
 
 const name = (id: string) => quizCtx.data.landmarks.find((l) => l.id === id)?.name ?? id
 const CASES: { title: string; known: string[]; note?: string }[] = [
   {
     title: 'Alguien que conoce la Catedral y el Mercado Central',
     known: ['catedral-de-trujillo', 'mercado-central'],
-    note: 'OJO: el Mercado Central todavía no tiene foto libre, así que hoy no sale en "¿Qué lugares conoces?" (ver el plan: "Buscar otro lugar").',
+    note: 'El Mercado Central todavía no tiene foto, así que no sale en "¿Qué lugares conoces?" hasta que Camila tome la suya (es la primera de referencia/fotos-por-tomar.md). El cálculo igual acepta cualquier lugar.',
   },
   { title: 'Alguien que conoce El Recreo', known: ['plazuela-el-recreo'] },
   { title: 'Alguien que no conoce nada ("No conozco ninguno")', known: [] },
+  { title: 'Alguien que conoce la Casa de la Emancipación y la Iglesia San Agustín', known: ['casa-de-la-emancipacion', 'iglesia-san-agustin'] },
 ]
 
 const sections = CASES.map(({ title, known, note }) => {
@@ -24,7 +25,7 @@ const sections = CASES.map(({ title, known, note }) => {
   const legs = tour.legs.map((leg, i) => {
     const n = i + 1
     const lines = [
-      `### Tramo ${n}: ${name(leg.from)} → ${name(leg.to)} (${leg.blocks} ${leg.blocks === 1 ? 'cuadra' : 'cuadras'})`,
+      `### Tramo ${n}: ${name(leg.from)} → ${name(leg.to)} (${blocksPhrase(leg.blocks)})`,
       '',
       ...leg.sentences.map((s) => `- [ ] ${s}`),
       '',
@@ -49,7 +50,7 @@ ${legs.join('\n\n')}
 `
 })
 
-const md = `# Recorrido guiado: 3 paseos de ejemplo (Fase 6, Paso A)
+const md = `# Recorrido guiado: 4 paseos de ejemplo (Fase 6, Paso B)
 
 Generado por \`node scripts/tour-examples.ts\` con el cálculo real (src/logic/tour.ts). Privado.
 
@@ -61,6 +62,10 @@ El Recreo"), y marca la casilla si el lugar queda de ese lado. Si alguna está m
 Una prueba automática ya compara cada izquierda/derecha con la regla del orden de las calles
 (al caminar hacia Larco, el lado de Moche queda a la izquierda; hacia Mansiche, el de Larco), pero
 la última palabra la tiene la calle.
+
+**Forma del paseo (Paso B).** Sale del lugar que conoces más lejano a la Plaza de Armas y termina siempre en
+la Plaza; pasa por los otros lugares que conoces y completa con lugares famosos del mismo sector del centro.
+Llega por la puerta principal (confirmada, de OSM o propuesta: ver referencia/puertas-por-confirmar.md).
 
 Los 12 lugares de "¿Qué lugares conoces?": ${TOUR_GRID.map(name).join(', ')}.
 
