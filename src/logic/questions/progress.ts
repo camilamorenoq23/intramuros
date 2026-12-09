@@ -6,9 +6,10 @@ import type { Answer, Difficulty, Question, QuestionType } from './types.ts'
 // Registro de intentos: cada respuesta se guarda en el navegador de la persona
 // (localStorage), sin cuentas. El formato lleva número de versión para poder
 // migrarlo más adelante (por ejemplo, a una cuenta en la nube) sin perder nada.
-// La Fase 5 (campaña, racha, mapa de calor) se construye leyendo estos intentos.
+// La Fase 7 (campaña, racha, mapa de calor) se construye leyendo estos intentos.
+// Versión 2 (Fase 4, Paso 4): además de los intentos, qué lecciones de "Aprender" terminaste.
 
-export const PROGRESS_VERSION = 1
+export const PROGRESS_VERSION = 2
 export const PROGRESS_KEY = 'intramuros-progreso'
 
 /** Un intento: una pregunta, lo que respondió la persona y si estuvo bien. */
@@ -27,13 +28,54 @@ export interface AttemptV1 {
   ms: number
   /** Detective: cuántas pistas vio antes de responder. */
   cluesSeen?: number
-  /** De qué trataba (calles, lugares, esquinas): base del mapa de calor de la Fase 5. */
+  /** De qué trataba (calles, lugares, esquinas): base del mapa de calor de la Fase 7. */
   about: Question['about']
 }
 
 export interface ProgressDataV1 {
   version: 1
   attempts: AttemptV1[]
+}
+
+/** Una lección terminada (se guarda por el id de la lección, por ejemplo "ovalo"). */
+export interface LessonRecordV2 {
+  /** Primera vez que la terminaste (ISO 8601). */
+  firstDoneAt: string
+  /** Última vez que la terminaste. */
+  lastDoneAt: string
+  /** Mejor resultado en sus 3 preguntas. */
+  bestCorrect: number
+  total: number
+}
+
+export interface ProgressDataV2 {
+  version: 2
+  attempts: AttemptV1[]
+  lessons: Record<string, LessonRecordV2>
+}
+
+/** Convierte lo guardado con una versión vieja al formato actual (sin perder intentos). */
+export function migrateProgress(saved: unknown, fromVersion: number): ProgressDataV2 {
+  const old = (saved ?? {}) as Partial<ProgressDataV2>
+  const attempts = Array.isArray(old.attempts) ? old.attempts : []
+  // La versión 1 no tenía lecciones.
+  const lessons = fromVersion >= 2 && old.lessons && typeof old.lessons === 'object' ? old.lessons : {}
+  return { version: 2, attempts, lessons }
+}
+
+/** Anota una lección terminada: guarda la fecha y el mejor resultado. */
+export function recordLesson(lessons: Record<string, LessonRecordV2>, lessonId: string, correct: number, total: number, now = new Date()): Record<string, LessonRecordV2> {
+  const at = now.toISOString()
+  const before = lessons[lessonId]
+  return {
+    ...lessons,
+    [lessonId]: {
+      firstDoneAt: before?.firstDoneAt ?? at,
+      lastDoneAt: at,
+      bestCorrect: Math.max(before?.bestCorrect ?? 0, correct),
+      total,
+    },
+  }
 }
 
 /** Arma un intento a partir de una pregunta y una respuesta. */
@@ -60,8 +102,9 @@ export function makeAttempt(
 /** Como mucho se guardan los últimos 5000 intentos (el navegador tiene un límite de espacio). */
 const MAX_ATTEMPTS = 5000
 
-interface ProgressState extends ProgressDataV1 {
+interface ProgressState extends ProgressDataV2 {
   addAttempt: (attempt: AttemptV1) => void
+  finishLesson: (lessonId: string, correct: number, total: number) => void
   clear: () => void
 }
 
@@ -70,16 +113,18 @@ export const useProgress = create<ProgressState>()(
     (set) => ({
       version: PROGRESS_VERSION,
       attempts: [],
+      lessons: {},
       addAttempt: (attempt) => set((s) => ({ attempts: [...s.attempts, attempt].slice(-MAX_ATTEMPTS) })),
-      clear: () => set({ attempts: [] }),
+      finishLesson: (lessonId, correct, total) => set((s) => ({ lessons: recordLesson(s.lessons, lessonId, correct, total) })),
+      clear: () => set({ attempts: [], lessons: {} }),
     }),
     {
       name: PROGRESS_KEY,
       version: PROGRESS_VERSION,
       // Solo se guardan los datos (no las funciones).
-      partialize: (s): ProgressDataV1 => ({ version: 1, attempts: s.attempts }),
-      // Si algún día cambia el formato, aquí se convierte lo viejo al nuevo.
-      migrate: (saved) => saved as ProgressDataV1,
+      partialize: (s): ProgressDataV2 => ({ version: 2, attempts: s.attempts, lessons: s.lessons }),
+      // Cuando cambia el formato, aquí se convierte lo viejo al nuevo (de la versión 1 a la 2).
+      migrate: (saved, fromVersion) => migrateProgress(saved, fromVersion),
     },
   ),
 )

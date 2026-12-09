@@ -45,9 +45,11 @@ interface QuizMapProps {
   accesses?: boolean
   /** ¿Se ven los puntos de referencia? (En Practicar difícil, no; en las lecciones, siempre.) */
   references?: boolean
+  /** ¿Las flechas se animan, como autos que avanzan? (Solo en la lección de los sentidos.) */
+  traffic?: boolean
 }
 
-function QuizMap({ model, perspective, names, places, onlyNames, selection, highlights, missedAt, focusEntries, accept, onTap, accesses = false, references = true }: QuizMapProps) {
+function QuizMap({ model, perspective, names, places, onlyNames, selection, highlights, missedAt, focusEntries, accept, onTap, accesses = false, references = true, traffic = false }: QuizMapProps) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<MapCanvasApi>(null)
   const [view, setView] = useState<MapView | null>(null)
@@ -102,7 +104,7 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
       {view && limits && (
         <MapCanvas
           model={model} streets={data.streets} view={view} limits={limits}
-          layers={{ names, arrows: true, places, buildings: true, context: true, references, traffic: false }}
+          layers={{ names, arrows: true, places, buildings: true, context: true, references, traffic }}
           ghost={false} revealed={NONE} onlyNames={only} highlights={highlights} portalFocus={focus} accesses={accesses}
           selection={selection} reserved={reserved} free={free} apiRef={canvas}
           pickTap={pickTap}

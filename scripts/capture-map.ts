@@ -5,6 +5,9 @@
 //   [estados] (opcional): lista separada por comas, por ejemplo "lugar/plaza-vea,fantasma".
 //   Un estado que empieza con # es una dirección completa (otra pantalla), por ejemplo
 //   "#practicar/escalera/medio/11".
+//   Un estado puede llevar nombre ("nombre=estado") y pasos separados por ">": cada paso
+//   aprieta el primer botón cuyo texto lo contiene (o cuyo aria-label es igual), "@opcion" elige la primera opción y "@mapa" toca el centro del mapa. Ejemplo:
+//   "leccion-4-fin=#aprender/4>Siguiente: 3>Verdadero>Comprobar>Siguiente".
 //   por defecto: http://localhost:5173 y referencia/maqueta
 //
 // Controla Edge con su "protocolo de depuración" (el mismo que usan las
@@ -31,7 +34,10 @@ const VIEWS: [string, string][] = [
   ['perspectiva-av-el-ejercito', 'perspectiva/av-el-ejercito'],
 ]
 // Si se pasan estados por la línea de comandos, se capturan esos en lugar de la lista.
-const custom = process.argv[4]?.split(',').map((state): [string, string] => [state.replace(/^#/, '').replaceAll('/', '-'), state])
+const custom = process.argv[4]?.split(',').map((spec): [string, string] => {
+  const [name, state] = spec.includes('=') ? spec.split('=') : [spec.split('>')[0].replace(/^#/, '').replaceAll('/', '-'), spec]
+  return [name, state]
+})
 const SHOTS = custom ?? VIEWS
 const SIZES = [
   { width: 390, height: 844, mobile: true },
@@ -85,8 +91,27 @@ try {
       await send('Page.navigate', { url: 'about:blank' })
       // Borra lo guardado (perspectiva y capas) para que cada vista empiece igual.
       await send('Storage.clearDataForOrigin', { origin: new URL(BASE).origin, storageTypes: 'local_storage' })
-      await send('Page.navigate', { url: state.startsWith('#') ? `${BASE}/${state}` : `${BASE}/#explorar/${state}` })
+      const [address, ...steps] = state.split('>')
+      await send('Page.navigate', { url: address.startsWith('#') ? `${BASE}/${address}` : `${BASE}/#explorar/${address}` })
       await wait(2500) // tiempo para que cargue, dibuje y termine las animaciones
+      for (const step of steps) {
+        if (step === '@opcion') {
+          // Elige la primera opción de la pregunta.
+          await send('Runtime.evaluate', { expression: `document.querySelector('[role="radio"]:not([disabled])')?.click()` })
+        } else if (step === '@mapa') {
+          // Toca el centro del mapa (como un dedo: apretar y soltar).
+          const r = await send('Runtime.evaluate', { expression: `(() => { const b = document.querySelector('section[aria-label="Mapa"]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] })()`, returnByValue: true })
+          const [x, y] = (r.result as { value: [number, number] }).value
+          for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 })
+        } else {
+          const r = await send('Runtime.evaluate', {
+            expression: `(() => { const b = [...document.querySelectorAll('button')].find((x) => !x.disabled && (x.textContent.includes(${JSON.stringify(step)}) || x.getAttribute('aria-label') === ${JSON.stringify(step)})); if (b) b.click(); return !!b })()`,
+            returnByValue: true,
+          })
+          if (!(r.result as { value: boolean }).value) console.log(`⚠️ ${name}: no encontré el botón "${step}"`)
+        }
+        await wait(900)
+      }
       const shot = await send('Page.captureScreenshot', { format: 'png' })
       const file = join(OUT, `${name}-${size.width}.png`)
       writeFileSync(file, Buffer.from(String(shot.data), 'base64'))

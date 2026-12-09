@@ -1,0 +1,231 @@
+import { describe, expect, it } from 'vitest'
+import * as data from '../data/index.ts'
+import { buildCityMap } from './cityMap.ts'
+import { boldParts, generateMatching, LESSON6_PLACES, LESSONS, lessonQuestions } from './lessons.ts'
+import { entryOrientation } from './perspective.ts'
+import { DIRECTION_SIDE, SIDE_NAME } from './questions/facts.ts'
+import { migrateProgress, PROGRESS_VERSION, recordLesson } from './questions/progress.ts'
+import { createRng } from './questions/random.ts'
+import type { QuizContext } from './questions/types.ts'
+
+// Pruebas de "Aprender" (Fase 4, Paso 4).
+// Lo más importante: los textos de las lecciones dicen lo mismo que los datos del mapa
+// (orden de las calles, sentidos, portadas). Si algún día cambian los datos, estas
+// pruebas avisan que hay que corregir el texto.
+
+const model = buildCityMap({ ...data, areas: data.mapAreas, buildings: data.landmarkBuildings, references: data.referencePoints })
+const ctx: QuizContext = { data, model }
+const lesson = (id: string) => LESSONS.find((l) => l.id === id)!
+const plain = (id: string) => lesson(id).paragraphs.join(' ').replaceAll('**', '')
+const axis = (a: 'horizontal' | 'vertical') => data.streets.filter((s) => s.axis === a).sort((x, y) => x.order - y.order)
+const nameOf = (id: string) => data.streets.find((s) => s.id === id)!.name
+
+describe('Las lecciones', () => {
+  it('son 7, numeradas del 1 al 7, cada una con texto, mapa y 3 preguntas', () => {
+    expect(LESSONS.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(7)
+    for (const l of LESSONS) {
+      expect(l.paragraphs.length).toBeGreaterThanOrEqual(2)
+      expect(l.questions).toHaveLength(3)
+    }
+  })
+
+  it('no usan arriba, abajo, izquierda ni derecha (en la app pública se habla de los lados del óvalo)', () => {
+    for (const l of LESSONS) {
+      const text = [l.title, l.summary, ...l.paragraphs].join(' ').toLowerCase()
+      expect(text, l.id).not.toMatch(/\b(arriba|abajo|izquierda|derecha)\b/)
+    }
+  })
+
+  it('las negritas están bien cerradas (cada ** tiene su pareja)', () => {
+    for (const l of LESSONS) for (const p of l.paragraphs) expect(p.split('**').length % 2, p).toBe(1)
+    expect(boldParts('La **Av. España** es')).toEqual([
+      { text: 'La ', bold: false }, { text: 'Av. España', bold: true }, { text: ' es', bold: false },
+    ])
+  })
+
+  it('lo que resalta cada mapa existe en los datos', () => {
+    const exists = {
+      street: (id: string) => data.streets.some((s) => s.id === id),
+      landmark: (id: string) => data.landmarks.some((s) => s.id === id),
+      corner: (id: string) => data.intersections.some((s) => s.id === id),
+      reference: (id: string) => data.referencePoints.some((s) => s.id === id),
+    } as Record<string, (id: string) => boolean>
+    for (const l of LESSONS) {
+      for (const h of l.map.highlights) expect(exists[h.kind]?.(h.id), `${l.id}: ${h.kind} ${h.id}`).toBe(true)
+      for (const id of l.map.onlyNames ?? []) expect(exists.street(id), `${l.id}: ${id}`).toBe(true)
+      expect(data.entries.some((e) => l.map.perspective === `entry:${e.id}`), l.id).toBe(true)
+    }
+  })
+})
+
+describe('Lo que enseñan, comparado con los datos', () => {
+  it('Lección 1: la Av. España es de doble sentido, hay 8 portadas y el Baluarte Herrera es un resto de la muralla', () => {
+    const text = plain('ovalo')
+    expect(data.segments.filter((s) => s.streetId === 'av-espana').every((s) => s.flow === 'twoway')).toBe(true)
+    expect(text).toContain('doble sentido')
+    expect(data.entries).toHaveLength(8)
+    expect(text).toContain('8 avenidas')
+    expect(text).toContain('entre 1687 y 1690')
+    const herrera = data.referencePoints.find((r) => r.id === 'baluarte-herrera')!
+    expect(herrera.kind).toBe('bastion')
+    expect(text).toContain('Baluarte Herrera')
+    // Portadas (siguen adentro como una calle) y accesos (no son portadas): ninguno se repite.
+    expect(data.entries.every((e) => e.continuationOf)).toBe(true)
+    expect(data.accesses.length).toBeGreaterThan(0)
+    expect(data.accesses.some((a) => data.entries.some((e) => e.name === a.name))).toBe(false)
+  })
+
+  it('Lección 2: las 8 horizontales en orden y la frase con sus iniciales', () => {
+    const streets = axis('horizontal')
+    expect(streets).toHaveLength(8)
+    const text = plain('horizontales')
+    // Las calles aparecen en el texto en el mismo orden que en los datos.
+    const positions = streets.map((s) => text.indexOf(s.name))
+    expect(positions.every((p) => p >= 0)).toBe(true)
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
+    expect(SIDE_NAME.top).toBe('Larco') // las horizontales se ordenan desde el lado de Larco
+    const words = 'Andrea Baila Diego Observa Gaby Juega Carlos Escucha'.split(' ')
+    expect(words.map((w) => w[0])).toEqual(streets.map((s) => s.name[0]))
+  })
+
+  it('Lección 3: las 7 verticales en orden, la frase y el Pizarro al medio', () => {
+    const streets = axis('vertical')
+    expect(streets).toHaveLength(7)
+    const text = plain('verticales')
+    const positions = streets.map((s) => text.indexOf(s.name))
+    expect(positions.every((p) => p >= 0)).toBe(true)
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
+    expect(SIDE_NAME.left).toBe('Moche') // las verticales se ordenan desde el lado de Moche
+    const words = 'Gloria Ama Buñuelos Pan Integral Sin Zanahoria'.split(' ')
+    expect(words.map((w) => w[0])).toEqual(streets.map((s) => s.name[0]))
+    expect(streets[3].id).toBe('pizarro')
+  })
+
+  it('Lección 4: los nombres van hacia Moche y los verbos hacia Mansiche; en las verticales, 1.ª, 3.ª, 5.ª y 7.ª hacia Larco', () => {
+    const side = (id: string) => {
+      const s = data.streets.find((x) => x.id === id)!
+      // El Pizarro cambia (para autos va hacia El Recreo y después es peatonal): se mira su parte con autos.
+      if (s.direction === 'mixed') {
+        const car = data.segments.filter((g) => g.streetId === id && g.flow === 'oneway')
+        const ys = car.map((g) => [g.from, g.to].map((c) => data.intersections.find((i) => i.id === c)!.y))
+        return ys.every(([a, b]) => b > a) ? 'bottom' : 'top'
+      }
+      return DIRECTION_SIDE[s.direction as keyof typeof DIRECTION_SIDE]
+    }
+    const h = axis('horizontal').map((s) => side(s.id))
+    expect(h).toEqual(['left', 'right', 'left', 'right', 'left', 'right', 'left', 'right'])
+    expect(SIDE_NAME.left).toBe('Moche')
+    expect(SIDE_NAME.right).toBe('Mansiche')
+    const v = axis('vertical').map((s) => side(s.id))
+    expect(v).toEqual(['top', 'bottom', 'top', 'bottom', 'top', 'bottom', 'top'])
+    expect(SIDE_NAME.top).toBe('Larco')
+    expect(SIDE_NAME.bottom).toBe('El Recreo')
+  })
+
+  it('Lección 5: las excepciones son las que dice el texto (y no hay otras)', () => {
+    const inner = data.segments.filter((s) => s.streetId !== 'av-espana' && s.flow !== 'oneway')
+    const twoway = inner.filter((s) => s.flow === 'twoway')
+    const pedestrian = inner.filter((s) => s.flow === 'pedestrian')
+    // Doble sentido: solo la última cuadra de Gamarra y de Junín, entre Zepita y la Av. España.
+    expect(twoway.map((s) => s.streetId).sort()).toEqual(['gamarra', 'junin'])
+    for (const s of twoway) {
+      const streets = [s.from, s.to].flatMap((c) => data.intersections.find((i) => i.id === c)!.streets)
+      expect(streets).toContain('zepita')
+      expect(streets).toContain('av-espana')
+    }
+    // Peatonal: solo el Pizarro, desde Orbegoso hasta la Av. España.
+    expect(new Set(pedestrian.map((s) => s.streetId))).toEqual(new Set(['pizarro']))
+    const corners = new Set(pedestrian.flatMap((s) => [s.from, s.to]))
+    const crossed = [...corners].flatMap((c) => data.intersections.find((i) => i.id === c)!.streets).filter((x) => x !== 'pizarro')
+    expect(new Set(crossed)).toEqual(new Set(['orbegoso', 'gamarra', 'junin', 'colon', 'estete', 'av-espana']))
+    const walk = data.landmarks.find((l) => l.id === 'paseo-peatonal-pizarro')!
+    expect(walk.streets).toEqual(['pizarro', 'orbegoso', 'gamarra', 'junin', 'colon', 'estete'])
+  })
+
+  it('Lección 6: la Plaza de Armas y los 4 lugares de las manzanas que la rodean', () => {
+    const plaza = data.landmarks.find((l) => l.id === 'plaza-de-armas')!
+    expect([...plaza.streets].sort()).toEqual(['d-de-almagro', 'independencia', 'orbegoso', 'pizarro'])
+    // "La Catedral, cruzando Orbegoso": comparte 3 calles con la plaza y la que falta es la de enfrente.
+    const across: Record<string, string> = { 'catedral-de-trujillo': 'orbegoso', municipalidad: 'pizarro', 'casa-de-gobierno': 'd-de-almagro', 'hotel-costa-del-sol': 'independencia' }
+    for (const [id, street] of Object.entries(across)) {
+      const l = data.landmarks.find((x) => x.id === id)!
+      const shared = l.streets.filter((s) => plaza.streets.includes(s))
+      expect(shared, id).toHaveLength(3)
+      expect(shared, id).toContain(street)
+      // La calle que se cruza es la que queda entre los dos: la plaza tiene la calle opuesta y el lugar no.
+      const opposite = plaza.streets.find((s) => !l.streets.includes(s))!
+      expect(data.streets.find((s) => s.id === opposite)!.axis, id).toBe(data.streets.find((s) => s.id === street)!.axis)
+    }
+    for (const id of [...LESSON6_PLACES, 'casa-urquiaga', 'palacio-iturregui']) expect(data.landmarks.some((l) => l.id === id), id).toBe(true)
+    const text = plain('plaza')
+    for (const name of ['Catedral', 'Municipalidad', 'Casa de Gobierno', 'Hotel Costa del Sol', 'Casa Urquiaga', 'Palacio Iturregui']) expect(text).toContain(name)
+  })
+
+  it('Lección 7: a qué calle lleva cada portada y por cuáles se entra en auto', () => {
+    const text = plain('portadas')
+    for (const e of data.entries) {
+      // Cada portada aparece junto a su calle: "Av. Larco al Pizarro" o "Junín (Av. Vera Enríquez)".
+      const street = nameOf(e.continuationOf!)
+      expect(text.includes(`${e.name} al ${street}`) || text.includes(`${e.name} a ${street}`) || text.includes(`${street} (${e.name})`), e.id).toBe(true)
+    }
+    const drive = Object.fromEntries(data.entries.map((e) => [e.id, entryOrientation(e.id, data, model)!]))
+    // De frente: El Ejército y Perú. Solo un tramo: Larco (hasta Orbegoso) y Vera Enríquez (hasta Zepita).
+    expect(data.entries.filter((e) => drive[e.id].canDrive === 'yes').map((e) => e.id).sort()).toEqual(['av-el-ejercito', 'av-peru'])
+    expect(data.entries.filter((e) => drive[e.id].canDrive === 'partial').map((e) => e.id).sort()).toEqual(['av-larco', 'av-vera-enriquez'])
+    expect(drive['av-larco'].driveUntil).toBe('Orbegoso')
+    expect(drive['av-larco'].stopReason).toBe('pedestrian')
+    expect(drive['av-vera-enriquez'].driveUntil).toBe('Zepita')
+    expect(text).toContain('solo hasta Orbegoso')
+    expect(text).toContain('solo hasta Zepita')
+    expect(text).toContain('En auto puedes entrar por 4')
+  })
+})
+
+describe('Las preguntas de cada lección (filtro por tema)', () => {
+  const SEEDS = Array.from({ length: 15 }, (_, i) => i + 1)
+
+  it('cada lección arma sus 3 preguntas, distintas, con muchas semillas', () => {
+    for (const l of LESSONS) {
+      for (const seed of SEEDS) {
+        const qs = lessonQuestions(ctx, l, seed)
+        expect(qs, `${l.id} semilla ${seed}`).toHaveLength(3)
+        expect(new Set(qs.map((q) => q.id)).size).toBe(3)
+        qs.forEach((q, i) => {
+          expect(q.type).toBe(l.questions[i].type)
+          expect(q.difficulty).toBe(l.questions[i].difficulty)
+          if (l.questions[i].accept) expect(l.questions[i].accept!(q, ctx), q.id).toBe(true)
+        })
+      }
+    }
+  })
+
+  it('las preguntas tratan del tema: ejemplos concretos', () => {
+    const rng = createRng(3)
+    const vertical = new Set(axis('vertical').map((s) => s.id))
+    for (let i = 0; i < 20; i++) {
+      const q = generateMatching(ctx, rng, lesson('verticales').questions[0])!
+      expect(q.body.mode === 'order' && q.body.answer.every((id) => vertical.has(id))).toBe(true)
+      const r = generateMatching(ctx, rng, lesson('ovalo').questions[0])!
+      expect(r.params.fact).toBe('espana-sentido')
+      const f = generateMatching(ctx, rng, lesson('excepciones').questions[0])!
+      expect(f.body.mode === 'choice' && ['doble', 'peatonal'].includes(f.body.answer)).toBe(true)
+    }
+  })
+})
+
+describe('Progreso de las lecciones (versión 2)', () => {
+  it('lo guardado con la versión 1 se convierte sin perder los intentos', () => {
+    expect(PROGRESS_VERSION).toBe(2)
+    const attempts = [{ questionId: 'x' }]
+    expect(migrateProgress({ version: 1, attempts }, 1)).toEqual({ version: 2, attempts, lessons: {} })
+    expect(migrateProgress(undefined, 0)).toEqual({ version: 2, attempts: [], lessons: {} })
+  })
+
+  it('anota la primera y la última vez, y se queda con el mejor resultado', () => {
+    const a = recordLesson({}, 'ovalo', 2, 3, new Date('2026-12-08T10:00:00Z'))
+    const b = recordLesson(a, 'ovalo', 1, 3, new Date('2026-12-09T10:00:00Z'))
+    expect(b.ovalo).toEqual({ firstDoneAt: '2026-12-08T10:00:00.000Z', lastDoneAt: '2026-12-09T10:00:00.000Z', bestCorrect: 2, total: 3 })
+    expect(JSON.parse(JSON.stringify(b))).toEqual(b)
+  })
+})

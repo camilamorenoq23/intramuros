@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react'
 import type { MapTarget } from './logic/explore.ts'
 import type { SessionConfig, SessionLevel } from './logic/questions/engine.ts'
 import { QUESTION_TYPES, type QuestionType } from './logic/questions/types.ts'
+import { LESSONS, lessonByNumber } from './logic/lessons.ts'
 import { parsePerspective } from './logic/perspective.ts'
+import { useProgress } from './logic/questions/progress.ts'
 import ExploreScreen, { type ExploreInitial } from './screens/ExploreScreen.tsx'
 import HomeScreen from './screens/HomeScreen.tsx'
+import LearnMenuScreen from './screens/LearnMenuScreen.tsx'
+import LessonScreen from './screens/LessonScreen.tsx'
 import PracticeMenuScreen from './screens/PracticeMenuScreen.tsx'
 import QuizScreen from './screens/QuizScreen.tsx'
 import VerifyScreen from './screens/VerifyScreen.tsx'
@@ -19,11 +23,14 @@ import VerifyScreen from './screens/VerifyScreen.tsx'
 // Practicar (Fase 3): #practicar es el menú; una ronda es #practicar/<tipo>/<nivel>/<semilla>,
 // por ejemplo #practicar/mezcla/medio/1234 o #practicar/detective/dificil/7 (la semilla
 // decide qué preguntas salen: la misma semilla da la misma ronda).
+// Aprender (Fase 4, Paso 4): #aprender es la lista de lecciones; #aprender/1 a #aprender/7, cada lección.
 
 type Route =
   | { screen: 'home' }
   | { screen: 'verify' }
   | { screen: 'practice' }
+  | { screen: 'learn' }
+  | { screen: 'lesson'; number: number; key: string }
   | { screen: 'quiz'; config: SessionConfig; seed: number; key: string }
   | { screen: 'explore'; initial: ExploreInitial; key: string }
 
@@ -38,6 +45,10 @@ function readRoute(): Route {
   const hash = window.location.hash.replace(/^#\/?/, '')
   const [screen, kind, id] = hash.split('/')
   if (screen === 'verificar') return { screen: 'verify' }
+  if (screen === 'aprender') {
+    const n = Number(kind)
+    return lessonByNumber(n) ? { screen: 'lesson', number: n, key: hash } : { screen: 'learn' }
+  }
   if (screen === 'practicar') {
     const levels: SessionLevel[] = ['facil', 'medio', 'dificil', 'mezcla']
     const type = kind === 'mezcla' ? 'mezcla' : QUESTION_TYPES.find((t) => t === kind)
@@ -62,6 +73,9 @@ function readRoute(): Route {
 
 function App() {
   const [route, setRoute] = useState<Route>(readRoute)
+  // Dos selectores simples (números): así la portada solo se vuelve a dibujar si cambian.
+  const lessonsDone = useProgress((s) => LESSONS.filter((l) => s.lessons[l.id]).length)
+  const attemptCount = useProgress((s) => s.attempts.length)
 
   useEffect(() => {
     const onChange = () => setRoute(readRoute())
@@ -75,6 +89,15 @@ function App() {
 
   const newSeed = () => Math.floor(Math.random() * 1e6)
   const start = (c: SessionConfig) => go(`practicar/${c.type}/${c.level}/${newSeed()}`)
+  if (route.screen === 'learn') return <LearnMenuScreen onOpen={(n) => go(`aprender/${n}`)} onBack={() => go('')} />
+  if (route.screen === 'lesson') {
+    return (
+      <LessonScreen
+        key={route.key} lesson={lessonByNumber(route.number)!}
+        onExit={() => go('aprender')} onOpen={(n) => go(`aprender/${n}`)} onPractice={() => go('practicar')}
+      />
+    )
+  }
   if (route.screen === 'practice') return <PracticeMenuScreen onStart={start} onBack={() => go('')} />
   if (route.screen === 'quiz') {
     return (
@@ -99,9 +122,22 @@ function App() {
     }
     return <ExploreScreen key={route.key} initial={route.initial} onBack={back} />
   }
+  // Primera visita (sin lecciones ni respuestas guardadas): se recomienda empezar por Aprende.
+  const firstVisit = lessonsDone === 0 && attemptCount === 0
+  const lessonsLeft = LESSONS.length - lessonsDone
   return (
     <HomeScreen
       paths={[
+        {
+          id: 'aprende', title: 'Aprende',
+          text: firstVisit
+            ? `${LESSONS.length} lecciones cortas para empezar de cero: el óvalo, el orden de las calles, sus sentidos y sus lugares.`
+            : lessonsLeft > 0
+              ? `${LESSONS.length} lecciones cortas. Terminaste ${lessonsDone} de ${LESSONS.length}.`
+              : `Terminaste las ${LESSONS.length} lecciones. Puedes repasarlas cuando quieras.`,
+          badge: firstVisit ? 'Empieza aquí' : undefined,
+          onClick: () => go('aprender'),
+        },
         { id: 'explora', title: 'Explora', text: 'Recorre el mapa a tu ritmo: toca calles, lugares y esquinas.', onClick: () => go('explorar') },
         { id: 'practica', title: 'Practica', text: 'Rondas de 10 preguntas para ponerte a prueba.', onClick: () => go('practicar') },
       ]}

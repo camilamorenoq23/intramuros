@@ -413,7 +413,7 @@ describe('Registro de intentos (formato con versión)', () => {
     const [q] = buildSession(ctx, 7, { type: 'mezcla', level: 'facil' })
     const answer = q.body.mode === 'choice' ? q.body.options[0].id : q.body.mode === 'truefalse' ? true : q.body.mode === 'order' ? q.body.items.map((i) => i.id) : q.body.answer
     const attempt = makeAttempt(q, answer, isCorrect(q, answer), { sessionId: 'ronda-1', ms: 4321.4, now: new Date('2026-12-06T15:00:00Z') })
-    expect(PROGRESS_VERSION).toBe(1)
+    expect(PROGRESS_VERSION).toBe(2)
     expect(attempt).toMatchObject({ questionId: q.id, type: q.type, difficulty: q.difficulty, sessionId: 'ronda-1', answeredAt: '2026-12-06T15:00:00.000Z', ms: 4321, about: q.about })
     // Se puede guardar y leer como texto (así vive en el navegador).
     expect(JSON.parse(JSON.stringify(attempt))).toEqual(attempt)
