@@ -435,9 +435,12 @@ export function arrivalText(ctx: QuizContext, leg: Pick<TourLeg, 'to' | 'arrival
     : `Llegaste ${to}: queda a tu ${SIDE_WORD[leg.arrival.side]}.`
 }
 
-/** El paseo completo, desde los lugares que la persona conoce (lista vacía: "No conozco ninguno"). */
-export function buildTour(ctx: QuizContext, known: string[]): Tour {
-  const stops = planStops(ctx, known)
+/**
+ * El paseo completo, desde los lugares que la persona conoce (lista vacía: "No conozco ninguno").
+ * Con otra semilla ("Hacer otro paseo"), otras paradas nuevas.
+ */
+export function buildTour(ctx: QuizContext, known: string[], seed = tourSeed(known)): Tour {
+  const stops = planStops(ctx, known, seed)
   const knownSet = new Set(known)
   const priority = (id: string) => (knownSet.has(id) ? 0 : stops.includes(id) ? 1 : placePhoto(id, ctx.data.landmarks.find((l) => l.id === id)) ? 2 : 3)
   const sides = placesBySide(ctx)

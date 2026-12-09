@@ -119,13 +119,14 @@ export type RoundKind = QuestionType | 'mezcla'
 
 /**
  * Mejor resultado de cada juego en Practicar (Ajustes 2, Paso 6): se juntan los intentos por
- * ronda y cuentan solo las rondas completas (de `size` preguntas, fuera de las lecciones). Si
+ * ronda y cuentan solo las rondas completas (de `size` preguntas, fuera de las lecciones y del recorrido). Si
  * todas sus preguntas son de un juego, la ronda es de ese juego; si no, es una ronda mezclada.
  */
 export function bestRounds(attempts: AttemptV1[], size: number): Partial<Record<RoundKind, { correct: number; total: number }>> {
   const rounds = new Map<string, AttemptV1[]>()
   for (const a of attempts) {
-    if (a.sessionId.startsWith('leccion-')) continue
+    // Las lecciones y las mini preguntas del recorrido guiado no son rondas de Practicar.
+    if (a.sessionId.startsWith('leccion-') || a.sessionId.startsWith('recorrido-')) continue
     rounds.set(a.sessionId, [...(rounds.get(a.sessionId) ?? []), a])
   }
   const best: Partial<Record<RoundKind, { correct: number; total: number }>> = {}

@@ -11,13 +11,14 @@ import LearnMenuScreen from './screens/LearnMenuScreen.tsx'
 import LessonScreen from './screens/LessonScreen.tsx'
 import PracticeMenuScreen from './screens/PracticeMenuScreen.tsx'
 import QuizScreen from './screens/QuizScreen.tsx'
+import TourScreen from './screens/TourScreen.tsx'
 import VerifyScreen from './screens/VerifyScreen.tsx'
 
 // Galería interna de fichas (Fase 5, Paso B): SOLO en desarrollo (npm run dev). En la versión
 // publicada esta línea queda en null y la pantalla ni siquiera se incluye.
 const ReviewCardsScreen = import.meta.env.DEV ? lazy(() => import('./screens/ReviewCardsScreen.tsx')) : null
-// Maqueta del recorrido guiado (Fase 6, Paso A): también SOLO en desarrollo (#maqueta-recorrido/<vista>).
-const TourMockScreen = import.meta.env.DEV ? lazy(() => import('./screens/TourMockScreen.tsx')) : null
+// Galería de Balú, el Guardián del recorrido (Fase 6): también SOLO en desarrollo (#revisar-balu).
+const GuardianGalleryScreen = import.meta.env.DEV ? lazy(() => import('./screens/GuardianGalleryScreen.tsx')) : null
 
 // Componente raíz: decide qué pantalla mostrar.
 // La pantalla se guarda en el "hash" de la dirección (lo que va después de #),
@@ -30,12 +31,14 @@ const TourMockScreen = import.meta.env.DEV ? lazy(() => import('./screens/TourMo
 // por ejemplo #practicar/mezcla/medio/1234 o #practicar/detective/dificil/7 (la semilla
 // decide qué preguntas salen: la misma semilla da la misma ronda).
 // Aprender (Fase 4, Paso 4): #aprender es la lista de lecciones; #aprender/1 a #aprender/8, cada lección.
+// Recorrido guiado (Fase 6): #recorrido, un paseo a pie con Balú desde los lugares que conoces.
 
 type Route =
   | { screen: 'home' }
   | { screen: 'verify' }
   | { screen: 'review'; id?: string }
-  | { screen: 'tourMock'; view: string }
+  | { screen: 'guardian' }
+  | { screen: 'tour'; key: string }
   | { screen: 'practice' }
   | { screen: 'learn' }
   | { screen: 'lesson'; number: number; key: string }
@@ -54,7 +57,9 @@ function readRoute(): Route {
   const [screen, kind, id] = hash.split('/')
   if (screen === 'verificar') return { screen: 'verify' }
   if (screen === 'revisar-fichas' && ReviewCardsScreen) return { screen: 'review', id: kind }
-  if (screen === 'maqueta-recorrido' && TourMockScreen) return { screen: 'tourMock', view: hash.split('/').slice(1).join('/') }
+  if (screen === 'revisar-balu' && GuardianGalleryScreen) return { screen: 'guardian' }
+  // Recorrido guiado (Fase 6): #recorrido. ("#maqueta-recorrido", la maqueta del Paso A, lleva ahí.)
+  if (screen === 'recorrido' || screen === 'maqueta-recorrido') return { screen: 'tour', key: String(Date.now()) }
   if (screen === 'aprender') {
     const n = Number(kind)
     return lessonByNumber(n) ? { screen: 'lesson', number: n, key: hash } : { screen: 'learn' }
@@ -127,8 +132,13 @@ function App() {
   if (route.screen === 'review' && ReviewCardsScreen) {
     return <Suspense fallback={null}><ReviewCardsScreen id={route.id} onGo={(id) => go(`revisar-fichas/${id}`)} /></Suspense>
   }
-  if (route.screen === 'tourMock' && TourMockScreen) {
-    return <Suspense fallback={null}><TourMockScreen key={route.view} view={route.view} onGo={go} /></Suspense>
+  if (route.screen === 'guardian' && GuardianGalleryScreen) return <Suspense fallback={null}><GuardianGalleryScreen /></Suspense>
+  if (route.screen === 'tour') {
+    return (
+      <TourScreen
+        key={route.key} onExit={() => go('')} onSkip={() => go('aprender')} onLesson={() => go('aprender/1')} onExplore={() => go('explorar')}
+      />
+    )
   }
   if (route.screen === 'explore') {
     const back = () => {
