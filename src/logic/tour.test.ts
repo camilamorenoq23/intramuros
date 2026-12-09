@@ -216,6 +216,30 @@ describe('Recorrido guiado: los tramos', () => {
   })
 })
 
+describe('Recorrido guiado: un tramo por pantalla', () => {
+  it('cada calle es un paso con una frase corta (2 o 3 líneas en el globo) y el dato de los autos aparte', () => {
+    for (const t of tours) for (const leg of t.legs) leg.runs.forEach((run, i) => {
+      expect(run.lead, run.text).toMatch(i === 0 ? /^Por / : /^(Dobla a la (izquierda|derecha) por|Sigue de frente por|Deja la Av\. España y entra por) /)
+      expect(run.lead.length, run.lead).toBeLessThanOrEqual(45)
+      expect(run.detail.length, run.detail).toBeLessThanOrEqual(50)
+      expect(run.seen.length, run.seen).toBeLessThanOrEqual(90)
+      expect(run.text).toContain(run.lead)
+      if (run.traffic) {
+        expect(run.traffic, run.traffic).toMatch(/^(En auto: |Calle peatonal)/)
+        expect(run.traffic.length).toBeLessThanOrEqual(65)
+      }
+    })
+  })
+
+  it('un ejemplo: de la Casa de la Emancipación a San Francisco se dobla una vez', () => {
+    const t = tours[CASES.findIndex((k) => k.join() === 'plazuela-el-recreo')]
+    const leg = t.legs.find((l) => l.from === 'casa-de-la-emancipacion' && l.to === 'iglesia-san-francisco')
+    if (!leg) return
+    expect(leg.runs.map((r) => r.lead)).toEqual(['Por Pizarro', 'Dobla a la derecha por Gamarra'])
+    expect(leg.arrivalText).toBe('Llegaste a la Iglesia San Francisco: su puerta queda a tu derecha.')
+  })
+})
+
 describe('Recorrido guiado: mini preguntas y progreso', () => {
   it('una mini pregunta cada 2 tramos (no al final), sobre un lugar visto o una calle caminada', () => {
     for (const t of tours.slice(0, 4)) {

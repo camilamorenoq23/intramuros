@@ -4,7 +4,7 @@ import { generateMatching, type LessonQuestion } from './lessons.ts'
 import { blockSides, PLAZA_ID, tourDoors, walkSearch, type Door, type WalkStart, type WalkStep } from './placeCard.ts'
 import { normalizeDeg, sideOf, type Side } from './perspective.ts'
 import { placePhoto } from './placePhotos.ts'
-import { DIRECTION_SIDE, RING, canDriveFrom, ofPlace, placeInPhrase, segmentBetween, towardSide } from './questions/facts.ts'
+import { DIRECTION_SIDE, RING, canDriveFrom, placeInPhrase, segmentBetween, towardSide } from './questions/facts.ts'
 import { createRng } from './questions/random.ts'
 import type { Question, QuizContext } from './questions/types.ts'
 
@@ -86,6 +86,19 @@ export interface TourRun {
   path: Pt[]
   /** Lugares que te quedan a un lado (o delante) al pasar (`block`: la cuadra, "calle|esquinaA|esquinaB"). */
   mentions: { id: string; side: Where; block: string }[]
+  /** La primera cuadra entera del tramo (para el dato de los autos). */
+  block?: [string, string]
+  // ── Lo que se ve en la pantalla de este tramo (un tramo por pantalla, como un GPS) ──
+  /** Qué haces: "Por Colón", "Dobla a la izquierda por Independencia". */
+  lead: string
+  /** Hacia dónde y cuánto: "hacia el lado de Mansiche · 1 cuadra". */
+  detail: string
+  /** Qué ves al pasar: "a tu derecha: Coliseo Inca" ('' si nada). */
+  seen: string
+  /** Todo junto, en una línea: "Por Colón hacia el lado de Mansiche · 1 cuadra · a tu derecha: Coliseo Inca". */
+  text: string
+  /** Dato de los autos, corto (va en una etiqueta): "En auto: hacia el lado de Larco, como caminas". */
+  traffic: string | null
 }
 
 export interface TourLeg {
@@ -95,9 +108,9 @@ export interface TourLeg {
   blocks: number
   /** Al llegar: de qué lado te queda la puerta (o el lugar), o si lo tienes delante. */
   arrival: { side: Where; door: Door | null }
-  /** Dato de tránsito (en auto), si sirve. */
-  traffic: string | null
-  /** Lo que dice el Guardián en este tramo. */
+  /** La frase de llegada: "Llegaste a la Catedral: su puerta queda a tu derecha". */
+  arrivalText: string
+  /** Todo lo del tramo en orden (para el documento de ejemplos): cada calle, su dato de autos y la llegada. */
   sentences: string[]
 }
 
@@ -342,11 +355,12 @@ function buildLeg(ctx: QuizContext, from: Spot, to: string, found: { steps: Walk
         const cross = last.heading.x * heading.y - last.heading.y * heading.x
         turn = Math.abs(cross) < 0.42 ? 'straight' : sideOf(m.from, last.heading, { x: m.from.x + heading.x, y: m.from.y + heading.y })
       }
-      runs.push({ streetId: m.streetId, blocks: m.blocks, toward, turn, heading, rotation: 0, path: [m.from, m.to], mentions: [] })
+      runs.push({ streetId: m.streetId, blocks: m.blocks, toward, turn, heading, rotation: 0, path: [m.from, m.to], mentions: [], lead: '', detail: '', seen: '', text: '', traffic: null })
     }
     // Lugares a los lados de esta cuadra (no el de partida ni el de llegada).
     if (m.corners) {
       const run = runs.at(-1)!
+      run.block ??= m.corners
       const key = `${m.streetId}|${[...m.corners].sort().join('|')}`
       // Los comercios (Metro, Cineplanet, bancos…) solo si no hay otro lugar en esa cuadra.
       const here = sides.get(key) ?? []
@@ -375,56 +389,40 @@ function buildLeg(ctx: QuizContext, from: Spot, to: string, found: { steps: Walk
     side: !lastRun ? ('left' as Where) : door ? sideOf(end, lastRun.heading, placePt(ctx, to)) : relativeSide(end, lastRun.heading, placePt(ctx, to)),
     door,
   }
-  // Dato de tránsito: en la calle del tramo más largo (con al menos una cuadra entera).
-  let traffic: string | null = null
-  const main = [...runs].filter((r) => r.streetId !== RING).sort((a, b) => b.blocks - a.blocks)[0]
-  const fullMove = main && moves.find((m) => m.streetId === main.streetId && m.corners)
-  if (main && fullMove?.corners) {
-    const seg = segmentBetween(ctx, ...fullMove.corners)
-    const name = streetName(ctx, main.streetId)
-    if (seg?.flow === 'pedestrian') traffic = `Aquí ${name} es peatonal: no pasan autos.`
-    else if (seg?.flow === 'twoway') traffic = `En auto, esta cuadra de ${name} es de doble sentido.`
-    else if (seg) {
-      const carToward = towardOf(ctx, main.streetId, seg.from, seg.to)
-      traffic = canDriveFrom(seg, fullMove.corners[0])
-        ? `En auto, ${name} va ${carToward}, en el mismo sentido en que caminas.`
-        : `En auto, ${name} va ${carToward}: al revés de como caminas.`
-    }
-  }
-  const leg: TourLeg = { from: from.placeId, to, runs, blocks: runs.reduce((s, r) => s + r.blocks, 0), arrival, traffic, sentences: [] }
-  leg.sentences = legSentences(ctx, leg, !!from.door)
+  const leg: TourLeg = { from: from.placeId, to, runs, blocks: runs.reduce((s, r) => s + r.blocks, 0), arrival, arrivalText: '', sentences: [] }
+  runs.forEach((run, i) => Object.assign(run, runTexts(ctx, run, i === 0 ? null : runs[i - 1]), { traffic: trafficTag(ctx, run) }))
+  leg.arrivalText = arrivalText(ctx, leg)
+  leg.sentences = [...runs.flatMap((r) => [r.text, ...(r.traffic ? [r.traffic] : [])]), leg.arrivalText]
   return leg
 }
 
-/** Lo que dice el Guardián en un tramo. */
-function legSentences(ctx: QuizContext, leg: TourLeg, fromDoor: boolean): string[] {
-  const out: string[] = []
-  const mentionText = (run: TourRun) =>
-    run.mentions.map((m) => (m.side === 'ahead'
-      ? `al final de la cuadra, frente a ti, queda ${placeInPhrase(nameOf(ctx, m.id))}`
-      : `a tu ${SIDE_WORD[m.side]} queda ${placeInPhrase(nameOf(ctx, m.id))}`)).join(', y ')
-  leg.runs.forEach((run, i) => {
-    const street = streetName(ctx, run.streetId)
-    const along = `${run.toward ? ` ${run.toward}` : ''} (${blocksPhrase(run.blocks)})`
-    let text: string
-    if (i === 0) {
-      text = fromDoor
-        ? `Sales ${ofPlace(nameOf(ctx, leg.from))} y caminas por ${street}${along}`
-        : `Desde ${placeInPhrase(nameOf(ctx, leg.from))}, caminas por ${street}${along}`
-    } else {
-      const prev = leg.runs[i - 1]
-      const corner = `En la esquina con ${street}`
-      text = run.turn === 'straight'
-        ? `${corner}, sigue de frente por ${street}${along}`
-        : `${corner}, dobla a la ${SIDE_WORD[run.turn as Side]} y sigue por ${street}${along}`
-      if (prev.streetId === RING) text = `${corner}, deja la Av. España y entra por ${street}${along}`
-    }
-    const mentions = mentionText(run)
-    out.push(`${text}${mentions ? `; ${mentions}` : ''}.`)
-  })
-  if (leg.traffic) out.push(leg.traffic)
-  out.push(arrivalText(ctx, leg))
-  return out
+/** Dato de los autos de un tramo, corto: va en una etiqueta pequeña. null en la Av. España o en media cuadra. */
+function trafficTag(ctx: QuizContext, run: TourRun): string | null {
+  if (run.streetId === RING || !run.block) return null
+  const seg = segmentBetween(ctx, ...run.block)
+  if (!seg) return null
+  if (seg.flow === 'pedestrian') return 'Calle peatonal: sin autos'
+  if (seg.flow === 'twoway') return 'En auto: doble sentido'
+  const carToward = towardOf(ctx, run.streetId, seg.from, seg.to)
+  return canDriveFrom(seg, run.block[0]) ? `En auto: ${carToward}, como caminas` : `En auto: ${carToward}, al revés de como caminas`
+}
+
+/**
+ * Lo que dice Balú en un tramo (una calle), corto, para que el globo tenga 2 o 3 líneas:
+ * "Por Colón" · "hacia el lado de Mansiche · 1 cuadra" · "a tu derecha: Coliseo Inca".
+ */
+function runTexts(ctx: QuizContext, run: TourRun, prev: TourRun | null): Pick<TourRun, 'lead' | 'detail' | 'seen' | 'text'> {
+  const street = run.streetId === RING ? 'la Av. España' : streetName(ctx, run.streetId)
+  let lead: string
+  if (!prev) lead = `Por ${street}`
+  else if (prev.streetId === RING) lead = `Deja la Av. España y entra por ${street}`
+  else if (run.turn === 'straight') lead = `Sigue de frente por ${street}`
+  else lead = `Dobla a la ${SIDE_WORD[run.turn as Side]} por ${street}`
+  const detail = [run.toward, blocksPhrase(run.blocks)].filter(Boolean).join(' · ')
+  const seen = run.mentions
+    .map((m) => `${m.side === 'ahead' ? 'al final de la cuadra, frente a ti' : `a tu ${SIDE_WORD[m.side]}`}: ${nameOf(ctx, m.id)}`)
+    .join(' · ')
+  return { lead, detail, seen, text: [`${lead}${run.toward ? ` ${run.toward}` : ''}`, blocksPhrase(run.blocks), ...(seen ? [seen] : [])].join(' · ') }
 }
 
 /** La frase de llegada: "Llegaste a la Catedral: su puerta queda a tu derecha" o "…: la tienes frente a ti". */

@@ -1,18 +1,15 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import * as data from '../data/index.ts'
 import type { ImageSide } from '../data/types.ts'
 import { TopBar } from '../components/identity/IdentityParts.tsx'
-import MapCanvas, { type MapCanvasApi } from '../components/MapCanvas.tsx'
-import { MAP_STYLE } from '../components/mapStyle.ts'
 import QuestionView from '../components/quiz/QuestionView.tsx'
 import QuizMap from '../components/quiz/QuizMap.tsx'
 import { GUARDIAN_NAME, GUARDIAN_POSES, Guardian, SpeechBubble, type GuardianPose } from '../components/tour/Guardian.tsx'
 import { WIDE_SCREEN, useMediaQuery } from '../components/useMediaQuery.ts'
 import { appModel, quizCtx } from '../logic/appModel.ts'
-import type { Pt } from '../logic/cityMap.ts'
-import { fitView, toScreen, type MapView, type ViewLimits } from '../logic/mapView.ts'
 import { photoFrame, placePhoto } from '../logic/placePhotos.ts'
 import { buildTour, tourQuestion, TOUR_GRID, type Tour } from '../logic/tour.ts'
+import TourMap from '../components/tour/TourMap.tsx'
 
 // MAQUETA del recorrido guiado (Fase 6, Paso A). SOLO en desarrollo (npm run dev), sin botón ni
 // enlace: #maqueta-recorrido/<vista>. Sirve para que Camila vea cómo se vería antes de construirlo.
@@ -244,110 +241,31 @@ function KnownPicker({ go }: { go: (v: string) => void }) {
   )
 }
 
-// ── 3. Una parada del paseo ──────────────────────────────────────
+// ── 3. Un tramo del paseo (una calle por pantalla, como un GPS) ──
 function Stop({ tour, leg, run, go }: { tour: Tour; leg: number; run: number; go: (v: string) => void }) {
   const l = tour.legs[leg - 1] ?? tour.legs[0]
-  const [walk, traffic, arrive] = [l.sentences.filter((s) => !s.startsWith('En auto') && !s.startsWith('Aquí') && !s.startsWith('Llegaste')), l.sentences.filter((s) => s.startsWith('En auto') || s.startsWith('Aquí')), l.sentences.find((s) => s.startsWith('Llegaste'))]
-  const total = tour.stops.length
-  const next = leg < tour.legs.length ? (tour.questionAfter.includes(leg) ? 'pregunta' : `parada/${leg + 1}`) : 'final'
+  const r = l.runs[run - 1] ?? l.runs[0]
+  const last = run >= l.runs.length
+  const next = !last ? `parada/${leg}/${run + 1}` : leg < tour.legs.length ? (tour.questionAfter.includes(leg) ? 'pregunta' : `parada/${leg + 1}`) : 'final'
   return (
     <MapAndPanel
       title="Recorrido"
-      map={<RouteMap tour={tour} leg={leg - 1} run={run - 1} />}
+      map={<TourMap model={appModel} tour={tour} leg={leg - 1} run={run - 1} />}
       panel={
         <div className="flex flex-col gap-3">
-          <Dots current={leg + 1} total={total} label={`Parada ${leg + 1} de ${total}`} />
-          <p className="text-sm font-bold text-almagre">Parada {leg + 1} de {total}: {nameOf(l.to)}</p>
-          <Says pose="senala">
-            {walk.map((s, i) => <p key={i} className={i ? 'mt-1.5' : ''}>{s}</p>)}
+          <Dots current={leg + 1} total={tour.stops.length} label={`Parada ${leg + 1} de ${tour.stops.length}`} />
+          <p className="text-sm font-bold text-almagre">Hacia {nameOf(l.to)} · calle {run} de {l.runs.length}</p>
+          <Says pose={last ? 'celebra' : 'senala'}>
+            <p className="font-bold">{r.lead}</p>
+            <p>{r.detail}</p>
+            {r.seen && <p className="text-ink-soft">{r.seen}</p>}
           </Says>
-          {traffic.map((s) => (
-            <p key={s} className="flex items-start gap-2 rounded-card bg-sand px-3 py-2 text-[15px] text-ink-soft">
-              <span aria-hidden="true">🚗</span><span>{s}</span>
-            </p>
-          ))}
-          {arrive && <p className="rounded-card border border-ochre bg-ochre-soft px-3 py-2 text-[15px] font-semibold text-ink">📍 {arrive}</p>}
-          <p className="text-xs text-muted">El mapa gira para que siempre camines hacia arriba de la pantalla, como un GPS.</p>
+          {r.traffic && <p className="self-start rounded-full bg-sand px-3 py-1 text-[13px] text-ink-soft">🚗 {r.traffic}</p>}
+          {last && <p className="rounded-card border border-ochre bg-ochre-soft px-3 py-2 text-[15px] font-semibold text-ink">📍 {l.arrivalText}</p>}
         </div>
       }
-      footer={<Primary onClick={() => go(next)}>{next === 'pregunta' ? 'Llegué: una pregunta rápida →' : next === 'final' ? 'Llegué: terminar el paseo →' : 'Llegué: siguiente parada →'}</Primary>}
+      footer={<Primary onClick={() => go(next)}>{last ? 'Llegué →' : 'Siguiente tramo →'}</Primary>}
     />
-  )
-}
-
-/** Píxeles por metro, como máximo, en el mapa del paseo. */
-const MAX_ROUTE_SCALE = 2.2
-
-/** Mapa del paseo: girado según la calle por la que caminas, con el camino dibujado encima. */
-function RouteMap({ tour, leg, run }: { tour: Tour; leg: number; run: number }) {
-  const box = useRef<HTMLDivElement>(null)
-  const api = useRef<MapCanvasApi>(null)
-  const [view, setView] = useState<MapView | null>(null)
-  const l = tour.legs[leg]
-  const r = l.runs[run]
-  const legPts = l.runs.flatMap((x) => x.path)
-  const target = appModel.landmarks.find((x) => x.id === l.to)?.at
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el) return
-    const measure = () => {
-      const [w, h] = [el.clientWidth, el.clientHeight]
-      const pts = [...legPts, ...(target ? [target] : [])]
-      const fitted = fitView(pts, r.rotation, w, h, { top: 110, bottom: 90, left: 80, right: 80 })
-      // Un tramo corto no debe llenar toda la pantalla: se ven también las calles de alrededor.
-      setView({ ...fitted, scale: Math.min(fitted.scale, MAX_ROUTE_SCALE) })
-    }
-    measure()
-    const obs = new ResizeObserver(measure)
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [leg, run])
-  const limits: ViewLimits | null = useMemo(() => {
-    if (!view) return null
-    const xs = appModel.extent.map((p) => p.x)
-    const ys = appModel.extent.map((p) => p.y)
-    return { minScale: 0.05, maxScale: 8, box: { minX: Math.min(...xs) - 150, maxX: Math.max(...xs) + 150, minY: Math.min(...ys) - 150, maxY: Math.max(...ys) + 150 } }
-  }, [view?.width, view?.height])
-  const line = (pts: Pt[]) => (view ? pts.map((p) => toScreen(view, p)).map((s) => `${s.x},${s.y}`).join(' ') : '')
-  const done = tour.legs.slice(0, leg).flatMap((x) => x.runs.map((y) => y.path))
-  const me = view ? toScreen(view, r.path[0]) : null
-  const end = view ? toScreen(view, l.runs.at(-1)!.path.at(-1)!) : null
-  return (
-    <div ref={box} className="relative h-full w-full overflow-hidden" style={{ background: MAP_STYLE.background }}>
-      {view && limits && (
-        <MapCanvas
-          model={appModel} streets={data.streets} view={view} limits={limits}
-          layers={{ names: true, arrows: true, places: true, buildings: true, context: true, references: true, traffic: false }}
-          ghost={false} revealed={new Set()} selection={{ kind: 'landmark', id: l.to }} reserved={[{ x: 0, y: view.height - 76, width: view.width, height: 76 }]}
-          free={{ x: 0, y: 0, width: view.width, height: view.height }} apiRef={api}
-          onCommit={(v) => setView(v)} onTap={() => {}} onReveal={() => {}} onDoubleTap={() => {}} onCompass={() => {}}
-        />
-      )}
-      {view && (
-        <svg className="pointer-events-none absolute inset-0 z-[5]" width={view.width} height={view.height} aria-hidden="true">
-          {done.map((p, i) => <polyline key={i} points={line(p)} fill="none" stroke="#22180f" strokeOpacity={0.5} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="2 9" />)}
-          {l.runs.map((x, i) => (
-            <g key={i}>
-              <polyline points={line(x.path)} fill="none" stroke="#22180f" strokeWidth={13} strokeLinecap="round" strokeLinejoin="round" />
-              <polyline points={line(x.path)} fill="none" stroke="#d9ad5f" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={i === run ? undefined : '10 7'} />
-            </g>
-          ))}
-          {end && <circle cx={end.x} cy={end.y} r={9} fill="#a8391b" stroke="#fff" strokeWidth={3} />}
-          {me && (
-            <g transform={`translate(${me.x} ${me.y})`}>
-              <circle r={13} fill="#4a3426" stroke="#fff" strokeWidth={3} />
-              <path d="M0 -7 L6 5 L0 2 L-6 5 Z" fill="#f6efe4" />
-            </g>
-          )}
-        </svg>
-      )}
-      <p className="absolute bottom-7 left-2 z-10 flex min-h-[40px] max-w-[calc(100%-1rem)] items-center gap-2 rounded-full border border-line bg-white px-3.5 text-sm font-semibold text-ink shadow">
-        <span aria-hidden="true">🚶</span> Caminas por {streetName(r.streetId)} {r.toward}
-      </p>
-      <p className="absolute bottom-1 right-1 z-10 rounded bg-white/85 px-1.5 py-0.5 text-[10px] text-muted">
-        © <a href="https://www.openstreetmap.org/copyright" className="underline">OpenStreetMap</a> contributors
-      </p>
-    </div>
   )
 }
 
