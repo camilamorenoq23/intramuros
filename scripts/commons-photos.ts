@@ -1,11 +1,13 @@
-// Fotos candidatas para las fichas de la Fase 5 (Paso A: proponer; todavía NO se publican).
+// Fotos candidatas para las fichas de la Fase 5 (Paso A: proponer; Paso B: preseleccionar).
 // Uso: node scripts/commons-photos.ts
 //
 // Para cada lugar y punto de referencia:
 // 1. Su elemento de Wikidata: el que trae OSM (etiqueta wikidata) o, si no hay, el que se llama
 //    parecido y está cerca (a menos de 300 m). Se busca con UNA consulta a Wikidata de todo lo
-//    que tiene coordenadas a menos de 3 km de la Plaza de Armas.
-// 2. Hasta 3 fotos de Wikimedia Commons: la imagen principal de Wikidata (P18), las de su
+//    que tiene coordenadas a menos de 3 km de la Plaza de Armas. Paso B: un emparejamiento por
+//    nombre se ACEPTA solo si el nombre coincide (todas las palabras de uno están en el otro) y
+//    está a menos de 50 m; si no, queda "revisar" y sus fotos no se preseleccionan solas.
+// 2. Hasta 8 fotos de Wikimedia Commons: la imagen principal de Wikidata (P18), las de su
 //    categoría de Commons y, si faltan, fotos sacadas a menos de 60 m cuyo nombre menciona el lugar.
 //    Solo licencias libres: CC0, dominio público, CC BY y CC BY-SA (nada "NC" ni "ND").
 // Escribe referencia/fotos-candidatas.md (para revisar a ojo) y referencia/fotos/candidatas.json.
@@ -118,7 +120,8 @@ async function fileInfo(titles: string[]): Promise<Map<string, Omit<Photo, 'orig
       out.set(p.title, {
         file: p.title,
         page: ii.descriptionurl,
-        thumb: ii.thumburl.replace(/\/\d+px-/, '/240px-'),
+        // Wikimedia solo sirve miniaturas de tamaños estándar (330 px sí; 240 px ya no).
+        thumb: ii.thumburl.replace(/\/\d+px-/, '/330px-'),
         url800: ii.thumburl,
         width: ii.width,
         height: ii.height,
@@ -150,20 +153,32 @@ const places: Place[] = [
   ...referencePoints.map((r) => ({ ...r, group: 'punto de referencia' as const })),
 ]
 
-interface Result { place: Place; wikidata?: { id: string; label: string; how: 'OSM' | 'nombre y cercanía'; distance: number; description?: string }; photos: Photo[] }
+interface Result {
+  place: Place
+  wikidata?: { id: string; label: string; how: 'OSM' | 'nombre y cercanía'; distance: number; description?: string; status: 'aceptado' | 'revisar' }
+  photos: Photo[]
+}
+/** ¿El nombre coincide? Todas las palabras importantes de uno están en el otro. */
+const sameName = (names: string[], labels: string[]) => names.some((n) => labels.some((l) => {
+  const [x, y] = [tokens(n), tokens(l)]
+  return (x.size > 0 && [...x].every((w) => y.has(w))) || (y.size > 0 && [...y].every((w) => x.has(w)))
+}))
 const results: Result[] = []
 for (const place of places) {
   let wd: Result['wikidata']
   if (place.wikidata && items.has(place.wikidata)) {
     const it = items.get(place.wikidata)!
-    wd = { id: it.id, label: it.labels[0] ?? it.id, how: 'OSM', distance: meters(it, place), description: it.description }
+    wd = { id: it.id, label: it.labels[0] ?? it.id, how: 'OSM', distance: meters(it, place), description: it.description, status: 'aceptado' }
   } else {
     const names = [place.name, ...(place.aliases ?? [])]
     const scored = [...items.values()]
       .map((it) => ({ it, score: Math.max(...names.flatMap((n) => it.labels.map((l) => likeness(n, l)))), d: meters(it, place) }))
       .filter((x) => x.score >= 0.66 && x.d <= 300)
       .sort((a, b) => b.score - a.score || a.d - b.d)
-    if (scored[0]) wd = { id: scored[0].it.id, label: scored[0].it.labels[0], how: 'nombre y cercanía', distance: scored[0].d, description: scored[0].it.description }
+    if (scored[0]) {
+      const ok = sameName(names, scored[0].it.labels) && scored[0].d < 50
+      wd = { id: scored[0].it.id, label: scored[0].it.labels[0], how: 'nombre y cercanía', distance: scored[0].d, description: scored[0].it.description, status: ok ? 'aceptado' : 'revisar' }
+    }
   }
   const item = wd ? items.get(wd.id) : undefined
   const wanted: { file: string; origin: Photo['origin'] }[] = []
@@ -175,13 +190,13 @@ for (const place of places) {
   if (place.commons?.startsWith('File:')) add(place.commons, 'OSM (wikimedia_commons)')
   const category = item?.category ?? (place.commons?.startsWith('Category:') ? place.commons : undefined)
   if (category) for (const f of await categoryFiles(category)) add(f, 'categoría de Commons')
-  if (wanted.length < 3) for (const f of await nearbyFiles(place, place.name)) add(f, 'foto cercana')
+  if (wanted.length < 8) for (const f of await nearbyFiles(place, place.name)) add(f, 'foto cercana')
   const info = await fileInfo(wanted.map((w) => w.file))
   // Primero la de Wikidata; después las más grandes y apaisadas (sirven mejor para una ficha).
   const photos = wanted
     .flatMap((w) => (info.has(w.file) ? [{ ...info.get(w.file)!, origin: w.origin }] : []))
     .sort((a, b) => Number(b.origin === 'wikidata (P18)') - Number(a.origin === 'wikidata (P18)') || Number(b.width >= b.height) - Number(a.width >= a.height) || b.width - a.width)
-    .slice(0, 3)
+    .slice(0, 8)
   results.push({ place, wikidata: wd, photos })
   console.log(`   ${photos.length ? '✓' : '·'} ${place.name}${wd ? ` (${wd.id}, ${wd.how})` : ''}: ${photos.length} foto(s)`)
 }
@@ -190,22 +205,23 @@ for (const place of places) {
 const withPhoto = results.filter((r) => r.photos.length)
 const without = results.filter((r) => !r.photos.length)
 writeFileSync(new URL('fotos/candidatas.json', ROOT), JSON.stringify(results, null, 1))
-const md = `# Fotos candidatas para las fichas (Fase 5, Paso A)
+const md = `# Fotos candidatas para las fichas (Fase 5)
 
-Generado por \`node scripts/commons-photos.ts\`. **Todavía no se publica ninguna foto**: esta lista es
-para revisar y elegir. Solo fotos de **Wikimedia Commons** con licencia libre (CC0, dominio público,
+Generado por \`node scripts/commons-photos.ts\` (Commons) y \`node scripts/openverse-photos.ts\` (Flickr).
+Para revisar, mejor la galería interna \`#revisar-fichas\` (\`npm run dev\`): ahí se ve la foto
+preseleccionada de cada lugar y las demás candidatas. Solo fotos de **Wikimedia Commons** con licencia libre (CC0, dominio público,
 CC BY o CC BY-SA). Nunca de Google Maps.
 
 - Con al menos una foto libre: **${withPhoto.length} de ${results.length}** (${withPhoto.filter((r) => r.place.group === 'lugar').length} lugares y ${withPhoto.filter((r) => r.place.group !== 'lugar').length} puntos de referencia).
 - **Sin foto libre: ${without.length}** — ${without.map((r) => r.place.name).join(', ') || 'ninguno'}.
-- Wikidata encontrado: ${results.filter((r) => r.wikidata).length} (${results.filter((r) => r.wikidata?.how === 'OSM').length} desde OSM y ${results.filter((r) => r.wikidata?.how === 'nombre y cercanía').length} por nombre y cercanía: **revisar** que sea el mismo lugar).
+- Wikidata encontrado: ${results.filter((r) => r.wikidata).length} (${results.filter((r) => r.wikidata?.how === 'OSM').length} desde OSM y ${results.filter((r) => r.wikidata?.how === 'nombre y cercanía').length} por nombre y cercanía). Aceptados: ${results.filter((r) => r.wikidata?.status === 'aceptado').length}. **Para revisar** (nombre distinto o a 50 m o más): ${results.filter((r) => r.wikidata?.status === 'revisar').map((r) => `${r.place.name} (${Math.round(r.wikidata!.distance)} m, "${r.wikidata!.label}")`).join('; ') || 'ninguno'}.
 
 Cómo leer cada foto: miniatura · archivo (enlace a su página en Commons) · autor · licencia · de dónde salió.
 "Foto cercana" = sacada a menos de 60 m y con el nombre del lugar en el archivo: revisar con más cuidado.
 
 ${results.map((r) => `## ${r.place.name} (${r.place.group})
 
-${r.wikidata ? `Wikidata: [${r.wikidata.id}](https://www.wikidata.org/wiki/${r.wikidata.id}) — "${r.wikidata.label}"${r.wikidata.description ? ` (${r.wikidata.description})` : ''}, ${r.wikidata.how === 'OSM' ? 'etiqueta de OSM' : `por nombre y cercanía (a ${Math.round(r.wikidata.distance)} m): **revisar**`}.` : 'Wikidata: no encontrado.'}
+${r.wikidata ? `Wikidata: [${r.wikidata.id}](https://www.wikidata.org/wiki/${r.wikidata.id}) — "${r.wikidata.label}"${r.wikidata.description ? ` (${r.wikidata.description})` : ''}, ${r.wikidata.how === 'OSM' ? 'etiqueta de OSM' : `por nombre y cercanía (a ${Math.round(r.wikidata.distance)} m)`}: ${r.wikidata.status === 'aceptado' ? 'aceptado' : '**revisar**'}.` : 'Wikidata: no encontrado.'}
 
 ${r.photos.length ? r.photos.map((p, i) => `${i + 1}. ![${p.file}](${p.thumb})  \n   [${p.file.replace(/^File:/, '')}](${p.page}) · ${p.author} · ${p.license} · ${p.origin} · ${p.width}×${p.height}`).join('\n') : '**SIN FOTO LIBRE** (en la ficha: recuadro "Foto pendiente").'}
 `).join('\n')}`

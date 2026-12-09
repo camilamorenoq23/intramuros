@@ -109,17 +109,24 @@ export type LandmarkCategory =
  * crédito de su autor), nunca de Google Maps.
  */
 export interface PlacePhoto {
+  /** Copia local de 800 px (public/fotos/<id>.webp), para que funcione sin internet. */
   url: string
   author: string
+  /** "CC BY-SA 4.0", "CC0"… (vacío en las fotos propias de Camila). */
   license: string
-  /** Página de la foto en Wikimedia Commons. */
-  source: string
+  licenseUrl?: string
+  /** Página de la foto en su sitio (Wikimedia Commons o Flickr). */
+  source?: string
+  /** De dónde sale: Wikimedia Commons, Flickr o foto propia. */
+  provider: 'commons' | 'flickr' | 'propia'
+  width?: number
+  height?: number
 }
 
 /**
- * Campos opcionales para la Fase 5 (fichas de lugares). Hoy no se ven en la app.
+ * Campos opcionales para la Fase 5 (fichas de lugares). La foto y la descripción se guardan aparte (src/data/photos.ts y src/data/descriptions.ts).
  * - description: descripción con palabras propias (no copiada de Wikipedia)
- * - photo: foto de Wikimedia Commons con su crédito
+ * - photo: foto (Wikimedia Commons, Flickr o propia) con su crédito (hoy vienen de src/data/photos.ts)
  * - wikidata / commons: etiquetas "wikidata" y "wikimedia_commons" de OSM, si las tiene
  */
 export interface PlaceCard {

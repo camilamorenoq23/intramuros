@@ -1,4 +1,5 @@
 import type { LandmarkCategory, PlacePhoto } from '../data/types.ts'
+import { PROVIDER_NAMES } from '../logic/placePhotos.ts'
 import { CATEGORY_LABELS } from './categories.ts'
 import { glyphFor } from './glyphs.ts'
 import { Band } from './identity/IdentityParts.tsx'
@@ -62,12 +63,19 @@ export function StreetViewButton({ href }: { href: string }) {
   )
 }
 
-/** Crédito obligatorio de la foto: autor, licencia y enlace a su página en Wikimedia Commons. */
+/** Crédito obligatorio de la foto: autor, licencia (con su enlace) y su página (Commons o Flickr). */
 export function PhotoCredit({ photo }: { photo: PlacePhoto }) {
+  if (photo.provider === 'propia') return <p className="border-t border-line-soft pt-2 text-xs leading-snug text-muted">Foto: {photo.author}</p>
   return (
     <p className="border-t border-line-soft pt-2 text-xs leading-snug text-muted">
-      Foto: {photo.author} · {photo.license} ·{' '}
-      <a href={photo.source} target="_blank" rel="noreferrer" className="underline">Wikimedia Commons</a>
+      Foto: {photo.author} ·{' '}
+      {photo.licenseUrl ? <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline">{photo.license}</a> : photo.license}
+      {photo.source && (
+        <>
+          {' · '}
+          <a href={photo.source} target="_blank" rel="noopener noreferrer" className="underline">{PROVIDER_NAMES[photo.provider]}</a>
+        </>
+      )}
     </p>
   )
 }

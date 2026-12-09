@@ -87,10 +87,3 @@ describe('Cómo llegar desde la Plaza de Armas (a pie)', () => {
     for (const l of quizCtx.model.landmarks) expect(walkText(quizCtx, l.id) ?? '', l.id).not.toMatch(/arriba|abajo|izquierda|derecha/i)
   })
 })
-
-describe('Fotos (Fase 5, Paso A: todavía no se publica ninguna)', () => {
-  it('ningún lugar ni punto de referencia trae foto en sus datos', () => {
-    expect(data.landmarks.filter((l) => l.photo).map((l) => l.id)).toEqual([])
-    expect((data.referencePoints ?? []).filter((r) => r.photo).map((r) => r.id)).toEqual([])
-  })
-})
