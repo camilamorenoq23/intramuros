@@ -122,14 +122,15 @@ function App() {
     }
     return <ExploreScreen key={route.key} initial={route.initial} onBack={back} />
   }
-  // Primera visita (sin lecciones ni respuestas guardadas): se recomienda empezar por Aprende.
+  // Primera visita (sin lecciones ni respuestas guardadas): se recomienda empezar por Aprender.
   const firstVisit = lessonsDone === 0 && attemptCount === 0
   const lessonsLeft = LESSONS.length - lessonsDone
   return (
     <HomeScreen
       paths={[
+        { id: 'explorar', title: 'Explorar', text: 'Recorre el mapa a tu ritmo: toca calles, lugares y esquinas.', onClick: () => go('explorar') },
         {
-          id: 'aprende', title: 'Aprende',
+          id: 'aprender', title: 'Aprender',
           text: firstVisit
             ? `${LESSONS.length} lecciones cortas para empezar de cero: el óvalo, el orden de las calles, sus sentidos y sus lugares.`
             : lessonsLeft > 0
@@ -138,8 +139,7 @@ function App() {
           badge: firstVisit ? 'Empieza aquí' : undefined,
           onClick: () => go('aprender'),
         },
-        { id: 'explora', title: 'Explora', text: 'Recorre el mapa a tu ritmo: toca calles, lugares y esquinas.', onClick: () => go('explorar') },
-        { id: 'practica', title: 'Practica', text: 'Rondas de 10 preguntas para ponerte a prueba.', onClick: () => go('practicar') },
+        { id: 'practicar', title: 'Practicar', text: 'Rondas de 10 preguntas para ponerte a prueba.', onClick: () => go('practicar') },
       ]}
     />
   )

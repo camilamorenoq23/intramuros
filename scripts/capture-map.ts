@@ -8,6 +8,9 @@
 //   Un estado puede llevar nombre ("nombre=estado") y pasos separados por ">": cada paso
 //   aprieta el primer botón cuyo texto lo contiene (o cuyo aria-label es igual), "@opcion" elige la primera opción y "@mapa" toca el centro del mapa. Ejemplo:
 //   "leccion-4-fin=#aprender/4>Siguiente: 3>Verdadero>Comprobar>Siguiente".
+//   "@foco:texto" enfoca el primer botón con ese texto (como con el teclado), y
+//   "@cuadros:N:ms" saca N cuadros cada ms milisegundos (nombre-ancho-01.png…), para armar
+//   un GIF de una animación; si es el primer paso, empieza apenas carga la página.
 //   por defecto: http://localhost:5173 y referencia/maqueta
 //
 // Controla Edge con su "protocolo de depuración" (el mismo que usan las
@@ -86,6 +89,8 @@ try {
       ws.send(JSON.stringify({ id, method, params }))
     })
 
+  // Sin ventana, la página no tiene el foco: así igual reacciona a .focus() (paso @foco).
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true })
   for (const size of SIZES) {
     await send('Emulation.setDeviceMetricsOverride', {
       width: size.width, height: size.height, deviceScaleFactor: 2, mobile: size.mobile,
@@ -96,9 +101,24 @@ try {
       await send('Storage.clearDataForOrigin', { origin: new URL(BASE).origin, storageTypes: 'local_storage' })
       const [address, ...steps] = state.split('>')
       await send('Page.navigate', { url: address.startsWith('#') ? `${BASE}/${address}` : `${BASE}/#explorar/${address}` })
-      await wait(2500) // tiempo para que cargue, dibuje y termine las animaciones
+      // Tiempo para que cargue, dibuje y termine las animaciones (salvo si se filman).
+      await wait(steps[0]?.startsWith('@cuadros') ? 250 : 2500)
+      let frame = 0
       for (const step of steps) {
-        if (step === '@opcion') {
+        if (step.startsWith('@cuadros:')) {
+          const [count, every] = step.slice(9).split(':').map(Number)
+          for (let i = 0; i < count; i++) {
+            const t0 = Date.now()
+            const shot = await send('Page.captureScreenshot', { format: 'png' })
+            frame++
+            writeFileSync(join(OUT, `${name}-${size.width}-${String(frame).padStart(2, '0')}.png`), Buffer.from(String(shot.data), 'base64'))
+            await wait(Math.max(0, every - (Date.now() - t0)))
+          }
+          continue
+        }
+        if (step.startsWith('@foco:')) {
+          await send('Runtime.evaluate', { expression: `[...document.querySelectorAll('button')].find((x) => x.textContent.includes(${JSON.stringify(step.slice(6))}))?.focus()` })
+        } else if (step === '@opcion') {
           // Elige la primera opción de la pregunta.
           await send('Runtime.evaluate', { expression: `document.querySelector('[role="radio"]:not([disabled])')?.click()` })
         } else if (step.startsWith('@sel:')) {
@@ -117,6 +137,10 @@ try {
           if (!(r.result as { value: boolean }).value) console.log(`⚠️ ${name}: no encontré el botón "${step}"`)
         }
         await wait(900)
+      }
+      if (frame > 0) {
+        console.log(`✅ ${name}-${size.width}: ${frame} cuadros`)
+        continue
       }
       const shot = await send('Page.captureScreenshot', { format: 'png' })
       const file = join(OUT, `${name}-${size.width}.png`)

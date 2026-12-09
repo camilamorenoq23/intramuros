@@ -138,3 +138,48 @@
 @keyframes game-search { 30% { transform: translate(-3px, -2px); } 65% { transform: translate(3px, 2px); } }
 @keyframes game-spin { from { transform: rotate(-300deg); } }
 @keyframes game-drop { from { transform: translateY(-12px); opacity: 0; } }
+
+/* Portada de la app (src/components/identity/HomeOval.tsx, Ajustes 2, Paso 4).
+   Lo que se ilumina al pasar el cursor por un camino no es movimiento: siempre funciona.
+   El trazo de la muralla, las portadas, el brillo y el pin solo se mueven si el sistema
+   no pide "reducir movimiento". */
+.home-oval .home-streets,
+.home-oval .home-glow,
+.home-oval .home-pin {
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+.home-oval[data-highlight='explorar'] .home-streets,
+.home-oval[data-highlight='aprender'] .home-glow,
+.home-oval[data-highlight='practicar'] .home-pin {
+  opacity: 1;
+}
+.home-oval[data-highlight='aprender'] .home-wall {
+  stroke: var(--color-almagre);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-oval .home-wall {
+    stroke-dasharray: 1;
+    animation-name: home-wall-draw;
+    animation-timing-function: ease-in-out;
+    animation-fill-mode: both;
+  }
+  .home-oval .home-portal {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: home-portal-in 380ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  .home-oval[data-highlight='aprender'] .home-glow {
+    animation: home-glow 1.4s ease-in-out infinite;
+  }
+  .home-oval .home-pin {
+    transition: opacity 150ms ease-out, transform 420ms cubic-bezier(0.3, 1.5, 0.5, 1);
+    transform: translateY(-34px);
+  }
+  .home-oval[data-highlight='practicar'] .home-pin {
+    transform: translateY(0);
+  }
+}
+@keyframes home-wall-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes home-portal-in { from { opacity: 0; transform: scale(0.3); } }
+@keyframes home-glow { 50% { opacity: 0.45; } }
