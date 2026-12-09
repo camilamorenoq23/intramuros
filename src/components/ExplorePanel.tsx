@@ -11,7 +11,7 @@ import { ArchMark } from './identity/IdentityParts.tsx'
 import { MAP_STYLE } from './mapStyle.ts'
 import MapLegend from './MapLegend.tsx'
 import { PhotoCredit, PhotoImage, PlaceAbout, PlaceCover, StreetViewButton } from './PlaceCardParts.tsx'
-import { placeAddress, walkText } from '../logic/placeCard.ts'
+import { doorsText, placeAddress, walkText } from '../logic/placeCard.ts'
 import { streetViewLink } from '../logic/streetView.ts'
 import { placeDescription, placePhoto } from '../logic/placePhotos.ts'
 
@@ -205,6 +205,7 @@ function LandmarkDetails({ id, data, model, onSelect, cover }: { id: string; dat
   const card = data.landmarks.find((x) => x.id === id)
   const ctx = { data, model }
   const address = placeAddress(ctx, id)
+  const doors = doorsText(address)
   const description = placeDescription(id, card)
   const walk = walkText(ctx, id)
   const photo = placePhoto(id, card)
@@ -215,11 +216,20 @@ function LandmarkDetails({ id, data, model, onSelect, cover }: { id: string; dat
       {address && (
         <section>
           <Heading>Dirección</Heading>
-          {address.street && <p className="font-semibold text-ink">{address.street}</p>}
-          {address.between && (
-            <p className={address.street ? 'text-muted' : 'font-semibold text-ink'}>{address.between[0].toUpperCase() + address.between.slice(1)}</p>
+          {doors ? (
+            // Varias puertas (cierre de la Fase 5): cuál es la principal y, debajo, la cuadra de cada una.
+            <>
+              <p className="font-semibold text-ink">{doors}</p>
+              {address.doors.map((d) => d.between && <p key={d.name} className="text-muted">{d.name}: {d.between}</p>)}
+            </>
+          ) : (
+            <>
+              {address.street && <p className="font-semibold text-ink">{address.street}</p>}
+              {address.between && (
+                <p className={address.street ? 'text-muted' : 'font-semibold text-ink'}>{address.between[0].toUpperCase() + address.between.slice(1)}</p>
+              )}
+            </>
           )}
-          {address.also.map((a) => <p key={a} className="text-muted">Otra entrada: {a}</p>)}
         </section>
       )}
       {description && <PlaceAbout {...description} />}

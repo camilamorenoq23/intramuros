@@ -8,9 +8,14 @@
 import { writeFileSync } from 'node:fs'
 import { CATEGORY_LABELS } from '../src/components/categories.ts'
 import { quizCtx } from '../src/logic/appModel.ts'
-import { addressName, blockSides, placeAddress } from '../src/logic/placeCard.ts'
+import { addressName, blockSides, doorsText, placeAddress } from '../src/logic/placeCard.ts'
 
 const streetName = (id: string) => addressName(quizCtx.data.streets.find((s) => s.id === id)!)
+// Notas de algunas confirmadas (cierre de la Fase 5).
+const NOTES: Record<string, string> = {
+  'iglesia-san-agustin': '"Bolívar 518" sale en una sola guía turística: sin segunda fuente, va sin número',
+  'iglesia-san-francisco': 'se entra por las dos; "Colón 744" (Andina) no coincide y se descartó',
+}
 const onlyBetween: string[] = []
 const noNumber: string[] = []
 const done: string[] = []
@@ -23,10 +28,11 @@ for (const l of quizCtx.data.landmarks) {
     const sides = [...new Set(blockSides(quizCtx, l.id).map((s) => streetName(s.streetId)))]
     onlyBetween.push(`- [ ] ${label}: hoy dice "${a.between![0].toUpperCase()}${a.between!.slice(1)}". Su manzana da a ${sides.join(', ')}. ` +
       `(id: \`${l.id}\`)`)
-  } else if (!/\d/.test(a.street ?? '')) {
+  } else if (a.source === 'osm' && !/\d/.test(a.street ?? '')) {
     noNumber.push(`- [ ] ${label}: ${a.street}, ${a.between} (calle de OSM). Falta el número.`)
   } else {
-    done.push(`- ${label}: ${a.street}${a.also.length ? ` (otra entrada: ${a.also.join(', ')})` : ''} · ${a.source === 'osm' ? 'OSM' : 'confirmada por Camila'}`)
+    // Confirmadas por Camila: completas aunque no lleven número (las iglesias se conocen por su calle).
+    done.push(`- ${label}: ${doorsText(a) ?? a.street} · ${a.source === 'osm' ? 'OSM' : 'confirmada por Camila'}${NOTES[l.id] ? ` (${NOTES[l.id]})` : ''}`)
   }
 }
 

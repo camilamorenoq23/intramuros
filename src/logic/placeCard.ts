@@ -85,26 +85,49 @@ export interface PlaceAddress {
   /**
    * "Jr. Bolívar 350" o "Jr. Pizarro": SOLO si se sabe por qué calle se entra (addr:* de OSM o
    * confirmada por Camila). null si no se sabe: entonces la ficha dice solo "Entre X e Y".
+   * Con varias puertas, la principal.
    */
   street: string | null
   /** "entre Ayacucho y D. de Almagro" (la cuadra de la entrada; si no se sabe, la del lado más cercano). */
   between: string | null
   /** Otras puertas confirmadas: "Jr. Junín 648". */
   also: string[]
+  /** Todas las puertas (la principal primero), cada una con su cuadra. Vacío si no se sabe. */
+  doors: { name: string; between: string | null; main: boolean }[]
   /** De dónde sale: OSM (addr:*), confirmada por Camila o solo la manzana. */
   source: 'osm' | 'confirmada' | 'manzana'
 }
 
-/** La calle de la entrada, si se sabe: confirmada por Camila o addr:street de OSM (y es un lado de su manzana). */
-export function entranceSide(ctx: QuizContext, placeId: string): { side: BlockSide; number?: string; source: 'osm' | 'confirmada' } | null {
+/** Una puerta de un lugar: el lado de su manzana por el que se entra. */
+export interface Door { side: BlockSide; number?: string; main: boolean; source: 'osm' | 'confirmada' }
+
+/**
+ * Las puertas de un lugar, la principal primero (cierre de la Fase 5: un lugar puede tener varias).
+ * Confirmadas por Camila o, si no, la de addr:street de OSM. Solo valen las que dan a un lado de su
+ * manzana. Vacío si no se sabe por dónde se entra.
+ */
+export function placeDoors(ctx: QuizContext, placeId: string): Door[] {
   const sides = blockSides(ctx, placeId)
-  const confirmed = confirmedAddresses[placeId]
   const bySide = (streetId?: string) => sides.find((s) => s.streetId === streetId)
-  if (confirmed && bySide(confirmed.street)) return { side: bySide(confirmed.street)!, number: confirmed.number, source: 'confirmada' }
+  const confirmed = confirmedAddresses[placeId]
+  if (confirmed && bySide(confirmed.street)) {
+    const doors: Door[] = [{ side: bySide(confirmed.street)!, number: confirmed.number, main: true, source: 'confirmada' }]
+    for (const a of confirmed.also ?? []) {
+      const side = bySide(a.street)
+      if (side) doors.push({ side, number: a.number, main: !!a.main, source: 'confirmada' })
+    }
+    return doors
+  }
   const card = ctx.data.landmarks.find((l) => l.id === placeId)
   const fromOsm = card?.osmAddress ? streetFromOsm(card.osmAddress.street, ctx.data.streets) : null
-  if (fromOsm && bySide(fromOsm.id)) return { side: bySide(fromOsm.id)!, number: card?.osmAddress?.housenumber, source: 'osm' }
-  return null
+  if (fromOsm && bySide(fromOsm.id)) return [{ side: bySide(fromOsm.id)!, number: card?.osmAddress?.housenumber, main: true, source: 'osm' }]
+  return []
+}
+
+/** La puerta principal, si se sabe (confirmada por Camila o addr:street de OSM). */
+export function entranceSide(ctx: QuizContext, placeId: string): { side: BlockSide; number?: string; source: 'osm' | 'confirmada' } | null {
+  const door = placeDoors(ctx, placeId)[0]
+  return door ? { side: door.side, number: door.number, source: door.source } : null
 }
 
 /** "entre Ayacucho y D. de Almagro": las dos calles que cruzan ese lado, en su orden (de Larco a El Recreo o de Moche a Mansiche). */
@@ -124,16 +147,35 @@ export function placeAddress(ctx: QuizContext, landmarkId: string): PlaceAddress
   if (category === 'square' || category === 'walk') return null
   const sides = blockSides(ctx, landmarkId)
   if (!sides.length) return null
-  const entrance = entranceSide(ctx, landmarkId)
-  if (!entrance) return { street: null, between: betweenText(ctx, sides[0]), also: [], source: 'manzana' }
-  const name = addressName(streetOf(ctx, entrance.side.streetId))
-  const also = (confirmedAddresses[landmarkId]?.also ?? []).map((a) => `${addressName(streetOf(ctx, a.street))}${a.number ? ` ${a.number}` : ''}`)
+  const doors = placeDoors(ctx, landmarkId)
+  if (!doors.length) return { street: null, between: betweenText(ctx, sides[0]), also: [], doors: [], source: 'manzana' }
+  const named = doors.map((d) => ({
+    name: `${addressName(streetOf(ctx, d.side.streetId))}${d.number ? ` ${d.number}` : ''}`,
+    between: betweenText(ctx, d.side),
+    main: d.main,
+  }))
   return {
-    street: `${name}${entrance.number ? ` ${entrance.number}` : ''}`,
-    between: betweenText(ctx, entrance.side),
-    also,
-    source: entrance.source,
+    street: named[0].name,
+    between: named[0].between,
+    also: named.slice(1).map((d) => d.name),
+    doors: named,
+    source: doors[0].source,
   }
+}
+
+/** "A y B", "A, B y C". */
+const listText = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${andBefore(items.at(-1)!)} ${items.at(-1)}`)
+
+/**
+ * Con varias puertas: "Entrada principal: Jr. Pizarro · también por Jr. Bolognesi", o, si todas son
+ * principales, "Entradas principales: Jr. Gamarra y Jr. Independencia". null con una sola puerta.
+ */
+export function doorsText(address: PlaceAddress | null): string | null {
+  if (!address || address.doors.length < 2) return null
+  const main = address.doors.filter((d) => d.main).map((d) => d.name)
+  const others = address.doors.filter((d) => !d.main).map((d) => d.name)
+  if (!others.length) return `Entradas principales: ${listText(main)}`
+  return `${main.length > 1 ? 'Entradas principales' : 'Entrada principal'}: ${listText(main)} · también por ${listText(others)}`
 }
 
 /** Un tramo del camino: varias cuadras seguidas por la misma calle (0,5 = media cuadra). */
@@ -143,30 +185,35 @@ export interface Walk {
   legs: WalkLeg[]
   /** Esquina donde termina el camino (en la manzana del lugar), o la última antes de la puerta. */
   endCorner: string
-  /** Esquinas compartidas con la plaza: 2 = frente a ella; 1 = en diagonal. */
+  /** Esquinas compartidas con el punto de partida: 2 = frente a él; 1 = en diagonal. */
   sharedWithPlaza: number
   /** ¿Se sabe por qué calle se entra? Entonces el camino termina EN LA PUERTA (media cuadra por esa calle). */
   toDoor: boolean
-  /** La puerta da a la Plaza de Armas (o, sin puerta conocida, su manzana está frente a ella). */
+  /** La puerta a la que llega (con varias puertas, la más cercana al punto de partida). */
+  door: Door | null
+  /** La puerta da al punto de partida (o, sin puerta conocida, su manzana está frente a él). */
   facesPlaza: boolean
 }
 
 const DOOR = '__puerta'
 
 /**
- * Camino A PIE desde la Plaza de Armas hasta un lugar (a pie se puede ir en cualquier sentido).
+ * Camino A PIE hasta un lugar (a pie se puede ir en cualquier sentido), desde la Plaza de Armas o
+ * desde las esquinas que se den (`from`; Fase 6, recorrido guiado).
  * Busca el de menos cuadras y, entre esos, el de menos vueltas (prefiere no usar la Av. España).
- * Si se sabe por qué calle se entra (dirección de OSM o confirmada), el camino termina en la
- * puerta: llega a una esquina de ESE lado y sigue media cuadra por esa calle (Fase 5, Paso B).
+ * Si se sabe por qué calle se entra (dirección de OSM o confirmada), el camino termina en una
+ * puerta: llega a una esquina de ESE lado y sigue media cuadra por esa calle (Fase 5, Paso B). Con
+ * varias puertas, termina en la más cercana al punto de partida (cierre de la Fase 5).
  * Si no, termina en una esquina del lado más cercano a su posición, si se puede.
  */
-export function walkFromPlaza(ctx: QuizContext, landmarkId: string): Walk | null {
+export function walkFromPlaza(ctx: QuizContext, landmarkId: string, from?: string[]): Walk | null {
   const plaza = ctx.model.landmarks.find((l) => l.id === PLAZA_ID)
   const place = ctx.model.landmarks.find((l) => l.id === landmarkId)
-  if (!plaza || !place || !place.cornerIds.length) return null
-  const shared = place.cornerIds.filter((c) => plaza.cornerIds.includes(c)).length
+  const start = from ?? plaza?.cornerIds
+  if (!start?.length || !place || !place.cornerIds.length) return null
+  const shared = place.cornerIds.filter((c) => start.includes(c)).length
   const category = ctx.data.landmarks.find((l) => l.id === landmarkId)?.category
-  const door = category === 'square' || category === 'walk' ? null : entranceSide(ctx, landmarkId)?.side ?? null
+  const doors = category === 'square' || category === 'walk' ? [] : placeDoors(ctx, landmarkId)
   const front = new Set(blockSides(ctx, landmarkId)[0]?.corners ?? [])
   const adj = new Map<string, { to: string; streetId: string; length: number }[]>()
   const link = (a: string, b: string, streetId: string, length = 1) => adj.set(a, [...(adj.get(a) ?? []), { to: b, streetId, length }])
@@ -174,16 +221,18 @@ export function walkFromPlaza(ctx: QuizContext, landmarkId: string): Walk | null
     link(s.from, s.to, s.streetId)
     link(s.to, s.from, s.streetId)
   }
-  // La puerta: un punto a media cuadra de las dos esquinas de su lado.
-  if (door) for (const c of door.corners) link(c, DOOR, door.streetId, 0.5)
-  const facesPlaza = door ? door.corners.every((c) => plaza.cornerIds.includes(c)) : shared >= 2
+  // Cada puerta: un punto a media cuadra de las dos esquinas de su lado.
+  doors.forEach((d, i) => {
+    for (const c of d.side.corners) link(c, `${DOOR}${i}`, d.side.streetId, 0.5)
+  })
+  const doorOf = (node: string) => (node.startsWith(DOOR) ? doors[Number(node.slice(DOOR.length))] : null)
   // Dijkstra sobre (esquina, calle por la que se llegó): 1 por cuadra, 0,4 por vuelta, 0,5 extra en la Av. España.
   type State = { corner: string; streetId: string | null; cost: number; prev: State | null }
   const best = new Map<string, number>()
-  const queue: State[] = plaza.cornerIds.map((c) => ({ corner: c, streetId: null, cost: 0, prev: null }))
-  const targets = new Set(door ? [DOOR] : place.cornerIds)
+  const queue: State[] = start.map((c) => ({ corner: c, streetId: null, cost: 0, prev: null }))
+  const targets = new Set(doors.length ? doors.map((_, i) => `${DOOR}${i}`) : place.cornerIds)
   // Sin puerta conocida, llegar a una esquina del lado donde está el lugar vale un poco más.
-  const score = (st: State) => st.cost + (door || front.has(st.corner) ? 0 : 0.3)
+  const score = (st: State) => st.cost + (doors.length || front.has(st.corner) ? 0 : 0.3)
   let done: State | null = null
   while (queue.length) {
     queue.sort((x, y) => x.cost - y.cost)
@@ -203,23 +252,26 @@ export function walkFromPlaza(ctx: QuizContext, landmarkId: string): Walk | null
     }
   }
   if (!done) return null
+  const door = doorOf(done.corner)
+  const facesPlaza = doors.length ? doors.some((d) => d.side.corners.every((c) => start.includes(c))) : shared >= 2
   // Se reconstruye el camino y se agrupa por calle.
   const steps: { from: string; to: string; streetId: string }[] = []
   for (let s: State | null = done; s?.prev; s = s.prev) steps.unshift({ from: s.prev.corner, to: s.corner, streetId: s.streetId! })
   const legs: WalkLeg[] = []
   for (const st of steps) {
     // La media cuadra hasta la puerta va hacia la otra esquina de ese lado.
-    const to = st.to === DOOR ? door!.corners.find((c) => c !== st.from)! : st.to
+    const stepDoor = doorOf(st.to)
+    const to = stepDoor ? stepDoor.side.corners.find((c) => c !== st.from)! : st.to
     const a = ctx.data.intersections.find((i) => i.id === st.from)!
     const b = ctx.data.intersections.find((i) => i.id === to)!
     const toward = st.streetId === RING ? '' : towardSide(DIRECTION_SIDE[imageDirection(a, b)])
-    const blocks = st.to === DOOR ? 0.5 : 1
+    const blocks = stepDoor ? 0.5 : 1
     const last = legs.at(-1)
     if (last && last.streetId === st.streetId && last.toward === toward) last.blocks += blocks
     else legs.push({ streetId: st.streetId, blocks, toward })
   }
-  const endCorner = done.corner === DOOR ? steps.at(-1)!.from : done.corner
-  return { legs, endCorner, sharedWithPlaza: shared, toDoor: !!door, facesPlaza }
+  const endCorner = door ? (steps.at(-1)?.from ?? done.corner) : done.corner
+  return { legs, endCorner, sharedWithPlaza: shared, toDoor: !!door, door, facesPlaza }
 }
 
 /** "2 cuadras", "media cuadra", "1 cuadra y media" (después del primer tramo, "y 1 por…"). */

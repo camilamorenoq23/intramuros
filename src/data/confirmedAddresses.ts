@@ -5,14 +5,25 @@
 // `street` es el id de la calle de la app (src/data/streets.ts).
 
 export interface ConfirmedAddress {
+  /** La puerta principal (la habitual). */
   street: string
   number?: string
-  /** Otras puertas (por ejemplo, una galería con salida a dos calles). */
-  also?: { street: string; number?: string }[]
+  /**
+   * Otras puertas (por ejemplo, una galería con salida a dos calles). `main: true` = también es
+   * principal (San Francisco: se entra por las dos).
+   */
+  also?: { street: string; number?: string; main?: boolean }[]
 }
 
 export const confirmedAddresses: Record<string, ConfirmedAddress> = {
   'casa-de-la-emancipacion': { street: 'pizarro', number: '610' },
   'teatro-san-juan': { street: 'independencia', number: '681' },
   'galerias-minchola': { street: 'bolivar', number: '682', also: [{ street: 'junin', number: '648' }] },
+  // Cierre de la Fase 5 (confirmado por Camila): iglesias con más de una puerta.
+  'iglesia-santo-domingo': { street: 'pizarro', also: [{ street: 'bolognesi' }] },
+  // Puerta principal a Bolívar, no a Orbegoso (OSM dice Orbegoso). "Bolívar 518" sale en una sola
+  // guía turística (realjourneytravels.com): sin segunda fuente, va sin número.
+  'iglesia-san-agustin': { street: 'bolivar' },
+  // Dos puertas principales; se entra por las dos. "Colón 744" (Andina) no coincide: descartada.
+  'iglesia-san-francisco': { street: 'gamarra', also: [{ street: 'independencia', main: true }] },
 }

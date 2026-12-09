@@ -4,7 +4,7 @@ import { CATEGORY_LABELS } from '../components/categories.ts'
 import { descriptions } from '../data/descriptions.ts'
 import { landmarks, referencePoints, type LandmarkCategory } from '../data/index.ts'
 import { quizCtx } from '../logic/appModel.ts'
-import { placeAddress, walkText } from '../logic/placeCard.ts'
+import { doorsText, placeAddress, walkText } from '../logic/placeCard.ts'
 import { placePhoto } from '../logic/placePhotos.ts'
 import { streetViewLink } from '../logic/streetView.ts'
 
@@ -113,7 +113,7 @@ export default function ReviewCardsScreen({ id, onGo }: { id?: string; onGo: (id
 
           <div className="rounded-card border border-line bg-white p-3 text-sm">
             <h3 className="mb-1 font-bold uppercase tracking-wide text-muted">Dirección y cómo llegar</h3>
-            {address ? <p>{address.street ?? '(calle por confirmar)'} · {address.between} · <i>{address.source}</i></p> : <p className="text-muted">Sin dirección (plaza, paseo o punto de referencia).</p>}
+            {address ? <p>{doorsText(address) ?? address.street ?? '(calle por confirmar)'} · {address.between} · <i>{address.source}</i></p> : <p className="text-muted">Sin dirección (plaza, paseo o punto de referencia).</p>}
             {walk && <p className="mt-1">{walk}</p>}
             {streetView && <p className="mt-1"><a href={streetView} target="_blank" rel="noreferrer" className="underline">Abrir Street View</a></p>}
           </div>
