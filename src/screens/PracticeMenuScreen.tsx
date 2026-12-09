@@ -36,7 +36,7 @@ function PracticeMenuScreen({ onStart, onBack }: PracticeMenuScreenProps) {
   const [trial, setTrial] = useState<Question | null>(null)
   const openTrial = () => setTrial(buildSession(quizCtx, Math.floor(Math.random() * 1e6), { type, level })[0] ?? null)
   const choices: { id: SessionConfig['type']; label: string; hint: string; example?: string }[] = [
-    { id: 'mezcla', label: 'Ronda mezclada', hint: 'Un poco de cada uno de los 8 juegos.' },
+    { id: 'mezcla', label: 'Ronda mezclada', hint: `Un poco de cada uno de los ${QUESTION_TYPES.length} juegos.` },
     ...QUESTION_TYPES.map((t) => ({ id: t, label: TYPE_LABELS[t], hint: TYPE_DESCRIPTIONS[t], example: TYPE_EXAMPLES[t] })),
   ]
   const pick = (id: SessionConfig['type']) => {

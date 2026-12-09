@@ -4,6 +4,7 @@ import { crossings } from './crossings.ts'
 import { detective } from './detective.ts'
 import { ladder } from './ladder.ts'
 import { locate } from './locate.ts'
+import { photo } from './photo.ts'
 import { createRng, shuffle } from './random.ts'
 import { trueFalse } from './trueFalse.ts'
 import { QUESTION_TYPES, type Answer, type Difficulty, type Generator, type Question, type QuestionType, type QuizContext, type Rng } from './types.ts'
@@ -20,6 +21,7 @@ export const GENERATORS: Record<QuestionType, Generator> = {
   detective,
   brujula: compass,
   ubicalo: locate,
+  foto: photo,
 }
 
 /**
@@ -56,8 +58,8 @@ export interface SessionConfig {
 }
 
 /**
- * Una ronda de 10 preguntas. Mezclada: los 8 tipos aparecen al menos una vez (y 2 se
- * repiten). De un tipo: 10 de ese tipo. Nunca se repite una pregunta, y en "mezcla" van
+ * Una ronda de 10 preguntas. Mezclada: los 9 tipos aparecen al menos una vez (y 1 se
+ * repite). De un tipo: 10 de ese tipo. Nunca se repite una pregunta, y en "mezcla" van
  * de más fácil a más difícil.
  */
 export function buildSession(ctx: QuizContext, seed: number, config: SessionConfig = { type: 'mezcla', level: 'mezcla' }): Question[] {

@@ -8,6 +8,8 @@ import { DIRECTION_SIDE, SIDE_NAME } from './questions/facts.ts'
 import { migrateProgress, PROGRESS_VERSION, recordLesson } from './questions/progress.ts'
 import { createRng } from './questions/random.ts'
 import type { QuizContext } from './questions/types.ts'
+import { descriptions } from '../data/descriptions.ts'
+import { photos } from '../data/photos.ts'
 
 // Pruebas de "Aprender" (Fase 4, Paso 4).
 // Lo más importante: los textos de las lecciones dicen lo mismo que los datos del mapa
@@ -24,9 +26,9 @@ const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const nameOf = (id: string) => data.streets.find((s) => s.id === id)!.name
 
 describe('Las lecciones', () => {
-  it('son 7, numeradas del 1 al 7, cada una con texto, mapa y 3 preguntas', () => {
-    expect(LESSONS.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7])
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(7)
+  it('son 8, numeradas del 1 al 8, cada una con texto, mapa y 3 preguntas', () => {
+    expect(LESSONS.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(8)
     for (const l of LESSONS) {
       expect(l.paragraphs.length).toBeGreaterThanOrEqual(2)
       expect(l.questions).toHaveLength(3)
@@ -245,6 +247,30 @@ describe('Las preguntas de cada lección (filtro por tema)', () => {
       const f = generateMatching(ctx, rng, lesson('excepciones').questions[0])!
       expect(f.body.mode === 'choice' && ['doble', 'peatonal'].includes(f.body.answer)).toBe(true)
     }
+  })
+})
+
+describe('Lección 8: los lugares que ves', () => {
+  const l8 = lesson('fachadas')
+  const text = l8.paragraphs.join(' ')
+  it('lo que dice de cada fachada coincide con su descripción, y los dos lugares tienen foto', () => {
+    expect(text).toContain('**Catedral** es amarilla, con dos torres')
+    expect(descriptions['catedral-de-trujillo'].recognize).toMatch(/amarilla.*dos torres/)
+    expect(text).toContain('**Casa Urquiaga** es azul, con rejas blancas')
+    expect(descriptions['casa-urquiaga'].recognize).toMatch(/azul con rejas blancas/)
+    for (const id of ['catedral-de-trujillo', 'casa-urquiaga']) expect(photos[id], id).toBeDefined()
+  })
+  it('la Catedral queda cruzando Orbegoso y la Casa Urquiaga cruzando Pizarro, desde la Plaza de Armas', () => {
+    const streetsOf = (id: string) => data.landmarks.find((l) => l.id === id)!.streets
+    expect(streetsOf('catedral-de-trujillo')).toContain('orbegoso')
+    expect(streetsOf('casa-urquiaga')).toContain('pizarro')
+    expect(streetsOf('plaza-de-armas')).toEqual(expect.arrayContaining(['orbegoso', 'pizarro']))
+    // Cruzando: la manzana de enfrente, no la misma.
+    expect(streetsOf('catedral-de-trujillo')).not.toContain('d-de-almagro')
+    expect(streetsOf('casa-urquiaga')).not.toContain('independencia')
+  })
+  it('sus 3 preguntas son de "Reconócelo por la foto", fácil, medio y difícil', () => {
+    expect(l8.questions.map((q) => [q.type, q.difficulty])).toEqual([['foto', 'facil'], ['foto', 'medio'], ['foto', 'dificil']])
   })
 })
 

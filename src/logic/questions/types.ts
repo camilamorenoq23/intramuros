@@ -6,11 +6,11 @@ import type { PerspectiveId } from '../perspective.ts'
 // Cada pregunta la arma un "generador" a partir del grafo (calles, esquinas, cuadras,
 // lugares y entradas); ninguna está escrita a mano.
 
-export type QuestionType = 'escalera' | 'cruces' | 'flechas' | 'quien-soy' | 'verdadero-falso' | 'detective' | 'brujula' | 'ubicalo'
+export type QuestionType = 'escalera' | 'cruces' | 'flechas' | 'quien-soy' | 'verdadero-falso' | 'detective' | 'brujula' | 'ubicalo' | 'foto'
 
 export type Difficulty = 'facil' | 'medio' | 'dificil'
 
-export const QUESTION_TYPES: QuestionType[] = ['escalera', 'cruces', 'flechas', 'quien-soy', 'verdadero-falso', 'detective', 'brujula', 'ubicalo']
+export const QUESTION_TYPES: QuestionType[] = ['escalera', 'cruces', 'flechas', 'quien-soy', 'verdadero-falso', 'detective', 'brujula', 'ubicalo', 'foto']
 
 export const TYPE_LABELS: Record<QuestionType, string> = {
   escalera: 'Escalera',
@@ -21,6 +21,7 @@ export const TYPE_LABELS: Record<QuestionType, string> = {
   detective: 'Detective',
   brujula: 'Brújula',
   ubicalo: 'Ubícalo',
+  foto: 'Reconócelo por la foto',
 }
 
 /** Qué haces en cada tipo (para el menú de "Practicar"). */
@@ -33,6 +34,7 @@ export const TYPE_DESCRIPTIONS: Record<QuestionType, string> = {
   detective: 'Descubre una esquina: con menos pistas, más puntos.',
   brujula: 'Entra por una avenida y di qué te queda a la izquierda o a la derecha.',
   ubicalo: 'Encuentra calles y manzanas en el mapa.',
+  foto: 'Mira la foto de un lugar y descubre cuál es y dónde está.',
 }
 
 /**
@@ -48,6 +50,7 @@ export const TYPE_EXAMPLES: Record<QuestionType, string> = {
   detective: 'Pista 1: está sobre Pizarro. Pista 2: toca la Plaza de Armas…',
   brujula: 'Entras por la Av. Larco: ¿la Plaza de Armas te queda a la izquierda o a la derecha?',
   ubicalo: 'Toca en el mapa la calle Independencia.',
+  foto: 'Mira la foto: ¿es la Catedral, La Merced, San Agustín o Santo Domingo?',
 }
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = { facil: 'Fácil', medio: 'Medio', dificil: 'Difícil' }
@@ -83,6 +86,8 @@ export interface Question {
   type: QuestionType
   difficulty: Difficulty
   prompt: string
+  /** Reconócelo por la foto: el lugar cuya foto se muestra (sin su nombre), con su crédito debajo. */
+  photo?: string
   /** Detective: pistas que se revelan una por una. */
   clues?: string[]
   body: QuestionBody

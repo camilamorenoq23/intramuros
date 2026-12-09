@@ -27,7 +27,7 @@ const ReviewCardsScreen = import.meta.env.DEV ? lazy(() => import('./screens/Rev
 // Practicar (Fase 3): #practicar es el menú; una ronda es #practicar/<tipo>/<nivel>/<semilla>,
 // por ejemplo #practicar/mezcla/medio/1234 o #practicar/detective/dificil/7 (la semilla
 // decide qué preguntas salen: la misma semilla da la misma ronda).
-// Aprender (Fase 4, Paso 4): #aprender es la lista de lecciones; #aprender/1 a #aprender/7, cada lección.
+// Aprender (Fase 4, Paso 4): #aprender es la lista de lecciones; #aprender/1 a #aprender/8, cada lección.
 
 type Route =
   | { screen: 'home' }

@@ -3,7 +3,7 @@ import { generate, GENERATORS } from './questions/engine.ts'
 import { createRng } from './questions/random.ts'
 import type { Difficulty, Question, QuestionType, QuizContext, Rng } from './questions/types.ts'
 
-// "Aprender" (Fase 4, Paso 4): 7 lecciones cortas, una tras otra.
+// "Aprender" (Fase 4, Paso 4): 8 lecciones cortas, una tras otra (la 8, de la Fase 5: las fotos).
 // Cada lección tiene:
 // - un mapa que resalta su tema;
 // - un texto de 2 o 3 párrafos (lo que va entre ** ** se ve en negrita);
@@ -47,7 +47,7 @@ export interface LessonQuestion {
 export interface Lesson {
   /** Id estable: se usa para guardar el progreso. */
   id: string
-  /** 1 a 7 (también es su dirección: #aprender/1). */
+  /** 1 a 8 (también es su dirección: #aprender/1). */
   number: number
   title: string
   /** Una frase que resume la lección (en la lista de lecciones). */
@@ -83,7 +83,7 @@ const PORTALS = [
 ]
 const street = (id: string): MapTarget => ({ kind: 'street', id })
 
-// ── Las 7 lecciones ─────────────────────────────────────────────────
+// ── Las 8 lecciones ─────────────────────────────────────────────────
 
 export const LESSONS: Lesson[] = [
   {
@@ -233,6 +233,26 @@ export const LESSONS: Lesson[] = [
       { type: 'verdadero-falso', difficulty: 'facil', accept: fact('portal-auto') },
       { type: 'verdadero-falso', difficulty: 'dificil', accept: fact('entrar-en-auto') },
       { type: 'brujula', difficulty: 'facil' },
+    ],
+  },
+  {
+    id: 'fachadas',
+    number: 8,
+    title: 'Los lugares que ves',
+    summary: 'Reconocer los lugares por su fachada, como los ves al caminar.',
+    paragraphs: [
+      'Cada lugar tiene una **cara**: su fachada. Si la reconoces, sabes dónde estás aunque no veas el letrero de la calle.',
+      'Fíjate en lo que no cambia: el **color**, las **torres** y la **puerta**. La **Catedral** es amarilla, con dos torres, cruzando Orbegoso desde la Plaza de Armas. La **Casa Urquiaga** es azul, con rejas blancas, cruzando Pizarro.',
+      'En Explorar, la ficha de cada lugar tiene su foto y una línea de **cómo reconocerlo**. Cada foto lleva el nombre de quien la tomó.',
+    ],
+    map: {
+      highlights: [{ kind: 'landmark', id: 'catedral-de-trujillo' }, { kind: 'landmark', id: 'casa-urquiaga' }, { kind: 'landmark', id: 'plaza-de-armas' }],
+      names: true, onlyNames: ['d-de-almagro', 'orbegoso', 'pizarro', 'independencia'], places: true,
+    },
+    questions: [
+      { type: 'foto', difficulty: 'facil' },
+      { type: 'foto', difficulty: 'medio' },
+      { type: 'foto', difficulty: 'dificil' },
     ],
   },
 ]

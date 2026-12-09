@@ -49,4 +49,13 @@ describe('Descripciones de las fichas', () => {
       expect(text, id).not.toMatch(/Camila|mi imagen|tu imagen/i)
     }
   })
+
+  it('las listas terminan con "y" (nunca "A, B, C."), como en las preguntas', () => {
+    for (const { id, text: raw } of texts) {
+      const text = raw.replace(/\b(Av|Jr|[A-Z])\./g, '$1')
+      for (const m of text.matchAll(/[^,.;:?]+, [^,.;:?]+(?:, [^,.;:?]+)+[.;:?]/g)) {
+        expect(m[0].split(', ').at(-1), `${id}: "${m[0]}"`).toMatch(/ (y|e) /)
+      }
+    }
+  })
 })

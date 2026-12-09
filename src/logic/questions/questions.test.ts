@@ -13,6 +13,8 @@ import { createRng } from './random.ts'
 import { canEnterByCar, portalType } from '../portalType.ts'
 import { QUESTION_TYPES, TYPE_EXAMPLES, type Difficulty, type Question, type QuestionType, type QuizContext } from './types.ts'
 import { WHAT } from './whoAmI.ts'
+import { photos } from '../../data/photos.ts'
+import { PHOTO_IN_DOUBT } from '../placePhotos.ts'
 
 // Pruebas del motor de preguntas (Fase 3).
 // La regla de oro: cada pregunta tiene UNA sola respuesta correcta según los datos, y
@@ -285,6 +287,43 @@ function check(q: Question): void {
       expect(q.prompt).toContain(l.name)
       return
     }
+    case 'foto': {
+      // La foto es del lugar de la respuesta, tiene sus créditos y no está en duda.
+      const id = p.landmark as string
+      expect(q.photo).toBe(id)
+      expect(photos[id]?.author, id).toBeTruthy()
+      expect(PHOTO_IN_DOUBT.has(id), id).toBe(false)
+      const target = data.landmarks.find((l) => l.id === id)!
+      // El enunciado nunca dice el nombre del lugar.
+      expect(q.prompt).not.toContain(target.name)
+      if (body.mode === 'choice' && q.difficulty === 'facil') {
+        // 4 nombres distintos; las opciones falsas son del mismo tipo (o de uno parecido).
+        expect(body.answer).toBe(id)
+        expect(new Set(body.options.map((o) => o.label)).size).toBe(4)
+        const same = body.options.filter((o) => data.landmarks.find((l) => l.id === o.id)!.category === target.category)
+        expect(same.length, q.id).toBeGreaterThanOrEqual(Math.min(4, data.landmarks.filter((l) => l.category === target.category).length))
+        return
+      }
+      if (body.mode === 'choice') {
+        // Entre qué calles: una sola opción describe la manzana que encierra el ícono del lugar.
+        const at = model.landmarks.find((x) => x.id === id)!.at
+        const holding = model.blocks.filter((b) => pointInPolygon(at, b.cornerIds.map(cornerPt)))
+        expect(holding).toHaveLength(1)
+        const right = body.options.filter((o) => {
+          const other = model.landmarks.find((x) => x.id === o.id)!.at
+          return pointInPolygon(other, holding[0].cornerIds.map(cornerPt))
+        })
+        expect(right.map((o) => o.id)).toEqual([body.answer])
+        expect(new Set(body.options.map((o) => o.label)).size).toBe(4)
+        return
+      }
+      if (body.mode !== 'map') throw new Error('modo')
+      const at = model.landmarks.find((x) => x.id === id)!.at
+      const holding = model.blocks.filter((b) => pointInPolygon(at, b.cornerIds.map(cornerPt)))
+      expect(holding.map((b) => b.id)).toEqual([body.answer.id])
+      expect(q.map?.places, q.id).toBe(false)
+      return
+    }
     case 'brujula': {
       if (body.mode !== 'choice') throw new Error('modo')
       const e = data.entries.find((x) => x.id === p.entry)!
@@ -547,6 +586,11 @@ describe('Ejemplos del menú de Practicar (Ajustes, Paso 4)', () => {
     const e = data.entries.find((x) => x.id === 'av-larco')!
     expect(canEnterByCar(portalType(e, data.segments))).toBe(true)
     expect(data.landmarks.find((l) => l.id === 'plaza-de-armas')!.streets).toContain(e.continuationOf)
+  })
+  it('Reconócelo por la foto: las 4 son iglesias y la Catedral tiene foto', () => {
+    const names = ['Catedral de Trujillo', 'Iglesia de La Merced', 'Iglesia San Agustín', 'Iglesia Santo Domingo']
+    for (const n of names) expect(data.landmarks.find((l) => l.name === n)?.category, n).toBe('church')
+    expect(photos['catedral-de-trujillo']).toBeDefined()
   })
   it('ningún ejemplo usa arriba, abajo ni izquierda/derecha sin decir desde qué entrada', () => {
     for (const [type, text] of Object.entries(TYPE_EXAMPLES)) {

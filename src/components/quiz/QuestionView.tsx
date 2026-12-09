@@ -6,9 +6,11 @@ import { answerText } from '../../logic/questions/answers.ts'
 import { isCorrect, questionPoints } from '../../logic/questions/engine.ts'
 import { DIFFICULTY_LABELS, TYPE_LABELS, type Answer, type Question, type QuizContext } from '../../logic/questions/types.ts'
 import type { PerspectiveId } from '../../logic/perspective.ts'
+import { placePhoto } from '../../logic/placePhotos.ts'
 import { useSettings } from '../../logic/settingsStore.ts'
 import { TopBar } from '../identity/IdentityParts.tsx'
 import { SideColumn, SplitSheet } from '../PanelParts.tsx'
+import { PhotoCredit } from '../PlaceCardParts.tsx'
 import { WIDE_SCREEN, useMediaQuery } from '../useMediaQuery.ts'
 import LadderList from './LadderList.tsx'
 import { Mark } from './Mark.tsx'
@@ -111,6 +113,7 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
   }
 
   const pointsIfNow = q.clues ? questionPoints(q, true, cluesShown) : 1
+  const photo = q.photo ? placePhoto(q.photo, data.landmarks.find((l) => l.id === q.photo)) : undefined
 
   const panel = (
     <div className="flex flex-col gap-3">
@@ -127,6 +130,18 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
         </div>
       )}
       {q.hint && <p className="rounded-btn bg-ochre-soft px-3 py-2 text-sm text-ink">💡 {q.hint}</p>}
+
+      {/* Reconócelo por la foto: la foto (sin el nombre del lugar) y su crédito debajo */}
+      {photo && (
+        <figure className="flex flex-col gap-1.5">
+          <img
+            src={photo.url} alt="Foto del lugar de la pregunta" loading="eager"
+            width={photo.width} height={photo.height}
+            className="block max-h-[38vh] w-full rounded-card bg-sand object-contain"
+          />
+          <figcaption><PhotoCredit photo={photo} /></figcaption>
+        </figure>
+      )}
 
       {/* Detective: las pistas aparecen una por una */}
       {q.clues && (

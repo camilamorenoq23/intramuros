@@ -107,6 +107,19 @@ function Ubicalo() {
   )
 }
 
+function Foto() {
+  // Una foto: el marco, una fachada con su arco y el sol; el sol destella (como un flash).
+  return (
+    <>
+      <rect x={5} y={8} width={30} height={24} rx={3} {...STROKE} />
+      <path d="M11 28v-9l6-5 6 5v9" {...STROKE} />
+      <path d="M15 28v-4a2 2 0 0 1 4 0v4" fill={C.almagre} stroke={C.wall} strokeWidth={1.6} strokeLinejoin="round" />
+      <path d="M8 28h24" {...STROKE} stroke={C.line} />
+      <circle cx={28.5} cy={14.5} r={2.8} fill={C.ochre} stroke={C.wall} strokeWidth={1.6} className="game-anim-pulse" />
+    </>
+  )
+}
+
 function Mezcla() {
   // Ronda mezclada: cuatro baldosas que se acomodan.
   return (
@@ -128,6 +141,7 @@ const ICONS: Record<QuestionType | 'mezcla', () => ReactElement> = {
   detective: Detective,
   brujula: Brujula,
   ubicalo: Ubicalo,
+  foto: Foto,
   mezcla: Mezcla,
 }
 

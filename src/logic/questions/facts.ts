@@ -194,8 +194,8 @@ export function ahead(frame: EntryFrame, p: Pt): number {
 
 /** Artículo de un lugar según cómo empieza su nombre (las marcas van sin artículo: "BCP", "Portal F"). */
 function placeArticle(name: string): 'el' | 'la' | 'las' | '' {
-  if (/^(Iglesia|Catedral|Plazuela|Municipalidad|Plaza de |Casa |Corte )/.test(name)) return 'la'
-  if (/^(Colegio|Hospital|Teatro|Museo|Banco|Hotel|Club|Coliseo|Mercado|Paseo|Palacio|Local|Supermercado)\b/.test(name)) return 'el'
+  if (/^(Iglesia|Catedral|Plazuela|Municipalidad|Plaza de |Casa |Corte |Universidad )/.test(name)) return 'la'
+  if (/^(Colegio|Hospital|Teatro|Museo|Banco|Hotel|Club|Coliseo|Mercado|Paseo|Palacio|Paraninfo|Local|Supermercado)\b/.test(name)) return 'el'
   if (/^Galerías\b/.test(name)) return 'las'
   return ''
 }

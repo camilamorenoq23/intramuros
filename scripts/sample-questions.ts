@@ -6,6 +6,7 @@
 import { writeFileSync } from 'node:fs'
 import * as data from '../src/data/index.ts'
 import { buildCityMap } from '../src/logic/cityMap.ts'
+import { placePhoto } from '../src/logic/placePhotos.ts'
 import { answerText } from '../src/logic/questions/answers.ts'
 import { generate } from '../src/logic/questions/engine.ts'
 import { createRng } from '../src/logic/questions/random.ts'
@@ -51,6 +52,10 @@ QUESTION_TYPES.forEach((type, t) => {
     lines.push(`### ${t + 1}.${k + 1} · ${DIFFICULTY_LABELS[difficulty]} · ${MODE_TEXT[q.body.mode]}`, '')
     lines.push(q.prompt, '')
     if (q.hint) lines.push(`> Aclaración: ${q.hint}`, '')
+    if (q.photo) {
+      const p = placePhoto(q.photo)!
+      lines.push(`![Foto de la pregunta](../public${p.url})`, '', `<sub>Foto: ${p.author}${p.license ? ` · ${p.license}` : ''} (crédito debajo de la foto)</sub>`, '')
+    }
     if (q.clues) {
       q.clues.forEach((c, i) => lines.push(`${i + 1}. ${c}`))
       lines.push('')

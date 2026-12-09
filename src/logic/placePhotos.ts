@@ -16,6 +16,12 @@ export const placeDescription = (id: string, card?: PlaceCard): { about: string;
   return card?.description ? { about: card.description } : undefined
 }
 
+/**
+ * Fotos con una duda pendiente: se ven en la ficha, pero no entran a "Reconócelo por la foto"
+ * hasta confirmarlas (San Francisco: sobre la puerta de la foto dice "Padres Carmelitas").
+ */
+export const PHOTO_IN_DOUBT = new Set(['iglesia-san-francisco'])
+
 /** Nombre del sitio de donde sale la foto, para el crédito. */
 export const PROVIDER_NAMES: Record<PlacePhoto['provider'], string> = {
   commons: 'Wikimedia Commons',

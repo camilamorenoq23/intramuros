@@ -122,7 +122,7 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
               </button>
             ) : (
               <button type="button" onClick={onPractice} className="btn-wall min-h-[52px] rounded-btn px-4 font-bold">
-                Terminaste las 7 lecciones. Ir a Practicar →
+                Terminaste las {LESSONS.length} lecciones. Ir a Practicar →
               </button>
             )}
             <button type="button" onClick={restart} className="min-h-[48px] rounded-btn border-2 border-wall bg-surface px-4 font-semibold text-wall hover:bg-sand">
@@ -201,7 +201,7 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
 const STATE_NOTE: Record<LessonState, string> = { done: ' (completada)', review: ' (para repasar)', untried: '' }
 const STATE_BAR: Record<LessonState, string> = { done: 'bg-ochre', review: 'bg-ochre-soft', untried: 'bg-line-soft' }
 
-/** Barra de las 7 lecciones: la actual en almagre, las completadas en ocre, las para repasar en ocre claro. */
+/** Barra de las lecciones: la actual en almagre, las completadas en ocre, las para repasar en ocre claro. */
 export function LessonSteps({ current, done, className = '' }: { current: number; done: Record<string, LessonRecordV2 | undefined>; className?: string }) {
   return (
     <ol className={`flex items-center gap-1.5 ${className}`} aria-label={`Lección ${current} de ${LESSONS.length}`}>

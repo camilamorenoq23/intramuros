@@ -65,7 +65,7 @@ export const descriptions: Record<string, PlaceDescription> = {
   // ── Plazas y paseo ──
   'plaza-de-armas': {
     about: 'Es la plaza principal del Centro Histórico. En medio está el Monumento a la Libertad, obra del escultor alemán Edmund Moeller.',
-    recognize: 'Una estatua alta en el centro, rodeada de jardines, y la Catedral amarilla en uno de sus lados.',
+    recognize: 'Una estatua alta en el centro, rodeada de jardines. En uno de sus lados está la Catedral amarilla.',
     seenIn: 'foto',
     facts: [
       { claim: 'El Monumento a la Libertad es obra del escultor alemán Edmund Moeller.', sources: [S.wikiMonumento, S.correoMonumento] },
@@ -86,7 +86,7 @@ export const descriptions: Record<string, PlaceDescription> = {
   },
   'paseo-peatonal-pizarro': {
     about: 'Tramo del Jr. Pizarro cerrado a los autos: se camina entre casonas antiguas, tiendas y cafés.',
-    recognize: 'El piso de adoquines, sin autos, y balcones de madera en las casonas de los dos lados.',
+    recognize: 'El piso de adoquines y los balcones de madera de las casonas. No pasan autos.',
     seenIn: 'foto',
     facts: [],
   },
@@ -103,7 +103,7 @@ export const descriptions: Record<string, PlaceDescription> = {
   },
   'iglesia-la-merced': {
     about: 'Iglesia de la orden de La Merced. La iglesia que ves hoy es del siglo XVII.',
-    recognize: 'Muro color terracota, portada blanca y torres con campanarios, frente a una plazuela.',
+    recognize: 'Muro color terracota, portada blanca y torres con campanarios. Está frente a una plazuela.',
     seenIn: 'foto',
     facts: [
       { claim: 'La iglesia actual es del siglo XVII.', sources: [S.lpMerced, S.frMerced] },
@@ -209,7 +209,7 @@ export const descriptions: Record<string, PlaceDescription> = {
   // ── Educación ──
   'paraninfo-unt': {
     about: 'Local histórico de la Universidad Nacional de Trujillo. La universidad fue fundada por Simón Bolívar en 1824.',
-    recognize: 'Muro amarillo y, al medio, una fachada blanca y roja como de iglesia, con reja verde.',
+    recognize: 'Un muro amarillo con una fachada blanca y roja al medio, como de iglesia. Delante tiene una reja verde.',
     seenIn: 'foto',
     facts: [
       { claim: 'La Universidad Nacional de Trujillo fue fundada en 1824 por Simón Bolívar.', sources: [S.peruanoUnt, S.expresoUnt] },
@@ -380,7 +380,7 @@ export const descriptions: Record<string, PlaceDescription> = {
 
   // ── Puntos de referencia (fuera de las preguntas) ──
   'estadio-mansiche': {
-    about: 'El estadio de fútbol de la ciudad, junto a la Av. Mansiche, fuera de la muralla. Se inauguró en 1946.',
+    about: 'El estadio de fútbol de la ciudad, junto a la Av. Mansiche y fuera de la muralla. Se inauguró en 1946.',
     recognize: 'Sus tribunas rodean una cancha con pista atlética.',
     seenIn: 'foto',
     facts: [
