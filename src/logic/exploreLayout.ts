@@ -7,9 +7,14 @@ import type { ScreenRect } from './screenBox.ts'
 // Cuentas de la pantalla Explorar (funciones puras: reciben el tamaño y devuelven números).
 // Están aquí, y no en la pantalla, para que las pruebas usen EXACTAMENTE las mismas medidas.
 
-export const PEEK = 58 // alto del panel asomado (celular)
+export const PEEK = 66 // alto del panel asomado (celular): la manija y el título
 export const CARD_WIDTH = 320 // ancho de la tarjeta (compu)
-export const TAB_WIDTH = 40 // ancho de la tarjeta plegada en una pestaña (compu)
+export const CARD_LEFT = 12 // la tarjeta flota a 12 px del borde izquierdo
+// Pestaña para plegar y abrir el panel (Ajustes 2, Paso 2), como en Google Maps: grande,
+// pegada al borde derecho del panel y a media altura. Con el panel plegado, queda en el
+// borde izquierdo del mapa.
+export const TAB_WIDTH = 44
+export const TAB_HEIGHT = 64
 export const TIP_WIDTH = 300 // ancho del consejo de la perspectiva
 
 /**
@@ -25,11 +30,16 @@ export interface ExploreChrome {
   ghost?: boolean
 }
 
-/** Ancho que ocupa la tarjeta de la compu (abierta o plegada). */
-export const cardSpace = (collapsed = false) => (collapsed ? TAB_WIDTH : CARD_WIDTH)
+/** Ancho que ocupa la tarjeta de la compu arriba y abajo (plegada, nada: la pestaña está a media altura). */
+export const cardSpace = (collapsed = false) => (collapsed ? 0 : CARD_WIDTH)
+
+/** Caja de la pestaña (compu): pegada a la tarjeta abierta, o al borde del mapa si está plegada. */
+export const tabBox = (H: number, collapsed = false): ScreenRect => ({
+  x: collapsed ? 0 : CARD_LEFT + CARD_WIDTH, y: Math.round(H / 2 - TAB_HEIGHT / 2), width: TAB_WIDTH, height: TAB_HEIGHT,
+})
 
 /** Dónde empieza (x) el botón de perspectiva. */
-export const perspectiveLeft = (wide: boolean, collapsed = false) => (wide ? cardSpace(collapsed) + 28 : 8)
+export const perspectiveLeft = (wide: boolean, collapsed = false) => (wide ? (collapsed ? 12 : CARD_WIDTH + 28) : 8)
 
 /** Caja del consejo de la perspectiva (debajo del botón). */
 export function tipBox(wide: boolean, W: number, collapsed = false): ScreenRect {
@@ -44,13 +54,13 @@ export const sheetSnaps = (H: number) => [PEEK, Math.round(H * 0.44), Math.round
 /** Márgenes para encuadrar: lo tapado por el panel y la fila de arriba. */
 export function paddingFor(wide: boolean, H: number, sheetIndex: number, collapsed = false): Padding {
   return wide
-    ? { top: 64, right: 70, bottom: 16, left: cardSpace(collapsed) + 28 }
+    ? { top: 64, right: 70, bottom: 16, left: collapsed ? TAB_WIDTH + 16 : CARD_WIDTH + 28 }
     : { top: 60, right: 12, bottom: sheetSnaps(H)[Math.min(sheetIndex, 1)] + 12, left: 12 }
 }
 
 /** Parte de la pantalla que no tapa el panel ni la tarjeta. */
 export function freeFor(wide: boolean, W: number, H: number, sheetHeight: number, collapsed = false): ScreenRect {
-  const left = cardSpace(collapsed) + 24
+  const left = collapsed ? TAB_WIDTH + 8 : CARD_WIDTH + 24
   return wide ? { x: left, y: 0, width: W - left, height: H } : { x: 0, y: 0, width: W, height: H - sheetHeight }
 }
 
@@ -65,7 +75,9 @@ export function reservedFor(wide: boolean, W: number, H: number, sheetHeight: nu
   if (ghost) r.push({ x: W / 2 - 150, y: 54, width: 300, height: 44 })
   if (tip) r.push(tipBox(wide, W, collapsed))
   if (wide) {
-    r.push({ x: 0, y: 0, width: cardSpace(collapsed) + 20, height: H }) // tarjeta (o pestaña)
+    if (!collapsed) r.push({ x: 0, y: 0, width: CARD_WIDTH + 20, height: H }) // tarjeta
+    const tab = tabBox(H, collapsed)
+    r.push({ x: tab.x, y: tab.y - 4, width: tab.width + 8, height: tab.height + 8 }) // pestaña
     r.push({ x: W - 300, y: H - 84, width: 300, height: 84 }) // giro y crédito
   } else {
     r.push({ x: 0, y: H - sheetHeight, width: W, height: sheetHeight }) // panel
@@ -91,5 +103,8 @@ export function overviewView(
   const entry = perspective?.startsWith('entry:') ? [...model.entries, ...model.accesses].find((e) => `entry:${e.id}` === perspective) : undefined
   const sheetHeight = wide ? 0 : sheetSnaps(H)[Math.min(sheetIndex, 1)]
   const pad = paddingFor(wide, H, sheetIndex, chrome.collapsed)
-  return fitWithPortals(model, rotationDeg, W, H, pad, reservedFor(wide, W, H, sheetHeight, chrome), entry ? [entry.to] : [])
+  // En el celular, el consejo flota sobre el mapa sin achicarlo (Ajustes 2, Paso 2): el encuadre no lo
+  // cuenta; los nombres que quedarían debajo se corren o van al borde.
+  const fitChrome = wide ? chrome : { ...chrome, tip: false }
+  return fitWithPortals(model, rotationDeg, W, H, pad, reservedFor(wide, W, H, sheetHeight, fitChrome), entry ? [entry.to] : [])
 }

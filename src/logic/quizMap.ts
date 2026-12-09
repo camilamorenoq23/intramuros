@@ -1,4 +1,5 @@
 import type { CityMapModel } from './cityMap.ts'
+import { TAB_HEIGHT, TAB_WIDTH } from './exploreLayout.ts'
 import type { MapView } from './mapView.ts'
 import { fitWithPortals } from './portals.ts'
 import type { ScreenRect } from './screenBox.ts'
@@ -10,12 +11,17 @@ import type { ScreenRect } from './screenBox.ts'
 /** Margen mínimo alrededor de todo (px). */
 export const QUIZ_MAP_MARGIN = 6
 
-/** Zonas del mapa de las preguntas donde no van nombres: la brújula y el crédito de OpenStreetMap. */
-export function quizReserved(width: number, height: number): ScreenRect[] {
-  return [
+/**
+ * Zonas del mapa de las preguntas donde no van nombres: la brújula y el crédito de OpenStreetMap
+ * y, en la compu (`leftTab`), la pestaña del panel, en el borde izquierdo a media altura.
+ */
+export function quizReserved(width: number, height: number, leftTab = false): ScreenRect[] {
+  const r = [
     { x: width - 56, y: 0, width: 56, height: 56 },
     { x: width - 200, y: height - 22, width: 200, height: 22 },
   ]
+  if (leftTab) r.push({ x: 0, y: height / 2 - TAB_HEIGHT / 2 - 4, width: TAB_WIDTH + 8, height: TAB_HEIGHT + 8 })
+  return r
 }
 
 /**
@@ -23,6 +29,10 @@ export function quizReserved(width: number, height: number): ScreenRect[] {
  * `withAccesses`: si el mapa muestra también los accesos a la Av. España (las lecciones de
  * Aprende sí; las preguntas no, para que el mapa quede más limpio).
  */
-export function quizMapView(model: CityMapModel, rotationDeg: number, width: number, height: number, withAccesses = false, named?: ReadonlySet<string>): MapView {
-  return fitWithPortals(model, rotationDeg, width, height, QUIZ_MAP_MARGIN, quizReserved(width, height), [], withAccesses, named)
+export function quizMapView(
+  model: CityMapModel, rotationDeg: number, width: number, height: number, withAccesses = false, named?: ReadonlySet<string>, leftTab = false,
+): MapView {
+  const m = QUIZ_MAP_MARGIN
+  const padding = leftTab ? { top: m, right: m, bottom: m, left: TAB_WIDTH + m } : m
+  return fitWithPortals(model, rotationDeg, width, height, padding, quizReserved(width, height, leftTab), [], withAccesses, named)
 }

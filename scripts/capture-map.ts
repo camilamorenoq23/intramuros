@@ -35,7 +35,10 @@ const VIEWS: [string, string][] = [
 ]
 // Si se pasan estados por la línea de comandos, se capturan esos en lugar de la lista.
 const custom = process.argv[4]?.split(',').map((spec): [string, string] => {
-  const [name, state] = spec.includes('=') ? spec.split('=') : [spec.split('>')[0].replace(/^#/, '').replaceAll('/', '-'), spec]
+  // El nombre va antes del PRIMER "=" (un selector puede llevar más "=" adentro).
+  const eq = spec.indexOf('=')
+  const named = eq > 0 && !spec.slice(0, eq).includes('>')
+  const [name, state] = named ? [spec.slice(0, eq), spec.slice(eq + 1)] : [spec.split('>')[0].replace(/^#/, '').replaceAll('/', '-'), spec]
   return [name, state]
 })
 const SHOTS = custom ?? VIEWS

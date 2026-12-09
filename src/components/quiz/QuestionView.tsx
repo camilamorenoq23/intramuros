@@ -6,6 +6,7 @@ import { answerText } from '../../logic/questions/answers.ts'
 import { isCorrect, questionPoints } from '../../logic/questions/engine.ts'
 import { DIFFICULTY_LABELS, TYPE_LABELS, type Answer, type Question, type QuizContext } from '../../logic/questions/types.ts'
 import { TopBar } from '../identity/IdentityParts.tsx'
+import { SideColumn, SplitSheet } from '../PanelParts.tsx'
 import { WIDE_SCREEN, useMediaQuery } from '../useMediaQuery.ts'
 import LadderList from './LadderList.tsx'
 import { Mark } from './Mark.tsx'
@@ -54,6 +55,9 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
   const [cluesShown, setCluesShown] = useState(1)
   const [result, setResult] = useState<QuestionResult | null>(null)
   const checked = result !== null
+  // Panel plegable (Ajustes 2, Paso 2): abierto en la compu; en el celular, a media altura.
+  const [open, setOpen] = useState(true)
+  const [sheet, setSheet] = useState(1)
 
   const answer: Answer | null =
     body.mode === 'order' ? order : body.mode === 'map' ? (tapped?.target ?? null) : choice
@@ -195,42 +199,59 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
     </div>
   )
 
+  const map = showMap && (
+    <section className="relative min-h-0 min-w-0 flex-1" aria-label="Mapa">
+      <QuizMap
+        key={`${q.id}-${checked}`}
+        model={model} perspective={perspective}
+        names={checked || !!spec?.names} places={checked || !!spec?.places}
+        onlyNames={checked && body.mode === 'order' ? body.answer : undefined}
+        selection={!checked ? (tapped?.target ?? null) : null}
+        highlights={highlights} focusEntries={focusEntries}
+        missedAt={result && !result.correct && body.mode === 'map' ? tapped?.at : null}
+        accept={body.mode === 'map' && !checked ? body.accept : undefined}
+        onTap={(target, at) => {
+          setTapped({ target, at })
+          // Al tocar algo, el panel se abre solo (para ver lo elegido y el botón).
+          if (wide) setOpen(true)
+          else if (sheet === 0) setSheet(1)
+        }}
+        // En Practicar difícil se esconden los puntos de referencia; en las lecciones, siempre se ven.
+        references={lesson || q.difficulty !== 'dificil'}
+        accesses={lesson}
+        leftTab={wide}
+      />
+    </section>
+  )
+
   return (
     <main className="flex h-dvh flex-col bg-ground">
       <QuizHeader current={current} total={total} onExit={onExit} exitLabel={lesson ? 'Salir de la lección' : undefined} />
-      <div className={`flex min-h-0 flex-1 ${wide ? 'flex-row' : 'flex-col'}`}>
-        {showMap && (
-          <section className={`min-h-[200px] flex-1 ${wide ? 'order-2' : ''}`} aria-label="Mapa">
-            <QuizMap
-              key={`${q.id}-${checked}`}
-              model={model} perspective={perspective}
-              names={checked || !!spec?.names} places={checked || !!spec?.places}
-              onlyNames={checked && body.mode === 'order' ? body.answer : undefined}
-              selection={!checked ? (tapped?.target ?? null) : null}
-              highlights={highlights} focusEntries={focusEntries}
-              missedAt={result && !result.correct && body.mode === 'map' ? tapped?.at : null}
-              accept={body.mode === 'map' && !checked ? body.accept : undefined}
-              onTap={(target, at) => setTapped({ target, at })}
-              // En Practicar difícil se esconden los puntos de referencia; en las lecciones, siempre se ven.
-              references={lesson || q.difficulty !== 'dificil'}
-              accesses={lesson}
-            />
-          </section>
-        )}
+      {!showMap ? (
+        // Sin mapa: la pregunta en una tarjeta centrada.
         <section
           aria-label="Pregunta"
-          className={`flex flex-col bg-white ${
-            !showMap
-              ? 'mx-auto my-0 w-full max-w-xl flex-1 sm:my-6 sm:flex-none sm:rounded-card sm:border sm:border-line sm:shadow-sm'
-              : wide
-                ? 'order-1 w-[400px] shrink-0 border-r border-line'
-                : 'max-h-[64%] shrink-0 rounded-t-sheet border-t border-line shadow-[0_-4px_12px_rgba(0,0,0,0.08)]'
-          }`}
+          className="mx-auto my-0 flex w-full max-w-xl flex-1 flex-col bg-white sm:my-6 sm:flex-none sm:rounded-card sm:border sm:border-line sm:shadow-sm"
         >
           <div className="min-h-0 flex-1 overflow-y-auto p-4">{panel}</div>
           {action}
         </section>
-      </div>
+      ) : wide ? (
+        <div className="flex min-h-0 flex-1">
+          <SideColumn open={open} onToggle={() => setOpen(!open)} width={400} label="Pregunta">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">{panel}</div>
+            {action}
+          </SideColumn>
+          {map}
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">
+          {map}
+          <SplitSheet index={sheet} onIndexChange={setSheet} minHeight={150} label="Pregunta" footer={action}>
+            <div className="px-4 pb-4">{panel}</div>
+          </SplitSheet>
+        </div>
+      )}
     </main>
   )
 }

@@ -58,6 +58,7 @@ Fases 0 a 3 cerradas. Se trabajan en orden: 4 → 5 → 6 → 7 → 8.
 - En la imagen el norte apunta a 135° (abajo a la derecha).
 - src/data/geometry.ts se GENERA con `npm run osm:geometry`; no editar a mano. Los datos crudos de OSM están en referencia/osm/ (privado).
 - Pantalla "Verificar" = herramienta interna. Explorar: src/screens/ExploreScreen.tsx (estado), src/components/MapCanvas.tsx (gestos; fondo en metros en BaseMap.tsx, nombres/flechas/íconos en mapOverlay.tsx) y la lógica en src/logic (cityMap, explore, exploreLayout, perspective, portals, search, hitTest, mapView, settingsStore). Preferencias guardadas con Zustand en localStorage (`intramuros-explorar`).
+- Panel plegable (Ajustes 2, Paso 2), igual en Explorar, lecciones y preguntas: en la compu, pestaña grande (44 × 64 px) pegada al borde derecho del panel, a media altura (plegado, queda en el borde izquierdo del mapa); en el celular, panel de abajo con 3 alturas (mínima, media, completa) y manija. Piezas en src/components/PanelParts.tsx; medidas en src/logic/exploreLayout.ts.
 - Crédito obligatorio visible en el mapa: "© OpenStreetMap contributors".
 - Pendiente para el final, no ahora: falsas alarmas conocidas de scripts/osm-compare.ts.
 - Ideas aprobadas para fases futuras (no hacerlas antes):

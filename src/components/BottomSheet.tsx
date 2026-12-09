@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode, type PointerEvent } from 'react'
+import { useRef, useState, type MouseEvent, type ReactNode, type PointerEvent } from 'react'
+import { GripBar, gripLabel } from './PanelParts.tsx'
 
 // Panel inferior arrastrable (celular). Tiene varias alturas fijas ("paradas"),
 // de menor a mayor; por ejemplo: asomado, a media altura y abierto.
@@ -20,6 +21,8 @@ interface BottomSheetProps {
 
 function BottomSheet({ snaps, index, onIndexChange, header, children }: BottomSheetProps) {
   const drag = useRef<{ startY: number; startOffset: number; moved: boolean } | null>(null)
+  // Después de arrastrar, el navegador igual manda un "click": ese no cuenta como toque.
+  const dragged = useRef(false)
   const [dragOffset, setDragOffset] = useState<number | null>(null)
   const full = snaps.at(-1)!
   const offsetOf = (i: number) => full - snaps[i]
@@ -42,12 +45,21 @@ function BottomSheet({ snaps, index, onIndexChange, header, children }: BottomSh
     const d = drag.current
     drag.current = null
     if (!d) return
-    if (!d.moved) onIndexChange((index + 1) % snaps.length)
-    else {
+    // Un toque sin arrastrar lo maneja onClick (así también funciona con un click "de mentira").
+    if (d.moved) {
+      dragged.current = true
       const nearest = snaps.reduce((best, _, i) => (Math.abs(offsetOf(i) - offset) < Math.abs(offsetOf(best) - offset) ? i : best), 0)
       onIndexChange(nearest)
     }
     setDragOffset(null)
+  }
+  const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (dragged.current) {
+      dragged.current = false
+      return
+    }
+    if ((e.target as Element).closest('button, input, a, label, select')) return
+    onIndexChange((index + 1) % snaps.length)
   }
 
   return (
@@ -61,20 +73,20 @@ function BottomSheet({ snaps, index, onIndexChange, header, children }: BottomSh
       }}
     >
       <div
-        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClick={onClick}
         className="shrink-0 cursor-grab touch-none px-4 active:cursor-grabbing"
       >
         <div
-          role="button" tabIndex={0} aria-label="Mover el panel"
+          role="button" tabIndex={0} aria-label={gripLabel(index)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault()
               onIndexChange((index + 1) % snaps.length)
             }
           }}
-          className="flex justify-center pb-1 pt-2"
+          className="flex justify-center pb-2 pt-3"
         >
-          <span className="h-1.5 w-10 rounded-full bg-line" />
+          <GripBar />
         </div>
         {header}
       </div>

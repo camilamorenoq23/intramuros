@@ -3,6 +3,7 @@ import BottomSheet from '../components/BottomSheet.tsx'
 import { CATEGORY_LABELS } from '../components/categories.ts'
 import { PanelBody, PanelHeader } from '../components/ExplorePanel.tsx'
 import MapCanvas, { type MapCanvasApi } from '../components/MapCanvas.tsx'
+import { PanelTab } from '../components/PanelParts.tsx'
 import { TopBar } from '../components/identity/IdentityParts.tsx'
 import { LayersMenu, PerspectiveMenu, RoundButton } from '../components/MapMenus.tsx'
 import SearchBox from '../components/SearchBox.tsx'
@@ -18,7 +19,7 @@ import { normalizeDeg, perspectiveLabel, rotationText, perspectiveRotation, type
 import { buildSearchIndex } from '../logic/search.ts'
 import type { ScreenRect } from '../logic/screenBox.ts'
 import {
-  CARD_WIDTH, TAB_WIDTH, cardSpace, freeFor, overviewView as exploreOverview, paddingFor, perspectiveLeft, reservedFor,
+  CARD_LEFT, CARD_WIDTH, cardSpace, freeFor, overviewView as exploreOverview, paddingFor, perspectiveLeft, reservedFor,
   sheetSnaps, tipBox, type ExploreChrome,
 } from '../logic/exploreLayout.ts'
 import { useSettings } from '../logic/settingsStore.ts'
@@ -236,7 +237,8 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
     settings.setPanelCollapsed(next)
     const live = canvas.current?.getLive() ?? view
     if (!live) return
-    const delta = CARD_WIDTH - TAB_WIDTH
+    // El centro del espacio libre se corre la mitad de lo que cambia su borde izquierdo.
+    const delta = freeFor(true, W, H, 0, false).x - freeFor(true, W, H, 0, true).x
     let shift = next ? -delta / 2 : delta / 2
     if (!next && keepVisible && keepVisible.kind !== 'street' && keepVisible.kind !== 'block') {
       const x = toScreen(live, pointsOf(keepVisible)[0]).x
@@ -261,6 +263,15 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
     } else if (opening) {
       setCollapsed(false, target)
     }
+  }
+
+  /**
+   * El panel del celular cambia de altura (con la manija). Si no hay nada elegido, el óvalo se
+   * vuelve a encuadrar en lo que queda a la vista (en la altura completa, el mapa no se mueve).
+   */
+  const changeSheet = (index: number) => {
+    setSheet(index)
+    if (!selection && index < 2 && view) flyTo(overview(view.rotationDeg, index))
   }
 
   const choosePerspective = (id: PerspectiveId) => {
@@ -419,36 +430,23 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
           © <a href="https://www.openstreetmap.org/copyright" className="underline">OpenStreetMap</a> contributors
         </p>
 
-        {wide && collapsed ? (
-          <aside data-ui className="absolute bottom-3 left-3 top-3 z-20" style={{ width: TAB_WIDTH - 12 }}>
-            <button
-              type="button" onClick={() => setCollapsed(false)} aria-label="Abrir el panel" title="Abrir el panel" aria-expanded={false}
-              className="flex h-full w-full flex-col items-center gap-3 rounded-card border border-line bg-white py-3 text-ink shadow-lg hover:bg-ground"
-            >
-              <span aria-hidden="true" className="text-lg leading-none">›</span>
-              <span className="text-xs font-bold text-muted [writing-mode:vertical-rl]">{selection ? 'Ver lo que tocaste' : 'Panel'}</span>
-            </button>
-          </aside>
-        ) : wide ? (
+        {wide ? (
+          // La tarjeta se desliza hacia la izquierda al plegarse; la pestaña va pegada a su borde
+          // derecho, a media altura, y con la tarjeta plegada queda en el borde del mapa.
           <aside
-            data-ui
-            className="absolute bottom-3 left-3 top-3 z-20 flex flex-col overflow-hidden rounded-card border border-line bg-white shadow-lg"
-            style={{ width: CARD_WIDTH }}
+            className="absolute bottom-3 top-3 z-20 transition-transform duration-200 ease-out motion-reduce:transition-none"
+            style={{ left: CARD_LEFT, width: CARD_WIDTH, transform: collapsed ? `translateX(${-(CARD_LEFT + CARD_WIDTH)}px)` : undefined }}
+            aria-label="Panel"
           >
-            <div className="flex items-center gap-1 border-b border-line-soft py-2 pl-4 pr-2">
-              <div className="min-w-0 flex-1">{header}</div>
-              <button
-                type="button" onClick={() => setCollapsed(true)} aria-label="Plegar el panel" title="Plegar el panel" aria-expanded
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-sand"
-              >
-                ‹
-              </button>
+            <div data-ui inert={collapsed} className="flex h-full flex-col overflow-hidden rounded-card border border-line bg-white shadow-lg">
+              <div className="border-b border-line-soft px-4 py-3">{header}</div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{panel}</div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{panel}</div>
+            <PanelTab open={!collapsed} onToggle={() => setCollapsed(!collapsed)} className="absolute left-full top-1/2 -translate-y-1/2" />
           </aside>
         ) : (
           size && (
-            <BottomSheet snaps={snaps} index={sheet} onIndexChange={setSheet} header={header}>
+            <BottomSheet snaps={snaps} index={sheet} onIndexChange={changeSheet} header={header}>
               <div className="pt-2">{panel}</div>
             </BottomSheet>
           )

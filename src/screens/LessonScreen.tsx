@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { TopBar } from '../components/identity/IdentityParts.tsx'
+import { SideColumn, SplitSheet } from '../components/PanelParts.tsx'
 import { Mark } from '../components/quiz/Mark.tsx'
 import QuestionView, { type QuestionResult } from '../components/quiz/QuestionView.tsx'
 import QuizMap from '../components/quiz/QuizMap.tsx'
@@ -40,6 +41,9 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
   const [sessionId, setSessionId] = useState(() => newSessionId(lesson))
   const [stage, setStage] = useState<Stage>({ step: 'read' })
   const [results, setResults] = useState<boolean[]>([])
+  // Panel plegable (Ajustes 2, Paso 2): abierto en la compu; en el celular, a media altura.
+  const [open, setOpen] = useState(true)
+  const [sheet, setSheet] = useState(1)
   /** Repetir la lección: otras 3 preguntas del mismo tema. */
   const restart = () => {
     setQuestions(newQuestions(lesson))
@@ -128,14 +132,14 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
   const m = lesson.map
   const entryName = m.perspective.startsWith('entry:') ? data.entries.find((e) => `entry:${e.id}` === m.perspective)?.name : undefined
   const map = (
-    <div className="relative h-full">
+    <section className="relative min-h-0 min-w-0 flex-1" aria-label="Mapa">
       <QuizMap
         model={model} perspective={m.perspective} names={m.names} places={m.places} onlyNames={m.onlyNames}
         selection={null} highlights={m.highlights}
         focusEntries={m.focusEntries === 'all' ? undefined : (m.focusEntries ?? (m.perspective.startsWith('entry:') ? [m.perspective.slice(6)] : []))}
-        accesses references traffic={!!m.traffic}
+        accesses references traffic={!!m.traffic} leftTab={wide}
       />
-    </div>
+    </section>
   )
   const text = (
     <article className="flex flex-col gap-3 px-4 pb-4 pt-3 text-[16px] leading-relaxed text-ink">
@@ -155,7 +159,7 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
     </article>
   )
   const action = (
-    <div className="border-t border-line-soft bg-surface p-3">
+    <div className="shrink-0 border-t border-line-soft bg-surface p-3">
       <button
         type="button" disabled={questions.length === 0}
         onClick={() => setStage({ step: 'question', index: 0 })}
@@ -169,23 +173,22 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
     <main className="flex h-dvh flex-col bg-ground">
       <TopBar title="Aprender" onBack={onExit} backLabel="Volver a las lecciones" />
       {wide ? (
-        <div className="grid min-h-0 flex-1 grid-cols-[440px_minmax(0,1fr)]">
-          <section className="flex min-h-0 flex-col border-r border-line bg-surface pt-3" aria-label="Lección">
-            <LessonSteps current={lesson.number} done={done} className="px-4" />
+        <div className="flex min-h-0 flex-1">
+          <SideColumn open={open} onToggle={() => setOpen(!open)} width={440} label="Lección">
+            <LessonSteps current={lesson.number} done={done} className="px-4 pt-3" />
             <div className="min-h-0 flex-1 overflow-y-auto">{text}</div>
             {action}
-          </section>
-          <section className="min-h-0" aria-label="Mapa">{map}</section>
+          </SideColumn>
+          {map}
         </div>
       ) : (
-        <>
-          <section className="h-[42vh] shrink-0" aria-label="Mapa">{map}</section>
-          <section className="min-h-0 flex-1 overflow-y-auto bg-surface pt-3" aria-label="Lección">
+        <div className="flex min-h-0 flex-1 flex-col">
+          {map}
+          <SplitSheet index={sheet} onIndexChange={setSheet} minHeight={150} label="Lección" footer={action}>
             <LessonSteps current={lesson.number} done={done} className="px-4" />
             {text}
-          </section>
-          {action}
-        </>
+          </SplitSheet>
+        </div>
       )}
     </main>
   )

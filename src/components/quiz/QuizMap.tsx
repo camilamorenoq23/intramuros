@@ -48,12 +48,17 @@ interface QuizMapProps {
   references?: boolean
   /** ¿Las flechas se animan, como autos que avanzan? (Solo en la lección de los sentidos.) */
   traffic?: boolean
+  /** En la compu: la pestaña del panel está en el borde izquierdo del mapa (ahí no van nombres). */
+  leftTab?: boolean
 }
 
-function QuizMap({ model, perspective, names, places, onlyNames, selection, highlights, missedAt, focusEntries, accept, onTap, accesses = false, references = true, traffic = false }: QuizMapProps) {
+function QuizMap({ model, perspective, names, places, onlyNames, selection, highlights, missedAt, focusEntries, accept, onTap, accesses = false, references = true, traffic = false, leftTab = false }: QuizMapProps) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<MapCanvasApi>(null)
   const [view, setView] = useState<MapView | null>(null)
+  // ¿La persona movió el mapa? Entonces, si cambia el tamaño (se pliega o se abre el panel),
+  // se respeta lo que miraba en vez de volver a encuadrar todo.
+  const moved = useRef(false)
   const rotation = perspectiveRotation(perspective, model)
   const focusKey = focusEntries ? focusEntries.join() : null
   const focus = useMemo(() => (focusKey === null ? undefined : new Set(focusKey ? focusKey.split(',') : [])), [focusKey])
@@ -64,13 +69,17 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
     if (!el) return
     const measure = () => {
       const [w, h] = [el.clientWidth, el.clientHeight]
-      setView((v) => (v && v.width === w && v.height === h && v.rotationDeg === rotation ? v : quizMapView(model, rotation, w, h, accesses, focus)))
+      setView((v) => {
+        if (v && v.rotationDeg === rotation && (moved.current || (v.width === w && v.height === h))) return v.width === w && v.height === h ? v : { ...v, width: w, height: h }
+        moved.current = false
+        return quizMapView(model, rotation, w, h, accesses, focus, leftTab)
+      })
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [model, rotation, accesses, focus])
+  }, [model, rotation, accesses, focus, leftTab])
 
   const W = view?.width ?? 0
   const H = view?.height ?? 0
@@ -86,7 +95,7 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
     }
   }, [model, W, H])
 
-  const reserved: ScreenRect[] = useMemo(() => quizReserved(W, H), [W, H])
+  const reserved: ScreenRect[] = useMemo(() => quizReserved(W, H, leftTab), [W, H, leftTab])
   const free: ScreenRect = useMemo(() => ({ x: 0, y: 0, width: W, height: H }), [W, H])
   const only = useMemo(() => (onlyNames ? new Set(onlyNames) : undefined), [onlyNames])
 
@@ -109,11 +118,17 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
           ghost={false} revealed={NONE} onlyNames={only} highlights={highlights} portalFocus={focus} accesses={accesses}
           selection={selection} reserved={reserved} free={free} apiRef={canvas}
           pickTap={pickTap}
-          onCommit={(next) => setView(next)}
+          onCommit={(next) => {
+            moved.current = true
+            setView(next)
+          }}
           onTap={(t) => t && tapPoint.current && onTap?.(t, tapPoint.current)}
           onReveal={() => {}}
           onDoubleTap={() => {}}
-          onCompass={() => setView(quizMapView(model, rotation, W, H, accesses, focus))}
+          onCompass={() => {
+            moved.current = false
+            setView(quizMapView(model, rotation, W, H, accesses, focus, leftTab))
+          }}
         />
       )}
       {view && missedAt && (() => {
