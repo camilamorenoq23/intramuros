@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, type PointerEvent, type Ref } from 'react'
 import type { Street } from '../data/types.ts'
 import type { CityMapModel, Pt } from '../logic/cityMap.ts'
+import type { Box } from '../logic/screenBox.ts'
 import type { MapTarget } from '../logic/explore.ts'
 import { pickTarget } from '../logic/hitTest.ts'
 import {
@@ -66,6 +67,8 @@ interface MapCanvasProps {
   portalFocus?: ReadonlySet<string>
   /** Portada que lleva su nombre sí o sí (la de la perspectiva elegida). */
   pinnedPortal?: string
+  /** Dónde quedaron los nombres de las calles (el recorrido guiado deja un hueco en su línea ahí). */
+  onNameBoxes?: (boxes: Box[]) => void
   /**
    * Con el mouse (compu): el lugar que está bajo el cursor y dónde está su ícono en la pantalla,
    * o null (Fase 5: vista previa de la ficha al pasar el cursor).
@@ -126,6 +129,8 @@ function MapCanvas(props: MapCanvasProps) {
       }),
     [model, view, streets, reserved, free, ghost, revealed, layers.names, layers.arrows, layers.places, selection, props.onlyNames, props.portalFocus, pinned, props.accesses, layers.references],
   )
+  const onNameBoxes = props.onNameBoxes
+  useEffect(() => onNameBoxes?.(overlay.nameBoxes.map((n) => n.box)), [overlay, onNameBoxes])
   const referenceText = useMemo(
     () => (layers.references ? referenceLabels(model, view, overlay.keepClear, zoomedIn, overlay.occupiedBoxes) : null),
     [model, view, layers.references, overlay.keepClear, overlay.occupiedBoxes, zoomedIn],

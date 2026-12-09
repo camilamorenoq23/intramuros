@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as data from '../../data/index.ts'
 import type { CityMapModel, Pt } from '../../logic/cityMap.ts'
 import { fitView, lerpView, toScreen, type MapView, type ViewLimits } from '../../logic/mapView.ts'
+import type { Box } from '../../logic/screenBox.ts'
 import type { Tour } from '../../logic/tour.ts'
 import { tourMarkerRects, tourMarkers, tourView } from '../../logic/tourView.ts'
 import MapCanvas, { type MapCanvasApi } from '../MapCanvas.tsx'
@@ -16,6 +17,7 @@ import { REDUCED_MOTION, useMediaQuery } from '../useMediaQuery.ts'
 // - Encima, el camino: la calle de ahora en ocre con borde oscuro, el resto del tramo punteado, lo ya
 //   caminado en puntitos; un círculo con flecha donde estás y un punto almagre donde llegas.
 // - La brújula vuelve a la vista del tramo (si moviste el mapa).
+// - La línea del camino deja un hueco donde va el nombre de una calle: nunca lo tacha (cierre de la Fase 6).
 
 const FLY_MS = 650
 
@@ -85,6 +87,7 @@ function TourMap({ model, tour, leg, run, reserved = [] }: TourMapProps) {
   const allReserved = useMemo(() => (view ? [...reserved, ...tourMarkerRects(view, tour, leg, run)] : reserved), [view, reserved, tour, leg, run])
   const selection = useMemo(() => ({ kind: 'landmark' as const, id: l.to }), [l.to])
   const none = useMemo(() => new Set<string>(), [])
+  const [nameBoxes, setNameBoxes] = useState<Box[]>([])
 
   const line = (pts: Pt[]) => (view ? pts.map((p) => toScreen(view, p)).map((s) => `${s.x},${s.y}`).join(' ') : '')
   const walked = tour.legs.slice(0, leg).flatMap((x) => x.runs.map((y) => y.path))
@@ -98,6 +101,7 @@ function TourMap({ model, tour, leg, run, reserved = [] }: TourMapProps) {
           model={model} streets={data.streets} view={view} limits={limits}
           layers={{ names: true, arrows: true, places: true, buildings: true, context: true, references: true, traffic: false }}
           ghost={false} revealed={none} selection={selection} reserved={allReserved} free={free} apiRef={canvas}
+          onNameBoxes={setNameBoxes}
           onCommit={(next) => setView(next)} onTap={() => {}} onReveal={() => {}} onDoubleTap={() => {}}
           onCompass={() => flyTo(fit(W, H))}
         />
@@ -105,6 +109,17 @@ function TourMap({ model, tour, leg, run, reserved = [] }: TourMapProps) {
       {view && (
         // El camino se dibuja con la cámara asentada: mientras arrastras el mapa, espera a que sueltes.
         <svg className="pointer-events-none absolute inset-0 z-[5]" width={W} height={H} aria-hidden="true">
+          {/* Máscara: todo se ve, salvo un hueco (con 3 px de margen) en cada nombre de calle. */}
+          <mask id="tour-route-gaps" maskUnits="userSpaceOnUse" x={0} y={0} width={W} height={H}>
+            <rect width={W} height={H} fill="#fff" />
+            {nameBoxes.map((b, i) => (
+              <rect
+                key={i} x={-b.hw - 3} y={-b.hh - 3} width={2 * b.hw + 6} height={2 * b.hh + 6} rx={3} fill="#000"
+                transform={`translate(${b.cx} ${b.cy}) rotate(${(b.angle * 180) / Math.PI})`}
+              />
+            ))}
+          </mask>
+          <g mask="url(#tour-route-gaps)">
           {walked.map((p, i) => (
             <polyline key={i} points={line(p)} fill="none" stroke={C.ink} strokeOpacity={0.5} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="2 9" />
           ))}
@@ -117,6 +132,7 @@ function TourMap({ model, tour, leg, run, reserved = [] }: TourMapProps) {
               />
             </g>
           ))}
+          </g>
           {end && <circle cx={end.x} cy={end.y} r={9} fill={C.almagre} stroke="#fff" strokeWidth={3} />}
           {me && (
             <g transform={`translate(${me.x} ${me.y})`}>
