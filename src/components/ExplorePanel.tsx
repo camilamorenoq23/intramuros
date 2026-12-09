@@ -10,8 +10,9 @@ import { GlyphBadge } from './mapIcons.tsx'
 import { ArchMark } from './identity/IdentityParts.tsx'
 import { MAP_STYLE } from './mapStyle.ts'
 import MapLegend from './MapLegend.tsx'
-import { PhotoCredit, PlaceCover } from './PlaceCardParts.tsx'
+import { PhotoCredit, PlaceCover, StreetViewButton } from './PlaceCardParts.tsx'
 import { placeAddress, walkText } from '../logic/placeCard.ts'
+import { streetViewLink } from '../logic/streetView.ts'
 import { placeDescription, placePhoto } from '../logic/placePhotos.ts'
 
 // Contenido del panel de "Explorar": lo que se sabe de lo que tocaste.
@@ -186,10 +187,15 @@ function StreetDetails({ id, data, model, onSelect }: { id: string; data: Explor
 }
 
 /** Portada de la ficha de un lugar (foto o "Foto pendiente"), para ponerla arriba del panel. */
-export function LandmarkCover({ id, data, className }: { id: string; data: ExploreData; className?: string }) {
+export function LandmarkCover({ id, data, model, className }: { id: string; data: ExploreData; model: CityMapModel; className?: string }) {
   const l = data.landmarks.find((x) => x.id === id)
   if (!l) return null
-  return <PlaceCover id={l.id} name={l.name} category={l.category} photo={placePhoto(l.id, l)} className={className} />
+  return (
+    <PlaceCover
+      id={l.id} name={l.name} category={l.category} photo={placePhoto(l.id, l)} className={className}
+      streetView={streetViewLink({ data, model }, l.id)}
+    />
+  )
 }
 
 function LandmarkDetails({ id, data, model, onSelect, cover }: { id: string; data: ExploreData; model: CityMapModel; onSelect: PanelProps['onSelect']; cover: boolean }) {
@@ -202,9 +208,10 @@ function LandmarkDetails({ id, data, model, onSelect, cover }: { id: string; dat
   const description = placeDescription(id, card)
   const walk = walkText(ctx, id)
   const photo = placePhoto(id, card)
+  const streetView = streetViewLink(ctx, id)
   return (
     <>
-      {cover && <LandmarkCover id={id} data={data} className="rounded-card" />}
+      {cover && <LandmarkCover id={id} data={data} model={model} className="rounded-card" />}
       {address && (
         <section>
           <Heading>Dirección</Heading>
@@ -240,6 +247,7 @@ function LandmarkDetails({ id, data, model, onSelect, cover }: { id: string; dat
           </Chip>
         </section>
       )}
+      {streetView && <StreetViewButton href={streetView} />}
       {photo && <PhotoCredit photo={photo} />}
     </>
   )
@@ -248,8 +256,15 @@ function LandmarkDetails({ id, data, model, onSelect, cover }: { id: string; dat
 function ReferenceDetails({ id, data, model, onSelect }: { id: string; data: ExploreData; model: CityMapModel; onSelect: PanelProps['onSelect'] }) {
   const info = referenceInfo(id, data, model)
   if (!info) return null
+  // Ficha (Fase 5): foto si la tiene, descripción, Street View y crédito.
+  const card = data.referencePoints?.find((r) => r.id === id)
+  const photo = placePhoto(id, card)
+  const description = placeDescription(id, card)
+  const streetView = streetViewLink({ data, model }, id)
   return (
     <>
+      {photo && <img src={photo.url} alt={`Foto: ${info.name}`} loading="lazy" className="block aspect-[16/9] w-full rounded-card bg-sand object-cover" />}
+      {description && <p className="text-[15px] leading-relaxed text-ink">{description}</p>}
       <section className="space-y-1.5">
         {info.sentences.map((t) => <p key={t}>{t}</p>)}
       </section>
@@ -262,6 +277,8 @@ function ReferenceDetails({ id, data, model, onSelect }: { id: string; data: Exp
           </Chip>
         </section>
       )}
+      {streetView && <StreetViewButton href={streetView} />}
+      {photo && <PhotoCredit photo={photo} />}
     </>
   )
 }

@@ -471,7 +471,7 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
           >
             <div data-ui inert={collapsed} className="flex h-full flex-col overflow-hidden rounded-card border border-line bg-white shadow-lg">
               {/* Ficha de un lugar (Fase 5): su foto, arriba de todo; después el nombre y el tipo. */}
-              {selection?.kind === 'landmark' && <LandmarkCover id={selection.id} data={data} />}
+              {selection?.kind === 'landmark' && <LandmarkCover id={selection.id} data={data} model={model} />}
               <div className="border-b border-line-soft px-4 py-3">{header}</div>
               <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{panel}</div>
             </div>

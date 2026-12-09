@@ -8,7 +8,7 @@ import { GlyphBadge } from './mapIcons.tsx'
 // de la foto y la vista previa que aparece al pasar el cursor por un lugar (en la compu).
 
 /** Foto de portada de la ficha (16:9). Sin foto: un recuadro con las almenas, su ícono y "Foto pendiente". */
-export function PlaceCover({ id, name, category, photo, className = '', eager = false }: {
+export function PlaceCover({ id, name, category, photo, className = '', eager = false, streetView }: {
   id: string
   name: string
   category: LandmarkCategory
@@ -16,6 +16,8 @@ export function PlaceCover({ id, name, category, photo, className = '', eager = 
   className?: string
   /** Cargar la foto enseguida (la vista previa dura poco: no puede esperar). */
   eager?: boolean
+  /** Sin foto: enlace a Street View para verlo mientras tanto (no en la vista previa, que no se toca). */
+  streetView?: string | null
 }) {
   if (photo) {
     return (
@@ -31,8 +33,32 @@ export function PlaceCover({ id, name, category, photo, className = '', eager = 
       <div className="flex flex-1 flex-col items-center justify-center gap-1.5">
         <GlyphBadge glyph={glyphFor(id, category)} size={44} />
         <span className="text-sm font-semibold text-muted">Foto pendiente</span>
+        {streetView && (
+          <a href={streetView} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-almagre underline underline-offset-2">
+            Mientras tanto, míralo en Street View
+            <span className="sr-only"> (se abre en una pestaña nueva)</span>
+          </a>
+        )}
       </div>
     </div>
+  )
+}
+
+/** Botón "Ver en Street View (Google Maps)": abre en una pestaña nueva, parado frente a la entrada. */
+export function StreetViewButton({ href }: { href: string }) {
+  return (
+    <a
+      href={href} target="_blank" rel="noopener noreferrer"
+      className="inline-flex min-h-[44px] items-center gap-2 rounded-btn border border-line-strong bg-white px-3 py-2 text-sm font-semibold text-ink hover:bg-sand"
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" className="shrink-0 text-almagre">
+        <circle cx="12" cy="5" r="2.6" fill="currentColor" />
+        <path d="M8.5 9.5h7l-1 6h-1.6l-.6 6h-1.6l-.6-6H9.5z" fill="currentColor" />
+      </svg>
+      Ver en Street View (Google Maps)
+      <span aria-hidden="true">↗</span>
+      <span className="sr-only">(se abre en una pestaña nueva)</span>
+    </a>
   )
 }
 
