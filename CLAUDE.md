@@ -39,6 +39,7 @@ No instales librerías fuera de esta lista sin preguntar.
 ## Fases
 0 Preparación | 1 Datos del mapa | 2 Mapa interactivo + rotación + Explorar | 3 Motor de preguntas | 4 Identidad, accesos, lugares, Aprender y ajustes finales | 5 Fichas de lugares (foto y descripción) | 6 Recorrido guiado con personaje | 7 Publicar y compartir (PWA, "Acerca de", vista previa del link) | 8 Taxista y campaña
 Fases 0 a 3 cerradas. Se trabajan en orden: 4 → 5 → 6 → 7 → 8.
+- Estructura final (mapa del sitio, caminos de primera visita y de regreso, y 3 propuestas para el recorrido guiado de la Fase 6): referencia/estructura-final.md (privado). Recomendada: "Un paseo desde tu lugar" con el Guardián de la muralla (personaje original).
 - Alcance de la Fase 5 (fichas): cada lugar y punto de referencia ya tiene campos opcionales `description`, `photo` {url, author, license, source} y `wikidata` / `commons` (src/data/types.ts, PlaceCard). Fotos SOLO de Wikimedia Commons (licencia abierta, con el crédito del autor), nunca de Google Maps. Descripciones con palabras propias, no copiadas de Wikipedia. Las etiquetas `wikidata` / `wikimedia_commons` de OSM se guardan al generar (`npm run osm:places`).
 
 ## Identidad visual (Fase 4)
