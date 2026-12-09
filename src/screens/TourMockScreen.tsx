@@ -6,7 +6,7 @@ import MapCanvas, { type MapCanvasApi } from '../components/MapCanvas.tsx'
 import { MAP_STYLE } from '../components/mapStyle.ts'
 import QuestionView from '../components/quiz/QuestionView.tsx'
 import QuizMap from '../components/quiz/QuizMap.tsx'
-import { GUARDIAN_DESIGNS, GUARDIAN_POSES, Guardian, SpeechBubble, type GuardianDesign, type GuardianPose } from '../components/tour/Guardian.tsx'
+import { GUARDIAN_NAME, GUARDIAN_POSES, Guardian, SpeechBubble, type GuardianPose } from '../components/tour/Guardian.tsx'
 import { WIDE_SCREEN, useMediaQuery } from '../components/useMediaQuery.ts'
 import { appModel, quizCtx } from '../logic/appModel.ts'
 import type { Pt } from '../logic/cityMap.ts'
@@ -21,8 +21,7 @@ import { buildTour, tourQuestion, TOUR_GRID, type Tour } from '../logic/tour.ts'
 // Nada de esto se guarda en el progreso.
 
 const KNOWN = ['plazuela-el-recreo']
-const DESIGN: GuardianDesign = 'sereno'
-const NAME = 'el Guardián'
+const NAME = GUARDIAN_NAME
 
 const nameOf = (id: string) => data.landmarks.find((l) => l.id === id)?.name ?? id
 const streetName = (id: string) => data.streets.find((s) => s.id === id)?.name ?? id
@@ -45,23 +44,18 @@ function Gallery({ go }: { go: (v: string) => void }) {
     <main className="min-h-dvh bg-ground">
       <TopBar title="El Guardián" />
       <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-5">
-        <p className="text-muted">Tres propuestas de personaje, cada una en sus 3 poses. Los nombres son propuestas y se pueden cambiar.</p>
-        {GUARDIAN_DESIGNS.map((d, i) => (
-          <section key={d.id} className="rounded-card border border-line bg-surface p-4">
-            <h2 className="text-lg font-bold text-ink">
-              {i + 1}. {d.title} <span className="font-normal text-muted">· nombre propuesto: </span><span className="text-almagre">{d.name}</span>
-            </h2>
-            <p className="text-muted">{d.idea}</p>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {GUARDIAN_POSES.map((p) => (
-                <figure key={p.id} className="flex flex-col items-center rounded-card bg-sand/60 py-2">
-                  <Guardian design={d.id} pose={p.id} size={104} />
-                  <figcaption className="text-sm font-semibold text-ink-soft">{p.label}</figcaption>
-                </figure>
-              ))}
-            </div>
-          </section>
-        ))}
+        <p className="text-muted">El personaje elegido en sus 3 poses.</p>
+        <section className="rounded-card border border-line bg-surface p-4">
+          <h2 className="text-lg font-bold text-ink">{GUARDIAN_NAME}, el baluarte</h2>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {GUARDIAN_POSES.map((p) => (
+              <figure key={p.id} className="flex flex-col items-center rounded-card bg-sand/60 py-2">
+                <Guardian pose={p.id} size={104} />
+                <figcaption className="text-sm font-semibold text-ink-soft">{p.label}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
         <MockNav go={go} />
       </div>
     </main>
@@ -113,7 +107,7 @@ function MapAndPanel({ title, map, panel, footer }: { title: string; map: ReactN
 function Says({ pose, children, size = 76 }: { pose: GuardianPose; children: ReactNode; size?: number }) {
   return (
     <div className="flex items-start gap-3">
-      <Guardian design={DESIGN} pose={pose} size={size} className="shrink-0" label={`${NAME}, ${pose === 'senala' ? 'señalando' : pose === 'celebra' ? 'celebrando' : 'saludando'}`} />
+      <Guardian pose={pose} size={size} className="shrink-0" />
       <SpeechBubble className="mt-1 flex-1">{children}</SpeechBubble>
     </div>
   )
@@ -378,7 +372,7 @@ function Finish({ tour, go }: { tour: Tour; go: (v: string) => void }) {
       <TopBar title="Recorrido" onBack={() => {}} backLabel="Volver a la portada" />
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-5">
         <div className="flex flex-col items-center gap-2 text-center">
-          <Guardian design={DESIGN} pose="celebra" size={120} label={`${NAME}, celebrando`} />
+          <Guardian pose="celebra" size={120} />
           <h2 className="title-display text-[26px] leading-tight">¡Terminaste tu paseo!</h2>
           <p className="text-ink-soft">
             Caminaste {tour.legs.reduce((s, l) => s + l.blocks, 0).toString().replace('.', ',')} cuadras y pasaste por {tour.stops.length} paradas.

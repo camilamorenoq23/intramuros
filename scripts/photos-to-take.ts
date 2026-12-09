@@ -22,14 +22,19 @@ const dist2 = (a: { lat: number; lon: number }, b: { lat: number; lon: number })
 
 const entries: string[] = []
 let count = 0
+// PRIMERO (Fase 6, Paso B): el Mercado Central entra a "¿Qué lugares conoces?" del recorrido
+// guiado apenas tenga foto.
+const FIRST: Record<string, string> = {
+  'mercado-central': 'PRIORIDAD: con su foto entra a "¿Qué lugares conoces?" del recorrido guiado.',
+}
 const places = [
   ...data.landmarks.map((l) => ({ id: l.id, name: l.name, label: CATEGORY_LABELS[l.category], at: l, landmark: true })),
   ...(data.referencePoints ?? []).map((r) => ({ id: r.id, name: r.name, label: 'Punto de referencia', at: r, landmark: false })),
-]
+].sort((a, b) => Number(b.id in FIRST) - Number(a.id in FIRST))
 for (const p of places) {
   if (photos[p.id]) continue
   count++
-  const lines = [`### ${count}. ${p.name} (${p.label.toLowerCase()})`, '', `- Archivo: \`referencia/fotos-propias/${p.id}.jpg\``]
+  const lines = [`### ${count}. ${p.name} (${p.label.toLowerCase()})`, '', ...(FIRST[p.id] ? [`- **${FIRST[p.id]}**`] : []), `- Archivo: \`referencia/fotos-propias/${p.id}.jpg\``]
   if (p.landmark && p.at && 'streets' in p.at && (p.at as { category: string }).category === 'walk') {
     lines.push('- Desde dónde: parada en medio del paseo, mirando a lo largo de la calle (que se vean los adoquines y las casonas).')
   } else if (p.landmark) {

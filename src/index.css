@@ -183,3 +183,9 @@
 @keyframes home-wall-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes home-portal-in { from { opacity: 0; transform: scale(0.3); } }
 @keyframes home-glow { 50% { opacity: 0.45; } }
+
+/* Balú, el Guardián del recorrido (Fase 6): un balanceo suave, solo si no se pidió reducir movimiento. */
+@keyframes guardian-bob { 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .guardian-bob { animation: guardian-bob 2.6s ease-in-out infinite; }
+}

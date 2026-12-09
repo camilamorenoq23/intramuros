@@ -66,8 +66,8 @@ export interface TourRun {
   rotation: number
   /** Los puntos del tramo (para dibujarlo). */
   path: Pt[]
-  /** Lugares que te quedan a un lado al pasar. */
-  mentions: { id: string; side: Side }[]
+  /** Lugares que te quedan a un lado al pasar (`block`: la cuadra, "calle|esquinaA|esquinaB"). */
+  mentions: { id: string; side: Side; block: string }[]
 }
 
 export interface TourLeg {
@@ -141,6 +141,12 @@ export function stopCorners(ctx: QuizContext, placeId: string): string[] {
   const [main, ...cuts] = l.streets
   return ctx.data.intersections.filter((i) => i.streets.includes(main) && cuts.some((c) => i.streets.includes(c))).map((i) => i.id)
 }
+
+/** Comercios conocidos: se nombran al pasar solo si en esa cuadra no hay un lugar histórico o institucional. */
+const COMMERCIAL_CATEGORIES = new Set(['shop', 'bank'])
+const COMMERCIAL_IDS = new Set(['cineplanet', 'hotel-costa-del-sol'])
+export const isCommercial = (ctx: QuizContext, id: string) =>
+  COMMERCIAL_IDS.has(id) || COMMERCIAL_CATEGORIES.has(ctx.data.landmarks.find((l) => l.id === id)?.category ?? '')
 
 const isWalk = (ctx: QuizContext, id: string) => ctx.data.landmarks.find((l) => l.id === id)?.category === 'walk'
 const search = (ctx: QuizContext, to: string, starts: WalkStart[]) => walkSearch(ctx, to, starts, isWalk(ctx, to) ? stopCorners(ctx, to) : undefined)
@@ -256,10 +262,13 @@ function buildLeg(ctx: QuizContext, from: Spot, to: string, steps: WalkStep[], d
     if (m.corners) {
       const run = runs.at(-1)!
       const key = `${m.streetId}|${[...m.corners].sort().join('|')}`
-      for (const id of sides.get(key) ?? []) {
+      // Los comercios (Metro, Cineplanet, bancos…) solo si no hay otro lugar en esa cuadra.
+      const here = sides.get(key) ?? []
+      const notShops = here.filter((id) => !isCommercial(ctx, id))
+      for (const id of notShops.length ? notShops : here) {
         // Cada lugar se nombra una sola vez en todo el paseo, y las paradas no (ya tienen lo suyo).
         if (used.has(id) || run.mentions.some((x) => x.id === id)) continue
-        run.mentions.push({ id, side: sideOf(m.from, heading, placePt(ctx, id)) })
+        run.mentions.push({ id, side: sideOf(m.from, heading, placePt(ctx, id)), block: key })
       }
     }
   }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { quizCtx } from './appModel.ts'
-import { placeDoors } from './placeCard.ts'
+import { blockSides, placeDoors } from './placeCard.ts'
 import { leftIsLower, screenUp } from './perspective.ts'
 import { PHOTO_IN_DOUBT, placePhoto } from './placePhotos.ts'
 import { blockSide, RING } from './questions/facts.ts'
-import { buildTour, headingRotation, planStops, TOUR_GRID, TOUR_SIZE, tourQuestion, type Tour } from './tour.ts'
+import { buildTour, headingRotation, isCommercial, planStops, TOUR_GRID, TOUR_SIZE, tourQuestion, type Tour } from './tour.ts'
 
 // Recorrido guiado (Fase 6, Paso A): el paseo, sus frases y sus mini preguntas.
 
@@ -115,6 +115,20 @@ describe('Recorrido guiado: los tramos', () => {
       const named = t.legs.flatMap((l) => l.runs.flatMap((r) => r.mentions.map((m) => m.id)))
       expect(new Set(named).size).toBe(named.length)
       for (const id of named) expect(t.stops).not.toContain(id)
+    }
+  })
+
+  it('los comercios (Metro, Cineplanet, bancos…) se nombran solo si en esa cuadra no hay otro lugar', () => {
+    const key = (s: { streetId: string; corners: string[] }) => `${s.streetId}|${[...s.corners].sort().join('|')}`
+    const others = new Map<string, string[]>()
+    for (const l of quizCtx.data.landmarks) {
+      if (isCommercial(quizCtx, l.id)) continue
+      for (const s of blockSides(quizCtx, l.id)) others.set(key(s), [...(others.get(key(s)) ?? []), l.id])
+    }
+    expect(isCommercial(quizCtx, 'metro-pizarro') && isCommercial(quizCtx, 'cineplanet') && isCommercial(quizCtx, 'bcp')).toBe(true)
+    expect(isCommercial(quizCtx, 'iglesia-la-merced')).toBe(false)
+    for (const t of tours) for (const leg of t.legs) for (const run of leg.runs) for (const m of run.mentions) {
+      if (isCommercial(quizCtx, m.id)) expect(others.get(m.block) ?? [], `${m.id} en ${m.block}`).toEqual([])
     }
   })
 
