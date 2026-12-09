@@ -57,7 +57,6 @@ describe('Las lecciones', () => {
     for (const l of LESSONS) {
       for (const h of l.map.highlights) expect(exists[h.kind]?.(h.id), `${l.id}: ${h.kind} ${h.id}`).toBe(true)
       for (const id of l.map.onlyNames ?? []) expect(exists.street(id), `${l.id}: ${id}`).toBe(true)
-      expect(data.entries.some((e) => l.map.perspective === `entry:${e.id}`), l.id).toBe(true)
     }
   })
 })

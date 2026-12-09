@@ -9,6 +9,7 @@ import * as data from '../data/index.ts'
 import { buildCityMap } from '../logic/cityMap.ts'
 import { boldParts, LESSONS, lessonQuestions, type Lesson } from '../logic/lessons.ts'
 import { makeAttempt, useProgress } from '../logic/questions/progress.ts'
+import { useSettings } from '../logic/settingsStore.ts'
 import type { Question, QuizContext } from '../logic/questions/types.ts'
 
 // Una lección de "Aprender" (Fase 4, Paso 4), en 3 momentos:
@@ -44,6 +45,11 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
   // Panel plegable (Ajustes 2, Paso 2): abierto en la compu; en el celular, a media altura.
   const [open, setOpen] = useState(true)
   const [sheet, setSheet] = useState(1)
+  // El mapa empieza con la perspectiva elegida en Explorar (o "Norte arriba") y se puede girar
+  // (Ajustes 2, Paso 3). Lo que elijas aquí también queda como tu última perspectiva.
+  const perspective = useSettings((s) => s.perspective)
+  const freeRotation = useSettings((s) => s.freeRotation)
+  const setPerspective = useSettings((s) => s.setPerspective)
   /** Repetir la lección: otras 3 preguntas del mismo tema. */
   const restart = () => {
     setQuestions(newQuestions(lesson))
@@ -130,14 +136,15 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
 
   // ── 1. Leer ──
   const m = lesson.map
-  const entryName = m.perspective.startsWith('entry:') ? data.entries.find((e) => `entry:${e.id}` === m.perspective)?.name : undefined
   const map = (
     <section className="relative min-h-0 min-w-0 flex-1" aria-label="Mapa">
       <QuizMap
-        model={model} perspective={m.perspective} names={m.names} places={m.places} onlyNames={m.onlyNames}
+        model={model} perspective={perspective} freeRotation={freeRotation}
+        names={m.names} places={m.places} onlyNames={m.onlyNames}
         selection={null} highlights={m.highlights}
-        focusEntries={m.focusEntries === 'all' ? undefined : (m.focusEntries ?? (m.perspective.startsWith('entry:') ? [m.perspective.slice(6)] : []))}
+        focusEntries={m.focusEntries === 'all' ? undefined : (m.focusEntries ?? (perspective.startsWith('entry:') ? [perspective.slice(6)] : []))}
         accesses references traffic={!!m.traffic} leftTab={wide}
+        controls={{ onPerspective: setPerspective }}
       />
     </section>
   )
@@ -145,12 +152,6 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
     <article className="flex flex-col gap-3 px-4 pb-4 pt-3 text-[16px] leading-relaxed text-ink">
       <p className="text-sm font-bold text-almagre">Lección {lesson.number} de {LESSONS.length}</p>
       <h2 className="title-display text-[24px] leading-tight">{lesson.title}</h2>
-      {/* Desde dónde se mira el mapa (va aquí y no sobre el mapa, para no tapar nombres). */}
-      {entryName && (
-        <span className="-mt-1 self-start rounded-btn border border-line-soft bg-ground px-2 py-0.5 text-xs text-muted">
-          🧭 Mapa entrando por {entryName}
-        </span>
-      )}
       {lesson.paragraphs.map((p) => (
         <p key={p}>
           {boldParts(p).map((part, i) => (part.bold ? <b key={i}>{part.text}</b> : <span key={i}>{part.text}</span>))}

@@ -1,12 +1,14 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as data from '../../data/index.ts'
 import type { CityMapModel, Pt } from '../../logic/cityMap.ts'
 import type { MapTarget } from '../../logic/explore.ts'
 import { pickBlock, pickCorner, pickStreet } from '../../logic/hitTest.ts'
-import { fitView, fromScreen, toScreen, type MapView, type ViewLimits } from '../../logic/mapView.ts'
-import { perspectiveRotation, type PerspectiveId } from '../../logic/perspective.ts'
+import { angleDelta, fitView, fromScreen, lerpView, toScreen, type MapView, type ViewLimits } from '../../logic/mapView.ts'
+import { perspectiveLabel, perspectiveRotation, rotationText, type PerspectiveId } from '../../logic/perspective.ts'
 import { quizMapView, quizReserved } from '../../logic/quizMap.ts'
 import MapCanvas, { type MapCanvasApi } from '../MapCanvas.tsx'
+import { PerspectiveMenu } from '../MapMenus.tsx'
+import { REDUCED_MOTION, useMediaQuery } from '../useMediaQuery.ts'
 import type { ScreenRect } from '../mapOverlay.tsx'
 import { MAP_STYLE } from '../mapStyle.ts'
 import { Mark } from './Mark.tsx'
@@ -50,18 +52,34 @@ interface QuizMapProps {
   traffic?: boolean
   /** En la compu: la pestaña del panel está en el borde izquierdo del mapa (ahí no van nombres). */
   leftTab?: boolean
+  /** Giro elegido a mano (cuenta si perspective = 'free'). */
+  freeRotation?: number
+  /**
+   * En Aprender (Ajustes 2, Paso 3): el mapa se gira como en Explorar, con el botón de
+   * perspectiva y la brújula (que vuelve a "Norte arriba"). Con `home` (en las preguntas), si
+   * la persona gira el mapa aparece "Volver a la vista de la pregunta".
+   */
+  controls?: { onPerspective: (id: PerspectiveId) => void; home?: PerspectiveId }
 }
 
-function QuizMap({ model, perspective, names, places, onlyNames, selection, highlights, missedAt, focusEntries, accept, onTap, accesses = false, references = true, traffic = false, leftTab = false }: QuizMapProps) {
+const FLY_MS = 600
+
+function QuizMap({ model, perspective, names, places, onlyNames, selection, highlights, missedAt, focusEntries, accept, onTap, accesses = false, references = true, traffic = false, leftTab = false, freeRotation = 0, controls }: QuizMapProps) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<MapCanvasApi>(null)
   const [view, setView] = useState<MapView | null>(null)
+  const [menu, setMenu] = useState(false)
+  const reducedMotion = useMediaQuery(REDUCED_MOTION)
   // ¿La persona movió el mapa? Entonces, si cambia el tamaño (se pliega o se abre el panel),
   // se respeta lo que miraba en vez de volver a encuadrar todo.
   const moved = useRef(false)
-  const rotation = perspectiveRotation(perspective, model)
+  const rotation = perspectiveRotation(perspective, model, freeRotation)
   const focusKey = focusEntries ? focusEntries.join() : null
   const focus = useMemo(() => (focusKey === null ? undefined : new Set(focusKey ? focusKey.split(',') : [])), [focusKey])
+  // Lo último pedido (giro y portadas con nombre), para encuadrar sin volver a correr el efecto de medir.
+  const wanted = useRef({ rotation, focus })
+  wanted.current.focus = focus
+  const fit = (w: number, h: number, rot: number) => quizMapView(model, rot, w, h, accesses, wanted.current.focus, leftTab, !!controls)
 
   // Mide el espacio y encuadra el óvalo completo con la perspectiva de la pregunta.
   useLayoutEffect(() => {
@@ -70,16 +88,45 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
     const measure = () => {
       const [w, h] = [el.clientWidth, el.clientHeight]
       setView((v) => {
-        if (v && v.rotationDeg === rotation && (moved.current || (v.width === w && v.height === h))) return v.width === w && v.height === h ? v : { ...v, width: w, height: h }
+        if (v && (moved.current || (v.width === w && v.height === h))) return v.width === w && v.height === h ? v : { ...v, width: w, height: h }
         moved.current = false
-        return quizMapView(model, rotation, w, h, accesses, focus, leftTab)
+        return fit(w, h, wanted.current.rotation)
       })
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [model, rotation, accesses, focus, leftTab])
+  }, [model, accesses, leftTab])
+
+  // ── Viajar a una vista (con animación, salvo "reducir movimiento") ──
+  const animation = useRef(0)
+  const flyTo = (target: MapView) => {
+    cancelAnimationFrame(animation.current)
+    const from = canvas.current?.getLive() ?? view
+    if (!from || reducedMotion) return setView(target)
+    const t0 = performance.now()
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / FLY_MS)
+      const ease = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
+      if (t < 1) {
+        canvas.current?.applyLive(lerpView(from, target, ease))
+        animation.current = requestAnimationFrame(step)
+      } else setView(target)
+    }
+    animation.current = requestAnimationFrame(step)
+  }
+  useEffect(() => () => cancelAnimationFrame(animation.current), [])
+  /** El óvalo completo, girado así (y se olvida lo que la persona había movido). */
+  const showWhole = (rot: number) => {
+    wanted.current.rotation = rot
+    moved.current = false
+    if (view) flyTo(fit(view.width, view.height, rot))
+  }
+  // Si cambia la perspectiva (la elige la persona o la pregunta), el mapa gira hacia ella.
+  useEffect(() => {
+    if (wanted.current.rotation !== rotation) showWhole(rotation)
+  }, [rotation])
 
   const W = view?.width ?? 0
   const H = view?.height ?? 0
@@ -95,7 +142,16 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
     }
   }, [model, W, H])
 
-  const reserved: ScreenRect[] = useMemo(() => quizReserved(W, H, leftTab), [W, H, leftTab])
+  // La vista de la pregunta: ¿la persona giró el mapa?
+  const homeRotation = controls?.home ? perspectiveRotation(controls.home, model) : null
+  const awayFromHome = homeRotation !== null && !!view && Math.abs(angleDelta(view.rotationDeg, homeRotation)) > 1
+  const withControls = !!controls
+  const reserved: ScreenRect[] = useMemo(() => {
+    const r = quizReserved(W, H, leftTab)
+    // El botón de perspectiva (arriba a la izquierda) y "Volver a la vista de la pregunta" (abajo, al centro).
+    if (withControls) r.push({ x: 0, y: 0, width: 236, height: 56 }, { x: W / 2 - 150, y: H - 64, width: 300, height: 64 })
+    return r
+  }, [W, H, leftTab, withControls])
   const free: ScreenRect = useMemo(() => ({ x: 0, y: 0, width: W, height: H }), [W, H])
   const only = useMemo(() => (onlyNames ? new Set(onlyNames) : undefined), [onlyNames])
 
@@ -126,10 +182,53 @@ function QuizMap({ model, perspective, names, places, onlyNames, selection, high
           onReveal={() => {}}
           onDoubleTap={() => {}}
           onCompass={() => {
-            moved.current = false
-            setView(quizMapView(model, rotation, W, H, accesses, focus, leftTab))
+            // En Aprender, la brújula vuelve a "Norte arriba" (como en Explorar); en Practicar, a la vista de la pregunta.
+            if (controls) {
+              controls.onPerspective('north')
+              showWhole(0)
+            } else showWhole(rotation)
           }}
         />
+      )}
+      {controls && view && (
+        <>
+          <button
+            type="button" data-ui onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu}
+            className="absolute left-2 top-2 z-20 flex min-h-[44px] max-w-[220px] items-center gap-2 rounded-full border border-line bg-white px-3.5 text-sm font-semibold text-ink shadow"
+            title={rotationText(view.rotationDeg, model, [...data.entries, ...data.accesses])}
+          >
+            <span aria-hidden="true">🧭</span>
+            <span className="truncate">
+              {Math.abs(angleDelta(view.rotationDeg, rotation)) > 1 ? 'Giro libre' : perspectiveLabel(perspective, data.entries, data.accesses, data.segments)}
+            </span>
+            <span aria-hidden="true" className="text-faint">▾</span>
+          </button>
+          {menu && (
+            <div className="absolute inset-0 z-30">
+              <PerspectiveMenu
+                value={perspective} entries={data.entries} segments={data.segments} accesses={data.accesses}
+                onPick={(id) => {
+                  controls.onPerspective(id)
+                  // Elegir la misma perspectiva otra vez también endereza el mapa.
+                  showWhole(perspectiveRotation(id, model, freeRotation))
+                }}
+                onClose={() => setMenu(false)}
+              />
+            </div>
+          )}
+          {awayFromHome && (
+            <button
+              type="button" data-ui
+              onClick={() => {
+                controls.onPerspective(controls.home!)
+                showWhole(homeRotation)
+              }}
+              className="absolute bottom-8 left-1/2 z-20 min-h-[44px] -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-wall bg-white px-4 text-sm font-bold text-wall shadow hover:bg-sand"
+            >
+              ↺ Volver a la vista de la pregunta
+            </button>
+          )}
+        </>
       )}
       {view && missedAt && (() => {
         // La marca se ubica con la cámara asentada; mientras arrastras el mapa, espera a que sueltes.

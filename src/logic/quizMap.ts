@@ -31,8 +31,10 @@ export function quizReserved(width: number, height: number, leftTab = false): Sc
  */
 export function quizMapView(
   model: CityMapModel, rotationDeg: number, width: number, height: number, withAccesses = false, named?: ReadonlySet<string>, leftTab = false,
+  /** En Aprender: arriba va el botón de perspectiva (el óvalo empieza debajo). */
+  controls = false,
 ): MapView {
   const m = QUIZ_MAP_MARGIN
-  const padding = leftTab ? { top: m, right: m, bottom: m, left: TAB_WIDTH + m } : m
+  const padding = leftTab || controls ? { top: controls ? 56 : m, right: m, bottom: controls ? 16 : m, left: leftTab ? TAB_WIDTH + m : m } : m
   return fitWithPortals(model, rotationDeg, width, height, padding, quizReserved(width, height, leftTab), [], withAccesses, named)
 }

@@ -2,7 +2,6 @@ import type { MapTarget } from './explore.ts'
 import { generate, GENERATORS } from './questions/engine.ts'
 import { createRng } from './questions/random.ts'
 import type { Difficulty, Question, QuestionType, QuizContext, Rng } from './questions/types.ts'
-import type { PerspectiveId } from './perspective.ts'
 
 // "Aprender" (Fase 4, Paso 4): 7 lecciones cortas, una tras otra.
 // Cada lección tiene:
@@ -15,8 +14,11 @@ import type { PerspectiveId } from './perspective.ts'
 // sentidos, portadas), para que la lección nunca enseñe algo que el mapa contradice.
 
 /** Cómo se ve el mapa de la lección mientras lees. */
+/**
+ * El mapa de una lección. Empieza con la perspectiva que la persona eligió en Explorar (o
+ * "Norte arriba") y se puede girar como en Explorar (Ajustes 2, Paso 3).
+ */
 export interface LessonMap {
-  perspective: PerspectiveId
   /** Lo que se resalta. */
   highlights: MapTarget[]
   /** ¿Se ven los nombres de las calles? */
@@ -27,7 +29,7 @@ export interface LessonMap {
   places: boolean
   /**
    * Portadas y accesos con nombre: 'all' = todos; una lista = esos (los demás, atenuados y sin
-   * nombre). Sin esto, solo la portada desde la que se mira el mapa.
+   * nombre). Sin esto, solo la portada desde la que se mira el mapa (si se mira desde una).
    */
   focusEntries?: string[] | 'all'
   /** ¿Las flechas se animan, como autos que avanzan? */
@@ -95,7 +97,6 @@ export const LESSONS: Lesson[] = [
       'A la Av. España llegan avenidas y jirones de afuera. Los que siguen de frente, cruzando la Av. España, como una calle del centro son las **portadas**, las puertas del óvalo (marca de arco): hay 14. Los que llegan sin seguir de frente, en forma de T, son los **accesos** (marca redonda, con el nombre más suave).',
     ],
     map: {
-      perspective: 'entry:av-el-ejercito',
       highlights: [street(RING), { kind: 'reference', id: 'baluarte-herrera' }],
       names: true, onlyNames: [RING], places: false, focusEntries: 'all',
     },
@@ -115,7 +116,6 @@ export const LESSONS: Lesson[] = [
       'Para recordarlas: **«Andrea Baila, Diego Observa, Gaby Juega, Carlos Escucha»**. Cada palabra empieza con la letra de una calle: A, B, D, O, G, J, C, E.',
     ],
     map: {
-      perspective: 'entry:calle-huayna-capac',
       highlights: HORIZONTAL.map(street),
       names: true, onlyNames: HORIZONTAL, places: false,
     },
@@ -135,7 +135,6 @@ export const LESSONS: Lesson[] = [
       'Para recordarlas: **«Gloria Ama Buñuelos, Pan Integral Sin Zanahoria»**. El **Pizarro** queda justo al medio, con 3 calles a cada lado.',
     ],
     map: {
-      perspective: 'entry:av-larco',
       highlights: VERTICAL.map(street),
       names: true, onlyNames: VERTICAL, places: false,
     },
@@ -156,7 +155,6 @@ export const LESSONS: Lesson[] = [
       'En la frase de las verticales, las palabras 1.ª, 3.ª, 5.ª y 7.ª (**Gloria, Buñuelos, Integral, Zanahoria**) van **hacia el lado de Larco**, y las otras (Ama, Pan, Sin) van **hacia el lado de El Recreo**.',
     ],
     map: {
-      perspective: 'entry:av-el-ejercito',
       highlights: [],
       names: true, places: false, traffic: true,
     },
@@ -177,7 +175,6 @@ export const LESSONS: Lesson[] = [
       'El **Pizarro** es peatonal desde **Orbegoso** hasta la Av. España del lado de El Recreo: es el **Paseo Peatonal Pizarro**. Entre la Av. España del lado de Larco y Orbegoso, en cambio, sí pasan autos.',
     ],
     map: {
-      perspective: 'entry:av-el-ejercito',
       highlights: [
         street(RING),
         { kind: 'landmark', id: 'paseo-peatonal-pizarro' },
@@ -208,7 +205,6 @@ export const LESSONS: Lesson[] = [
       'Alrededor hay iglesias, casonas (como la **Casa Urquiaga** y el **Palacio Iturregui**), plazuelas, museos, bancos y colegios. Cada ícono del mapa es un lugar que te sirve para ubicarte.',
     ],
     map: {
-      perspective: 'entry:av-el-ejercito',
       highlights: [{ kind: 'landmark', id: 'plaza-de-armas' }],
       names: true, onlyNames: ['d-de-almagro', 'orbegoso', 'pizarro', 'independencia'], places: true,
     },
@@ -230,7 +226,6 @@ export const LESSONS: Lesson[] = [
       '**La regla:** como los sentidos se turnan, en cada lado del óvalo las calles que llegan a la Av. España también se turnan: una entra y la siguiente sale. Del lado de Moche, por ejemplo: D. de Almagro sale (Calle Túpac Yupanqui), Orbegoso entra (Calle Huayna Cápac), Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela).',
     ],
     map: {
-      perspective: 'entry:av-el-ejercito',
       highlights: [],
       names: true, onlyNames: [RING, ...PORTAL_STREETS], places: false, focusEntries: PORTALS,
     },

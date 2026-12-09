@@ -97,8 +97,10 @@ export interface Question {
    * íconos de lugares? (se apagan cuando regalarían la respuesta), y algo resaltado desde
    * el principio (Ubícalo fácil: la calle cuyo nombre hay que elegir). Al responder, todo se ve.
    * La perspectiva siempre es una entrada: con "Norte arriba" las calles quedan en diagonal.
+   * `fixedView`: la pregunta depende de esa entrada (Brújula, Escalera difícil: "a tu izquierda");
+   * en las lecciones, el mapa empieza ahí aunque la persona haya elegido otra perspectiva.
    */
-  map?: { perspective: PerspectiveId; names: boolean; places: boolean; highlight?: MapTarget }
+  map?: { perspective: PerspectiveId; names: boolean; places: boolean; highlight?: MapTarget; fixedView?: boolean }
   /** De qué trata: calles, lugares y esquinas (para el progreso por tema en la Fase 5). */
   about: { streets: string[]; landmarks: string[]; corners: string[] }
   /** Datos con los que se generó (las pruebas los usan para comprobarla por otro camino). */

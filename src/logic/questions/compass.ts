@@ -41,7 +41,7 @@ export const compass: Generator = (ctx, rng, difficulty): Question | null => {
   const S = nameOf(ctx, frame.streetId)
   // Mientras respondes, el mapa (girado como si entraras) no muestra nombres ni íconos:
   // si los mostrara, bastaría mirar de qué lado quedan.
-  const map = { perspective: `entry:${entry.id}` as const, names: false, places: false }
+  const map = { perspective: `entry:${entry.id}` as const, names: false, places: false, fixedView: true }
   // Si la portada es una salida, en auto no se puede entrar: entras a pie (Fase 4, Ajustes).
   const type = portalType(entry, ctx.data.segments)
   const intro = canEnterByCar(type)

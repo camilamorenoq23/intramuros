@@ -5,6 +5,8 @@ import type { MapTarget } from '../../logic/explore.ts'
 import { answerText } from '../../logic/questions/answers.ts'
 import { isCorrect, questionPoints } from '../../logic/questions/engine.ts'
 import { DIFFICULTY_LABELS, TYPE_LABELS, type Answer, type Question, type QuizContext } from '../../logic/questions/types.ts'
+import type { PerspectiveId } from '../../logic/perspective.ts'
+import { useSettings } from '../../logic/settingsStore.ts'
 import { TopBar } from '../identity/IdentityParts.tsx'
 import { SideColumn, SplitSheet } from '../PanelParts.tsx'
 import { WIDE_SCREEN, useMediaQuery } from '../useMediaQuery.ts'
@@ -76,7 +78,14 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
   // Mientras respondes, lo que diga la pregunta; al comprobar, todo se ve y se resalta la respuesta.
   const spec = q.map
   const showMap = !!spec || checked
-  const perspective = spec?.perspective ?? 'north'
+  // La vista de la pregunta. En una lección (Ajustes 2, Paso 3), el mapa empieza con la perspectiva
+  // elegida en Explorar, salvo que la pregunta dependa de una entrada (Brújula, Escalera difícil),
+  // y la persona puede girarlo; si lo gira, aparece "Volver a la vista de la pregunta".
+  const [home] = useState<PerspectiveId>(() =>
+    lesson && !spec?.fixedView ? useSettings.getState().perspective : (spec?.perspective ?? 'north'),
+  )
+  const [perspective, setPerspective] = useState<PerspectiveId>(home)
+  const freeRotation = useSettings((s) => s.freeRotation)
   const highlights = checked ? q.reveal : spec?.highlight ? [spec.highlight] : []
   const entryName = perspective.startsWith('entry:') ? data.entries.find((e) => `entry:${e.id}` === perspective)?.name : undefined
   // Portadas que menciona la pregunta (la de la perspectiva y las que se nombran en el texto, por
@@ -90,7 +99,8 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
   // ── Etiquetas pequeñas: cómo se ve el mapa mientras respondes ──
   const tags: string[] = []
   if (spec && !checked) {
-    if (entryName) tags.push(`🧭 Mapa entrando por ${entryName}`)
+    // (En las lecciones, el botón de perspectiva del mapa ya dice desde dónde se mira.)
+    if (entryName && !lesson) tags.push(`🧭 Mapa entrando por ${entryName}`)
     if (!spec.names) tags.push('Sin nombres de calles')
     if (!spec.places) tags.push('Sin íconos')
   }
@@ -203,7 +213,7 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
     <section className="relative min-h-0 min-w-0 flex-1" aria-label="Mapa">
       <QuizMap
         key={`${q.id}-${checked}`}
-        model={model} perspective={perspective}
+        model={model} perspective={perspective} freeRotation={home === 'free' ? freeRotation : 0}
         names={checked || !!spec?.names} places={checked || !!spec?.places}
         onlyNames={checked && body.mode === 'order' ? body.answer : undefined}
         selection={!checked ? (tapped?.target ?? null) : null}
@@ -220,6 +230,7 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
         references={lesson || q.difficulty !== 'dificil'}
         accesses={lesson}
         leftTab={wide}
+        controls={lesson ? { onPerspective: setPerspective, home } : undefined}
       />
     </section>
   )

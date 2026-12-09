@@ -76,7 +76,7 @@ const fromEntry: Generator = (ctx, rng) => {
     hint: LEFT_HINT(own.name),
     explanation: `Entrando por ${entryText} sigues por ${own.name}. De izquierda a derecha: ${joinAnd(chosen.map((c) => c.s.name))}.`,
     reveal: answer.map((id) => ({ kind: 'street', id })),
-    map: { perspective: `entry:${entry.id}`, names: false, places: true },
+    map: { perspective: `entry:${entry.id}`, names: false, places: true, fixedView: true },
     about: { streets: answer, landmarks: [], corners: [] },
     params: { entry: entry.id, perspective: `entry:${entry.id}` },
   }
