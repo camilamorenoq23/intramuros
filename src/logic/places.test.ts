@@ -77,13 +77,35 @@ describe('Puntos de referencia', () => {
   it('están todos, con su forma de OSM (salvo el Baluarte Herrera, que confirmó Camila)', () => {
     for (const id of [
       'estadio-mansiche', 'coliseo-gran-chimu', 'universidad-nacional-de-trujillo', 'baluarte-herrera', 'apiat', 'boulevard',
-      'el-virrey', 'zona-franca', 'plaza-vea', 'bomberos', 'muralla-av-espana', 'portada-de-la-sierra',
+      'el-virrey', 'zona-franca', 'plaza-vea', 'bomberos', 'muralla-av-espana', 'portada-de-la-sierra', 'piscina-olimpica',
     ]) {
       const r = data.referencePoints.find((x) => x.id === id)
       expect(r, id).toBeDefined()
       if (id === 'baluarte-herrera') expect(r!.source).toBe('confirmado-camila')
       else expect(r!.points?.length, id).toBeGreaterThan(3)
     }
+  })
+
+  it('el Estadio Mansiche es un óvalo grande junto a la Av. España, con el Coliseo al noroeste (Ajustes, Paso 3)', () => {
+    // Metros aproximados alrededor del centro (x hacia el este, y hacia el norte).
+    const m = (p: { lat: number; lon: number }) => ({ x: p.lon * 110200, y: p.lat * 110540 })
+    const size = (id: string) => {
+      const pts = data.referencePoints.find((r) => r.id === id)!.points!.map(m)
+      const xs = pts.map((p) => p.x)
+      const ys = pts.map((p) => p.y)
+      return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), c: m(data.referencePoints.find((r) => r.id === id)!) }
+    }
+    const stadium = size('estadio-mansiche')
+    expect(stadium.h).toBeGreaterThan(180) // tribunas de norte a sur
+    expect(stadium.w).toBeGreaterThan(100)
+    const coliseo = size('coliseo-gran-chimu')
+    expect(coliseo.c.x).toBeLessThan(stadium.c.x) // al oeste…
+    expect(coliseo.c.y).toBeGreaterThan(stadium.c.y) // …y al norte
+    // Casi toca la Av. España: su esquina más cercana está a menos de 120 m del borde del estadio.
+    const espana = data.intersections.filter((n) => n.streets.includes('av-espana')).map((n) => m(n))
+    const pts = data.referencePoints.find((r) => r.id === 'estadio-mansiche')!.points!.map(m)
+    const gap = Math.min(...pts.flatMap((p) => espana.map((q) => Math.hypot(p.x - q.x, p.y - q.y))))
+    expect(gap).toBeLessThan(120)
   })
 
   it('los restos de la muralla dicen que es de 1687 a 1690 y que no entran a las preguntas', () => {

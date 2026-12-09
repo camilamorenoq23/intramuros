@@ -9,11 +9,16 @@
 // Escribe: src/data/landmarks.ts        (lugares que entran a las preguntas + sus edificios)
 //          src/data/referencePoints.ts  (puntos de referencia: NO entran a las preguntas)
 //          referencia/lugares-dudas.md  (lo que no se encontró o es dudoso)
+//          referencia/formas-reporte.md (cada forma comparada con la última versión publicada)
 // Si algo no está en OSM, NO se inventa: se anota en lugares-dudas.md. Solo si ya estaba en
 // nuestros datos (desde la imagen) se conserva esa posición, marcada como fuente 'mapa'.
 // Datos de OSM: © OpenStreetMap contributors (ODbL).
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { execSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { intersections } from '../src/data/intersections.ts'
 import { segments } from '../src/data/segments.ts'
 import { streets } from '../src/data/streets.ts'
@@ -28,6 +33,9 @@ import { dist, insideOval, LAT0, LON0, OSM_DIR, toXY, type XY } from './osm-lib.
 const RAW = new URL('lugares.json', OSM_DIR)
 const DATA_DIR = new URL('../src/data/', import.meta.url)
 const DOUBTS = new URL('../referencia/lugares-dudas.md', import.meta.url)
+const SHAPES_REPORT = new URL('../referencia/formas-reporte.md', import.meta.url)
+/** Última versión publicada: el reporte de formas compara contra ella. */
+const PUBLISHED = 'a75b3b3'
 
 // ── 1. La lista (decidida por Camila) ────────────────────────────
 interface PlaceSpec {
@@ -59,6 +67,11 @@ interface ReferenceSpec {
   osm?: string
   /** Otro elemento de OSM del que se toman wikidata / wikimedia_commons (si el dibujado no los tiene). */
   tagsFrom?: string
+  /**
+   * Cuando OSM no tiene el contorno completo, sino sus piezas (tribunas, pista…): la forma es
+   * el contorno que las envuelve a todas (como una liga estirada alrededor).
+   */
+  union?: string[]
   /** Posición confirmada por Camila cuando OSM no lo tiene: punto medio entre estas dos. */
   between?: [{ lat: number; lon: number }, { lat: number; lon: number }]
   note?: string
@@ -146,8 +159,13 @@ const PLACES: PlaceSpec[] = [
 
 /** Puntos de referencia (como el Estadio Mansiche): forma y nombre de OSM; NO entran a las preguntas. */
 const REFERENCES: ReferenceSpec[] = [
-  { id: 'estadio-mansiche', name: 'Estadio Mansiche', kind: 'building', osm: 'way/111220704', tagsFrom: 'node/14227453897', note: 'Forma del "Complejo Mansiche" en OSM (contiene el estadio).' },
+  {
+    id: 'estadio-mansiche', name: 'Estadio Mansiche', kind: 'building', osm: 'node/14227453897',
+    union: ['relation/16137420', 'relation/8816088'],
+    note: 'OSM tiene el estadio solo como punto: su forma es el contorno de sus tribunas (relation/16137420) y su pista (relation/8816088).',
+  },
   { id: 'coliseo-gran-chimu', name: 'Coliseo Gran Chimú', kind: 'building', osm: 'way/111220695' },
+  { id: 'piscina-olimpica', name: 'Piscina Olímpica', kind: 'building', osm: 'way/249067862' },
   {
     id: 'universidad-nacional-de-trujillo', name: 'UNT', kind: 'building', aliases: ['Universidad Nacional de Trujillo', 'Ciudad Universitaria'],
     osm: 'way/111289083', note: 'Campus de la Universidad Nacional de Trujillo (en OSM no tiene nombre, sí su enlace a Wikidata).',
@@ -192,7 +210,8 @@ interface El {
   tags?: Record<string, string>
 }
 
-const wanted = [...PLACES, ...REFERENCES].flatMap((p) => [p.osm, 'tagsFrom' in p ? p.tagsFrom : undefined].filter((k): k is string => !!k))
+const wanted = [...PLACES, ...REFERENCES].flatMap((p) =>
+  [p.osm, 'tagsFrom' in p ? p.tagsFrom : undefined, ...('union' in p ? p.union ?? [] : [])].filter((k): k is string => !!k))
 
 async function load(): Promise<El[]> {
   if (existsSync(RAW) && !process.argv.includes('--nuevo')) {
@@ -288,6 +307,24 @@ function outline(e: El): LL[] | null {
   return rings.reduce((m, r) => (areaOf(r.map(xyOf)) > areaOf(m.map(xyOf)) ? r : m))
 }
 
+/** Todos los puntos de un elemento (en una relación, los de todas sus piezas). */
+const allPoints = (e: El): LL[] => (e.type === 'relation' ? (e.members ?? []).flatMap((m) => m.geometry ?? []) : e.geometry ?? [])
+
+/** Contorno convexo que envuelve todos los puntos (algoritmo de la "cadena monótona"). */
+function convexHull(points: LL[]): LL[] {
+  const pts = [...new Map(points.map((p) => [`${p.lat},${p.lon}`, p])).values()].sort((a, b) => a.lon - b.lon || a.lat - b.lat)
+  const cross = (o: LL, a: LL, b: LL) => (a.lon - o.lon) * (b.lat - o.lat) - (a.lat - o.lat) * (b.lon - o.lon)
+  const half = (list: LL[]) => {
+    const h: LL[] = []
+    for (const p of list) {
+      while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop()
+      h.push(p)
+    }
+    return h.slice(0, -1)
+  }
+  return [...half(pts), ...half([...pts].reverse())]
+}
+
 // Edificios de buildings.json: para un lugar que en OSM es solo un punto, su edificio.
 const buildingEls: El[] = existsSync(new URL('buildings.json', OSM_DIR))
   ? JSON.parse(readFileSync(new URL('buildings.json', OSM_DIR), 'utf8')).elements
@@ -353,7 +390,10 @@ interface PlaceOut {
   wikidata?: string
   commons?: string
   building?: { osmId: string; osmName: string; points: LL[] }
+  /** De dónde sale su forma: su propio polígono, el edificio que contiene su punto, su plaza, o ninguna. */
+  shapeKind: ShapeKind
 }
+type ShapeKind = 'propio' | 'edificio' | 'plaza' | 'union' | 'punto'
 const placesOut: PlaceOut[] = []
 const missingPlaces: string[] = []
 
@@ -379,7 +419,7 @@ for (const spec of PLACES) {
     const cross = [...new Set(ids.flatMap((id) => corner.get(id)!.streets).filter((s) => s !== spec.walk!.street))]
     placesOut.push({
       spec, at: { lat: round6(mid.lat), lon: round6(mid.lon) }, x: Math.round(mid.x), y: Math.round(mid.y),
-      streets: [spec.walk.street, ...orderBlockStreets(cross, streets)], source: 'confirmado-camila',
+      streets: [spec.walk.street, ...orderBlockStreets(cross, streets)], source: 'confirmado-camila', shapeKind: 'punto',
     })
     continue
   }
@@ -397,7 +437,7 @@ for (const spec of PLACES) {
     const w = f ? meanValueWeights(old, imagePoly(f)) : null
     const real = f && w ? realPoly(f) : null
     const at = real && w ? llOf({ x: w.reduce((s, k, i) => s + k * real[i].x, 0), y: w.reduce((s, k, i) => s + k * real[i].y, 0) }) : { lat: old.lat ?? 0, lon: old.lon ?? 0 }
-    placesOut.push({ spec, at, x: old.x, y: old.y, streets: old.streets, source: 'mapa' })
+    placesOut.push({ spec, at, x: old.x, y: old.y, streets: old.streets, source: 'mapa', shapeKind: 'punto' })
     doubts.push(`### ${spec.name}\n\nOSM no lo tiene (se buscó por nombre en todo el centro). Se conserva la posición que tenía desde la imagen: ` +
       `manzana de ${old.streets.join(', ')}. ¿Está bien esa manzana?`)
     continue
@@ -405,11 +445,15 @@ for (const spec of PLACES) {
   const shape = outline(e)
   let center: XY = shape ? centroidOf(shape.map(xyOf)) : xyOf({ lat: e.lat!, lon: e.lon! })
   let building: PlaceOut['building']
-  if (shape) building = { osmId: spec.osm!, osmName: e.tags?.name ?? '', points: [...shape, shape[0]] }
-  else {
+  let shapeKind: ShapeKind = 'punto'
+  if (shape) {
+    building = { osmId: spec.osm!, osmName: e.tags?.name ?? '', points: [...shape, shape[0]] }
+    shapeKind = 'propio'
+  } else {
     const host = hostBuilding(center)
     if (host) {
       building = { osmId: `${host.e.type}/${host.e.id}`, osmName: `${e.tags?.name ?? spec.name} (punto dentro de este edificio)`, points: [...host.ll, host.ll[0]] }
+      shapeKind = 'edificio'
     }
   }
   // Una plaza con su área dibujada (geometry.ts): el centro de esa área.
@@ -417,6 +461,7 @@ for (const spec of PLACES) {
   if (area) {
     center = centroidOf(area.points.slice(0, -1).map(xyOf))
     building = undefined
+    shapeKind = 'plaza'
   }
   const fa = faceAt(center)
   if (!fa) throw new Error(`${spec.name}: su posición de OSM no cae en ninguna manzana del óvalo`)
@@ -426,7 +471,7 @@ for (const spec of PLACES) {
     spec, at: llOf(center), x: img.x, y: img.y,
     streets: spec.streets ?? orderBlockStreets(fa.face.streetIds, streets), source: 'osm',
     osmName: e.tags?.name !== spec.name ? e.tags?.name : undefined,
-    wikidata: e.tags?.wikidata, commons: e.tags?.wikimedia_commons, building,
+    wikidata: e.tags?.wikidata, commons: e.tags?.wikimedia_commons, building, shapeKind,
   })
   if (spec.doubt) doubts.push(`### ${spec.name} (entra, con duda)\n\n${spec.doubt}`)
 }
@@ -438,27 +483,80 @@ for (const id of ['bcp', 'bbva', 'interbank']) {
 }
 
 // ── Puntos de referencia ──
-interface RefOut { spec: ReferenceSpec; at: LL; points?: LL[]; inside: boolean; source: Source; osmName?: string; wikidata?: string; commons?: string }
+interface RefOut { spec: ReferenceSpec; at: LL; points?: LL[]; inside: boolean; source: Source; osmName?: string; wikidata?: string; commons?: string; shapeKind: ShapeKind }
 const refsOut: RefOut[] = []
 for (const spec of REFERENCES) {
   if (spec.between) {
     const [a, b] = spec.between.map(xyOf)
     const at = llOf({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
-    refsOut.push({ spec, at, inside: false, source: 'confirmado-camila' })
+    refsOut.push({ spec, at, inside: false, source: 'confirmado-camila', shapeKind: 'punto' })
     continue
   }
   const e = byKey.get(spec.osm!)
   if (!e) throw new Error(`No se encontró ${spec.name} (${spec.osm}) en OSM`)
-  const shape = outline(e)
+  const pieces = (spec.union ?? []).map((k) => {
+    const piece = byKey.get(k)
+    if (!piece) throw new Error(`No se encontró ${k} (pieza de ${spec.name}) en OSM`)
+    return piece
+  })
+  const shape = pieces.length ? convexHull(pieces.flatMap(allPoints)) : outline(e)
   const center = shape ? centroidOf(shape.map(xyOf)) : xyOf({ lat: e.lat!, lon: e.lon! })
   const tags = { ...(spec.tagsFrom ? byKey.get(spec.tagsFrom)?.tags : {}), ...e.tags }
   refsOut.push({
     spec, at: llOf(center), points: shape ? [...shape, shape[0]].map((p) => ({ lat: round6(p.lat), lon: round6(p.lon) })) : undefined,
     inside: insideOval(center), source: 'osm',
     osmName: e.tags?.name !== spec.name ? e.tags?.name : undefined,
-    wikidata: tags.wikidata, commons: tags.wikimedia_commons,
+    wikidata: tags.wikidata, commons: tags.wikimedia_commons, shapeKind: !shape ? 'punto' : pieces.length ? 'union' : 'propio',
   })
 }
+
+// ── 5b. Reporte de formas (comparadas con la última versión publicada) ──
+// Se leen los datos publicados desde Git (en una carpeta temporal) para comparar.
+const before = await (async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'intramuros-'))
+  for (const f of ['types.ts', 'landmarks.ts', 'referencePoints.ts']) {
+    writeFileSync(join(dir, f), execSync(`git show ${PUBLISHED}:src/data/${f}`, { encoding: 'utf8' }))
+  }
+  const lm = await import(pathToFileURL(join(dir, 'landmarks.ts')).href)
+  const rp = await import(pathToFileURL(join(dir, 'referencePoints.ts')).href)
+  const out = new Map<string, { at: LL; points?: LL[] }>()
+  for (const l of lm.landmarks as { id: string; lat: number; lon: number; areaId?: string }[]) {
+    const b = (lm.landmarkBuildings as { landmarkId: string; points: LL[] }[]).find((x) => x.landmarkId === l.id)
+    const area = mapAreas.find((a) => a.id === (l.areaId ?? l.id))
+    out.set(l.id, { at: l, points: b?.points ?? area?.points })
+  }
+  for (const r of rp.referencePoints as { id: string; lat: number; lon: number; points?: LL[] }[]) out.set(r.id, { at: r, points: r.points })
+  return out
+})()
+const SHAPE_TEXT: Record<ShapeKind, string> = {
+  propio: 'polígono propio de OSM', edificio: 'edificio de OSM que contiene su punto', plaza: 'área de la plaza (OSM)',
+  union: 'contorno de sus piezas en OSM', punto: 'solo punto',
+}
+const areaM2 = (pts?: LL[]) => (pts && pts.length > 3 ? areaOf(pts.map(xyOf)) : 0)
+const shapeRows = [
+  ...placesOut.map((p) => ({ id: p.spec.id, name: p.spec.name, kind: p.shapeKind, at: p.at, points: p.building?.points ?? (p.shapeKind === 'plaza' ? mapAreas.find((a) => a.id === (p.spec.area ?? p.spec.id))?.points : undefined), group: 'Lugar' })),
+  ...refsOut.map((r) => ({ id: r.spec.id, name: r.spec.name, kind: r.shapeKind, at: r.at, points: r.points, group: 'Referencia' })),
+].map((r) => {
+  const old = before.get(r.id)
+  const moved = old ? dist(xyOf(old.at), xyOf(r.at)) : undefined
+  const [a0, a1] = [areaM2(old?.points), areaM2(r.points)]
+  const change = old && a0 && a1 ? (a1 - a0) / a0 : old && !a0 && !a1 ? 0 : undefined
+  const flag = !old ? 'nuevo' : (moved ?? 0) > 15 || change === undefined || Math.abs(change) > 0.3 ? '⚠️' : ''
+  return { ...r, moved, a0, a1, change, flag }
+})
+const pct = (x?: number) => (x === undefined ? '—' : `${x > 0 ? '+' : ''}${Math.round(x * 100)} %`)
+writeFileSync(SHAPES_REPORT, `# Formas de lugares y puntos de referencia
+
+Archivo generado por \`npm run osm:places\` (scripts/osm-places.ts). Privado: no se publica.
+Compara cada forma con la última versión publicada (${PUBLISHED}). ⚠️ = el centro se movió más de 15 m,
+el área cambió más de 30 %, o pasó de punto a forma (o al revés). "nuevo" = no estaba antes.
+
+| Tipo | Nombre | Forma ahora | Centro se movió | Área antes → ahora (m²) | Cambio | |
+|---|---|---|---|---|---|---|
+${shapeRows.map((r) => `| ${r.group} | ${r.name} | ${SHAPE_TEXT[r.kind]} | ${r.moved === undefined ? '—' : `${Math.round(r.moved)} m`} | ${r.a0 ? Math.round(r.a0) : '—'} → ${r.a1 ? Math.round(r.a1) : '—'} | ${pct(r.change)} | ${r.flag} |`).join('\n')}
+
+Solo punto (OSM no tiene su contorno ni un edificio que lo contenga): ${shapeRows.filter((r) => r.kind === 'punto').map((r) => r.name).join(', ') || 'ninguno'}.
+`)
 
 // ── 6. Escribir ──────────────────────────────────────────────────
 const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
