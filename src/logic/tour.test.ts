@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { quizCtx } from './appModel.ts'
-import { blockSides, placeDoors } from './placeCard.ts'
+import { doorProposals } from '../data/doorProposals.ts'
+import { blockSides, placeDoors, tourDoors } from './placeCard.ts'
 import { leftIsLower, screenUp } from './perspective.ts'
 import { PHOTO_IN_DOUBT, placePhoto } from './placePhotos.ts'
 import { blockSide, RING } from './questions/facts.ts'
@@ -67,9 +68,30 @@ describe('Recorrido guiado: los tramos', () => {
     }
   })
 
-  it('si el lugar tiene varias puertas, llega a una de ellas', () => {
+  it('puertas principales: los lugares del recorrido, las iglesias y las casonas tienen una (confirmada, de OSM o propuesta)', () => {
+    const targets = quizCtx.data.landmarks.filter((l) => TOUR_GRID.includes(l.id) || l.category === 'church' || l.category === 'casona')
+    for (const l of targets) {
+      if (l.category === 'square' || l.category === 'walk') continue
+      expect(tourDoors(quizCtx, l.id).length, l.id).toBeGreaterThan(0)
+    }
+    for (const [id, p] of Object.entries(doorProposals)) {
+      // Una propuesta solo donde no se sabe la puerta, y siempre en un lado de su manzana, con su porqué y sus fuentes.
+      expect(placeDoors(quizCtx, id), id).toEqual([])
+      expect(blockSides(quizCtx, id).map((s) => s.streetId), id).toContain(p.street)
+      expect(p.why.length, id).toBeGreaterThan(10)
+      for (const url of p.sources) expect(url, id).toMatch(/^https:\/\//)
+    }
+    // Los casos raros del Paso A: la Catedral por Gamarra (su parte trasera) y La Merced por Bolívar.
+    expect(tourDoors(quizCtx, 'catedral-de-trujillo')[0].side.streetId).toBe('orbegoso')
+    expect(tourDoors(quizCtx, 'iglesia-la-merced')[0].side.streetId).toBe('pizarro')
+    // La ficha no muestra lo propuesto: solo lo confirmado o lo de OSM.
+    expect(placeDoors(quizCtx, 'catedral-de-trujillo')).toEqual([])
+  })
+
+  it('el paseo llega por la puerta (si el lugar tiene varias, por una de ellas)', () => {
     for (const t of tours) for (const leg of t.legs) {
-      const doors = placeDoors(quizCtx, leg.to)
+      const doors = tourDoors(quizCtx, leg.to)
+      if (doors.length) expect(leg.arrival.door, `${leg.from}→${leg.to}`).not.toBe(null)
       if (leg.arrival.door) expect(doors.map((d) => d.side.streetId)).toContain(leg.arrival.door.side.streetId)
     }
   })

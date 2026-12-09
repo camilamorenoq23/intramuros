@@ -1,4 +1,5 @@
 import { confirmedAddresses } from '../data/confirmedAddresses.ts'
+import { doorProposals } from '../data/doorProposals.ts'
 import type { Street } from '../data/types.ts'
 import { dist, type Pt } from './cityMap.ts'
 import { andBefore } from './describe.ts'
@@ -99,7 +100,7 @@ export interface PlaceAddress {
 }
 
 /** Una puerta de un lugar: el lado de su manzana por el que se entra. */
-export interface Door { side: BlockSide; number?: string; main: boolean; source: 'osm' | 'confirmada' }
+export interface Door { side: BlockSide; number?: string; main: boolean; source: 'osm' | 'confirmada' | 'propuesta' }
 
 /**
  * Las puertas de un lugar, la principal primero (cierre de la Fase 5: un lugar puede tener varias).
@@ -124,10 +125,24 @@ export function placeDoors(ctx: QuizContext, placeId: string): Door[] {
   return []
 }
 
+/**
+ * Las puertas que usa el RECORRIDO GUIADO (Fase 6, Paso B): las de la ficha (placeDoors) o, si no se
+ * sabe, la PROPUESTA de src/data/doorProposals.ts (por confirmar). Así el paseo llega por la puerta
+ * y no por detrás. La ficha no usa las propuestas: solo muestra lo confirmado o lo de OSM.
+ */
+export function tourDoors(ctx: QuizContext, placeId: string): Door[] {
+  const known = placeDoors(ctx, placeId)
+  if (known.length) return known
+  const proposal = doorProposals[placeId]
+  const side = proposal && blockSides(ctx, placeId).find((s) => s.streetId === proposal.street)
+  return side ? [{ side, main: true, source: 'propuesta' }] : []
+}
+
 /** La puerta principal, si se sabe (confirmada por Camila o addr:street de OSM). */
 export function entranceSide(ctx: QuizContext, placeId: string): { side: BlockSide; number?: string; source: 'osm' | 'confirmada' } | null {
   const door = placeDoors(ctx, placeId)[0]
-  return door ? { side: door.side, number: door.number, source: door.source } : null
+  // placeDoors nunca devuelve una puerta 'propuesta' (esas son solo del recorrido guiado).
+  return door ? { side: door.side, number: door.number, source: door.source as 'osm' | 'confirmada' } : null
 }
 
 /** "entre Ayacucho y D. de Almagro": las dos calles que cruzan ese lado, en su orden (de Larco a El Recreo o de Moche a Mansiche). */
@@ -159,7 +174,7 @@ export function placeAddress(ctx: QuizContext, landmarkId: string): PlaceAddress
     between: named[0].between,
     also: named.slice(1).map((d) => d.name),
     doors: named,
-    source: doors[0].source,
+    source: doors[0].source as 'osm' | 'confirmada',
   }
 }
 
@@ -209,13 +224,15 @@ export interface WalkStep { from: string; to: string; streetId: string; toDoor: 
  * la puerta más cercana (media cuadra por esa calle); si no, en una esquina de su manzana
  * (mejor del lado donde está el lugar). Lo usan "Cómo llegar" (ficha) y el recorrido guiado.
  */
-export function walkSearch(ctx: QuizContext, landmarkId: string, starts: WalkStart[], targetCorners?: string[]): { steps: WalkStep[]; door: Door | null; cost: number; endCorner: string } | null {
+export function walkSearch(
+  ctx: QuizContext, landmarkId: string, starts: WalkStart[], targetCorners?: string[], doorsOf: (ctx: QuizContext, id: string) => Door[] = placeDoors,
+): { steps: WalkStep[]; door: Door | null; cost: number; endCorner: string } | null {
   const place = ctx.model.landmarks.find((l) => l.id === landmarkId)
   // `targetCorners`: para lugares sin manzana propia (el Paseo Peatonal Pizarro: sus esquinas).
   const corners = targetCorners ?? place?.cornerIds ?? []
   if (!starts.length || !place || !corners.length) return null
   const category = ctx.data.landmarks.find((l) => l.id === landmarkId)?.category
-  const doors = category === 'square' || category === 'walk' ? [] : placeDoors(ctx, landmarkId)
+  const doors = category === 'square' || category === 'walk' ? [] : doorsOf(ctx, landmarkId)
   const front = new Set(blockSides(ctx, landmarkId)[0]?.corners ?? [])
   const adj = new Map<string, { to: string; streetId: string; length: number }[]>()
   const link = (a: string, b: string, streetId: string, length = 1) => adj.set(a, [...(adj.get(a) ?? []), { to: b, streetId, length }])

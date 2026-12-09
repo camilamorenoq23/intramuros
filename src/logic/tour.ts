@@ -1,7 +1,7 @@
 import type { Pt } from './cityMap.ts'
 import { imageDirection } from './graph.ts'
 import { generateMatching, type LessonQuestion } from './lessons.ts'
-import { blockSides, PLAZA_ID, placeDoors, walkSearch, type Door, type WalkStart, type WalkStep } from './placeCard.ts'
+import { blockSides, PLAZA_ID, tourDoors, walkSearch, type Door, type WalkStart, type WalkStep } from './placeCard.ts'
 import { normalizeDeg, sideOf, type Side } from './perspective.ts'
 import { placePhoto } from './placePhotos.ts'
 import { DIRECTION_SIDE, RING, canDriveFrom, ofPlace, placeInPhrase, segmentBetween, towardSide } from './questions/facts.ts'
@@ -170,11 +170,11 @@ export const isCommercial = (ctx: QuizContext, id: string) =>
   COMMERCIAL_IDS.has(id) || COMMERCIAL_CATEGORIES.has(ctx.data.landmarks.find((l) => l.id === id)?.category ?? '')
 
 const isWalk = (ctx: QuizContext, id: string) => ctx.data.landmarks.find((l) => l.id === id)?.category === 'walk'
-const search = (ctx: QuizContext, to: string, starts: WalkStart[]) => walkSearch(ctx, to, starts, isWalk(ctx, to) ? stopCorners(ctx, to) : undefined)
+const search = (ctx: QuizContext, to: string, starts: WalkStart[]) => walkSearch(ctx, to, starts, isWalk(ctx, to) ? stopCorners(ctx, to) : undefined, tourDoors)
 
 /** Desde dónde puede salir alguien que está en un lugar (para planear): sus puertas o sus esquinas. */
 function placeStarts(ctx: QuizContext, placeId: string): WalkStart[] {
-  const doors = placeDoors(ctx, placeId)
+  const doors = tourDoors(ctx, placeId)
   if (doors.length) return doors.flatMap((d) => d.side.corners.map((corner) => ({ corner, cost: 0.5, streetId: d.side.streetId })))
   return stopCorners(ctx, placeId).map((corner) => ({ corner }))
 }
@@ -397,7 +397,7 @@ export function buildTour(ctx: QuizContext, known: string[]): Tour {
 
 /** Dónde empieza el paseo: la puerta del primer lugar más cercana a la siguiente parada (o su esquina más cercana). */
 function firstSpot(ctx: QuizContext, placeId: string, next?: string): Spot {
-  const doors = placeDoors(ctx, placeId)
+  const doors = tourDoors(ctx, placeId)
   const options: Spot[] = doors.length
     ? doors.map((door) => ({ placeId, door, corner: null }))
     : stopCorners(ctx, placeId).map((corner) => ({ placeId, door: null, corner }))
