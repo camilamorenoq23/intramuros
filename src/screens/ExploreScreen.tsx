@@ -73,7 +73,11 @@ function pointsOf(target: MapTarget): Pt[] {
     const a = model.accesses.find((x) => x.id === target.id)!
     return [a.from, a.to]
   }
-  if (target.kind === 'reference') return [model.references.find((r) => r.id === target.id)!.at]
+  if (target.kind === 'reference') {
+    const r = model.references.find((x) => x.id === target.id)!
+    // Con forma (estadio, coliseo…): toda su forma; si no, su punto.
+    return r.points && r.points.length > 2 ? r.points : [r.at]
+  }
   const e = model.entries.find((x) => x.id === target.id)!
   return [e.from, e.to]
 }
@@ -106,9 +110,16 @@ function viewLimits(W: number, H: number): ViewLimits {
 function targetView(target: MapTarget, rotationDeg: number, wide: boolean, W: number, H: number, collapsed = false): MapView {
   const pts = pointsOf(target)
   const pad = paddingFor(wide, H, 1, collapsed)
+  const shaped = target.kind === 'reference' && pts.length > 2
   const view =
     target.kind === 'street'
       ? fitView(pts, rotationDeg, W, H, pad)
+      : shaped
+        ? (() => {
+            // Toda su forma, con aire alrededor para ver qué tiene cerca.
+            const v = fitView(pts, rotationDeg, W, H, pad)
+            return { ...v, scale: v.scale * 0.6 }
+          })()
       : focusView(pts[0], target.kind === 'entry' || target.kind === 'access' ? 170 : 110, rotationDeg, W, H, pad)
   // En pantallas grandes no se acerca de más: se ve la manzana y sus vecinas.
   const limits = viewLimits(W, H)

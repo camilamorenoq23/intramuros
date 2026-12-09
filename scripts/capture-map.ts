@@ -98,6 +98,9 @@ try {
         if (step === '@opcion') {
           // Elige la primera opción de la pregunta.
           await send('Runtime.evaluate', { expression: `document.querySelector('[role="radio"]:not([disabled])')?.click()` })
+        } else if (step.startsWith('@sel:')) {
+          // Hace clic en el primer elemento que cumple el selector (ej.: @sel:summary abre la leyenda).
+          await send('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(step.slice(5))})?.click()` })
         } else if (step === '@mapa') {
           // Toca el centro del mapa (como un dedo: apretar y soltar).
           const r = await send('Runtime.evaluate', { expression: `(() => { const b = document.querySelector('section[aria-label="Mapa"], [role="application"]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] })()`, returnByValue: true })

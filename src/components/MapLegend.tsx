@@ -39,7 +39,7 @@ function MapLegend({ landmarks, defaultOpen = false }: MapLegendProps) {
       <div className="space-y-2 px-3 pb-3">
         <section>
           <h3 className="text-xs font-bold text-muted">Portadas y accesos</h3>
-          <ul className="mt-0.5 grid grid-cols-2 gap-x-2 gap-y-0.5 text-xs text-ink-soft">
+          <ul className="mt-0.5 grid grid-cols-1 gap-x-2 gap-y-0.5 text-xs text-ink-soft">
             {(['entrada', 'salida', 'doble'] as PortalType[]).map((t) => (
               <li key={t} className="flex min-w-0 items-center gap-1.5">
                 <PortalLegendIcon type={t} />
