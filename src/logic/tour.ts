@@ -66,8 +66,8 @@ export interface TourRun {
   rotation: number
   /** Los puntos del tramo (para dibujarlo). */
   path: Pt[]
-  /** Lugares que te quedan a un lado al pasar (`block`: la cuadra, "calle|esquinaA|esquinaB"). */
-  mentions: { id: string; side: Side; block: string }[]
+  /** Lugares que te quedan a un lado (o delante) al pasar (`block`: la cuadra, "calle|esquinaA|esquinaB"). */
+  mentions: { id: string; side: Where; block: string }[]
 }
 
 export interface TourLeg {
@@ -75,8 +75,8 @@ export interface TourLeg {
   to: string
   runs: TourRun[]
   blocks: number
-  /** Al llegar: de qué lado te queda la puerta (o el lugar). */
-  arrival: { side: Side; door: Door | null }
+  /** Al llegar: de qué lado te queda la puerta (o el lugar), o si lo tienes delante. */
+  arrival: { side: Where; door: Door | null }
   /** Dato de tránsito (en auto), si sirve. */
   traffic: string | null
   /** Lo que dice el Guardián en este tramo. */
@@ -106,6 +106,27 @@ const unit = (a: Pt, b: Pt): Pt => {
   return { x: (b.x - a.x) / len, y: (b.y - a.y) / len }
 }
 const SIDE_WORD: Record<Side, string> = { left: 'izquierda', right: 'derecha' }
+
+/** Dónde te queda algo mientras caminas: a un lado o delante ("frente a ti"). */
+export type Where = Side | 'ahead'
+/** Hasta cuántos grados de tu dirección algo cuenta como "frente a ti". */
+export const AHEAD_DEGREES = 35
+
+/**
+ * Dónde queda `p` para alguien parado en `at` que camina hacia `heading`: delante (a no más de
+ * AHEAD_DEGREES de su dirección; por ejemplo, El Recreo al final de Pizarro), a su izquierda o a
+ * su derecha.
+ */
+export function relativeSide(at: Pt, heading: Pt, p: Pt): Where {
+  const v = { x: p.x - at.x, y: p.y - at.y }
+  const forward = v.x * heading.x + v.y * heading.y
+  const lateral = Math.abs(heading.x * v.y - heading.y * v.x)
+  if (forward > 0 && (Math.atan2(lateral, forward) * 180) / Math.PI <= AHEAD_DEGREES) return 'ahead'
+  return sideOf(at, heading, p)
+}
+
+/** "a tu izquierda", "a tu derecha", "frente a ti". */
+export const whereText = (w: Where) => (w === 'ahead' ? 'frente a ti' : `a tu ${SIDE_WORD[w]}`)
 /** "a la Catedral", "al Teatro Municipal". */
 const toPlace = (name: string) => placeInPhrase(name).replace(/^el /, 'al ').replace(/^(?!al )/, 'a ')
 
@@ -268,7 +289,10 @@ function buildLeg(ctx: QuizContext, from: Spot, to: string, steps: WalkStep[], d
       for (const id of notShops.length ? notShops : here) {
         // Cada lugar se nombra una sola vez en todo el paseo, y las paradas no (ya tienen lo suyo).
         if (used.has(id) || run.mentions.some((x) => x.id === id)) continue
-        run.mentions.push({ id, side: sideOf(m.from, heading, placePt(ctx, id)), block: key })
+        // Si queda delante, al final de la cuadra, es "frente a ti"; si no, a un lado.
+        const p = placePt(ctx, id)
+        const side: Where = relativeSide(m.to, heading, p) === 'ahead' ? 'ahead' : sideOf(m.from, heading, p)
+        run.mentions.push({ id, side, block: key })
       }
     }
   }
@@ -281,7 +305,11 @@ function buildLeg(ctx: QuizContext, from: Spot, to: string, steps: WalkStep[], d
   // Al llegar: la puerta (o el lugar) queda a un lado de la última dirección.
   const lastRun = runs.at(-1)
   const end = lastRun?.path.at(-1) ?? placePt(ctx, to)
-  const arrival = { side: lastRun ? sideOf(end, lastRun.heading, placePt(ctx, to)) : ('left' as Side), door }
+  // Con puerta, la puerta queda a un lado; sin puerta (una plaza), el lugar puede quedar delante.
+  const arrival = {
+    side: !lastRun ? ('left' as Where) : door ? sideOf(end, lastRun.heading, placePt(ctx, to)) : relativeSide(end, lastRun.heading, placePt(ctx, to)),
+    door,
+  }
   // Dato de tránsito: en la calle del tramo más largo (con al menos una cuadra entera).
   let traffic: string | null = null
   const main = [...runs].filter((r) => r.streetId !== RING).sort((a, b) => b.blocks - a.blocks)[0]
@@ -306,9 +334,10 @@ function buildLeg(ctx: QuizContext, from: Spot, to: string, steps: WalkStep[], d
 /** Lo que dice el Guardián en un tramo. */
 function legSentences(ctx: QuizContext, leg: TourLeg, fromDoor: boolean): string[] {
   const out: string[] = []
-  const toName = nameOf(ctx, leg.to)
   const mentionText = (run: TourRun) =>
-    run.mentions.map((m) => `a tu ${SIDE_WORD[m.side]} queda ${placeInPhrase(nameOf(ctx, m.id))}`).join(', y ')
+    run.mentions.map((m) => (m.side === 'ahead'
+      ? `al final de la cuadra, frente a ti, queda ${placeInPhrase(nameOf(ctx, m.id))}`
+      : `a tu ${SIDE_WORD[m.side]} queda ${placeInPhrase(nameOf(ctx, m.id))}`)).join(', y ')
   leg.runs.forEach((run, i) => {
     const street = streetName(ctx, run.streetId)
     const along = `${run.toward ? ` ${run.toward}` : ''} (${blocksPhrase(run.blocks)})`
@@ -329,12 +358,18 @@ function legSentences(ctx: QuizContext, leg: TourLeg, fromDoor: boolean): string
     out.push(`${text}${mentions ? `; ${mentions}` : ''}.`)
   })
   if (leg.traffic) out.push(leg.traffic)
-  const side = SIDE_WORD[leg.arrival.side]
-  if (isWalk(ctx, leg.to)) out.push(`Llegaste ${toPlace(toName)}: desde aquí, la calle es solo para caminar.`)
-  else out.push(leg.arrival.door
-    ? `Llegaste ${toPlace(toName)}: su puerta queda a tu ${side}.`
-    : `Llegaste ${toPlace(toName)}: queda a tu ${side}.`)
+  out.push(arrivalText(ctx, leg))
   return out
+}
+
+/** La frase de llegada: "Llegaste a la Catedral: su puerta queda a tu derecha" o "…: la tienes frente a ti". */
+export function arrivalText(ctx: QuizContext, leg: Pick<TourLeg, 'to' | 'arrival'>): string {
+  const to = toPlace(nameOf(ctx, leg.to))
+  if (isWalk(ctx, leg.to)) return `Llegaste ${to}: desde aquí, la calle es solo para caminar.`
+  if (leg.arrival.side === 'ahead') return `Llegaste ${to}: la tienes frente a ti.`
+  return leg.arrival.door
+    ? `Llegaste ${to}: su puerta queda a tu ${SIDE_WORD[leg.arrival.side]}.`
+    : `Llegaste ${to}: queda a tu ${SIDE_WORD[leg.arrival.side]}.`
 }
 
 /** El paseo completo, desde los lugares que la persona conoce (lista vacía: "No conozco ninguno"). */

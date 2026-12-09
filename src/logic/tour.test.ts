@@ -4,7 +4,7 @@ import { blockSides, placeDoors } from './placeCard.ts'
 import { leftIsLower, screenUp } from './perspective.ts'
 import { PHOTO_IN_DOUBT, placePhoto } from './placePhotos.ts'
 import { blockSide, RING } from './questions/facts.ts'
-import { buildTour, headingRotation, isCommercial, planStops, TOUR_GRID, TOUR_SIZE, tourQuestion, type Tour } from './tour.ts'
+import { arrivalText, buildTour, headingRotation, isCommercial, planStops, relativeSide, TOUR_GRID, TOUR_SIZE, tourQuestion, type Tour } from './tour.ts'
 
 // Recorrido guiado (Fase 6, Paso A): el paseo, sus frases y sus mini preguntas.
 
@@ -95,19 +95,45 @@ describe('Recorrido guiado: los tramos', () => {
       }
       for (const m of run.mentions) {
         const e = expected(m.id)
-        if (!e) continue
+        if (!e || m.side === 'ahead') continue
         expect(m.side, `${leg.from}→${leg.to}: ${m.id} por ${run.streetId} ${run.toward}`).toBe(e)
         checked++
       }
       if (i === leg.runs.length - 1 && quizCtx.data.landmarks.find((l) => l.id === leg.to)?.category !== 'walk') {
         const e = expected(leg.to)
-        if (e) {
+        if (e && leg.arrival.side !== 'ahead') {
           expect(leg.arrival.side, `llegada a ${leg.to} por ${run.streetId}`).toBe(e)
           checked++
         }
       }
     })
     expect(checked).toBeGreaterThan(30)
+  })
+
+  it('"frente a ti": lo que queda delante, al final de la calle por la que caminas, no va a un lado', () => {
+    const at = (id: string) => quizCtx.model.corners.find((c) => c.id === id)!.at
+    const recreo = quizCtx.model.landmarks.find((l) => l.id === 'plazuela-el-recreo')!.at
+    const dir = (a: string, b: string) => {
+      const [p, q] = [at(a), at(b)]
+      const len = Math.hypot(q.x - p.x, q.y - p.y)
+      return { x: (q.x - p.x) / len, y: (q.y - p.y) / len }
+    }
+    // Por Pizarro hacia el lado de El Recreo: la plazuela está al final de la calle.
+    expect(relativeSide(at('estete-pizarro'), dir('colon-pizarro', 'estete-pizarro'), recreo)).toBe('ahead')
+    // Por Estete hacia Pizarro, en cambio, la plazuela queda a un lado.
+    expect(relativeSide(at('estete-pizarro'), dir('estete-independencia', 'estete-pizarro'), recreo)).not.toBe('ahead')
+    expect(arrivalText(quizCtx, { to: 'plazuela-el-recreo', arrival: { side: 'ahead', door: null } })).toBe('Llegaste a la Plazuela El Recreo: la tienes frente a ti.')
+    // En los paseos: lo que queda casi derecho delante siempre se dice "frente a ti".
+    for (const t of tours) for (const leg of t.legs) {
+      const last = leg.runs.at(-1)!
+      if (leg.arrival.door || quizCtx.data.landmarks.find((l) => l.id === leg.to)?.category === 'walk') continue
+      const end = last.path.at(-1)!
+      const p = quizCtx.model.landmarks.find((l) => l.id === leg.to)!.at
+      const v = { x: p.x - end.x, y: p.y - end.y }
+      const f = v.x * last.heading.x + v.y * last.heading.y
+      const deg = (Math.atan2(Math.abs(last.heading.x * v.y - last.heading.y * v.x), f) * 180) / Math.PI
+      if (f > 0 && deg < 30) expect(leg.arrival.side, `${leg.from}→${leg.to}`).toBe('ahead')
+    }
   })
 
   it('cada lugar se nombra una sola vez por paseo, y las paradas no se nombran al pasar', () => {
@@ -138,6 +164,7 @@ describe('Recorrido guiado: los tramos', () => {
       expect(s).not.toMatch(/\b(a|de) el\b/)
       expect(s).not.toMatch(/undefined|NaN|\[object/)
       for (const m of s.matchAll(/(izquierda|derecha)/g)) expect(s.slice(0, m.index), s).toMatch(/(a tu|a la)\s*$/)
+      for (const m of s.matchAll(/frente a ti/g)) expect(s.slice(0, m.index), s).toMatch(/(final de la cuadra, |: la tienes )$/)
     }
   })
 })
