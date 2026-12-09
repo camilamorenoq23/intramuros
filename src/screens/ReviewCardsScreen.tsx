@@ -5,7 +5,7 @@ import { descriptions } from '../data/descriptions.ts'
 import { landmarks, referencePoints, type LandmarkCategory } from '../data/index.ts'
 import { quizCtx } from '../logic/appModel.ts'
 import { doorsText, placeAddress, walkText } from '../logic/placeCard.ts'
-import { placePhoto } from '../logic/placePhotos.ts'
+import { placePhoto, recognizeText } from '../logic/placePhotos.ts'
 import { streetViewLink } from '../logic/streetView.ts'
 
 // Galería INTERNA "#revisar-fichas" (Fase 5, Paso B): solo existe en la computadora de desarrollo
@@ -98,7 +98,12 @@ export default function ReviewCardsScreen({ id, onGo }: { id?: string; onGo: (id
             {description ? (
               <>
                 <p className="leading-relaxed">{description.about}</p>
-                {description.recognize && <p className="mt-2 leading-relaxed"><b>Cómo reconocerlo:</b> {description.recognize}</p>}
+                {description.recognize && (
+                  <p className="mt-2 leading-relaxed">
+                    <b>Cómo reconocerlo:</b> {description.recognize}
+                    {!recognizeText(place.id, place.card) && <i className="text-almagre"> (oculto en la app: visto en {description.seenIn === 'street-view' ? 'Street View' : 'otra foto'}, por confirmar)</i>}
+                  </p>
+                )}
                 <ul className="mt-3 space-y-1.5 border-t border-line-soft pt-2 text-sm">
                   {description.facts.map((f) => (
                     <li key={f.claim}>

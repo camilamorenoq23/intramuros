@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import * as data from '../data/index.ts'
 import { descriptions } from '../data/descriptions.ts'
+import { photos } from '../data/photos.ts'
+import { placeDescription, recognizeText } from './placePhotos.ts'
 
 // Descripciones de las fichas (Fase 5, Paso B, punto 1): verificadas y con palabras propias.
 
@@ -39,6 +41,23 @@ describe('Descripciones de las fichas', () => {
 
   it('los rasgos para reconocerlo dicen dónde se revisaron', () => {
     for (const { id, d } of texts) if (d.recognize) expect(d.seenIn, id).toBeDefined()
+  })
+
+  it('"Cómo reconocerlo" se muestra SOLO si sus rasgos se ven en la foto elegida (cierre de la Fase 5)', () => {
+    for (const id of ids) {
+      const d = descriptions[id]
+      const shown = recognizeText(id)
+      expect(placeDescription(id)?.recognize, id).toBe(shown)
+      if (shown) {
+        expect(d.seenIn, id).toBe('foto')
+        expect(photos[id], id).toBeDefined()
+      }
+      // Lo visto solo en Street View queda oculto (referencia/reconocer-por-confirmar.md).
+      if (d.seenIn === 'street-view') expect(shown, id).toBeUndefined()
+    }
+    // Ejemplos: sin foto elegida, oculto; con foto, visible.
+    for (const id of ['hospital-belen', 'serpost', 'hidrandina', 'galerias-minchola']) expect(recognizeText(id), id).toBeUndefined()
+    for (const id of ['catedral-de-trujillo', 'iglesia-san-francisco', 'iglesia-santa-ana']) expect(recognizeText(id), id).toBeTruthy()
   })
 
   it('textos para la app pública: cortos, sin opiniones ni direcciones relativas', () => {

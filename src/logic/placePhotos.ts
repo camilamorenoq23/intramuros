@@ -9,10 +9,21 @@ import type { PlaceCard, PlacePhoto } from '../data/types.ts'
 /** La foto del lugar (o undefined: la ficha muestra "Foto pendiente"). */
 export const placePhoto = (id: string, card?: PlaceCard): PlacePhoto | undefined => card?.photo ?? photos[id]
 
+/**
+ * "Cómo reconocerlo" SOLO con respaldo (cierre de la Fase 5): sus rasgos se revisaron en la foto
+ * elegida para ese lugar (seenIn 'foto') y la ficha muestra esa foto. Los que salen solo de Street
+ * View quedan ocultos hasta que Camila los confirme (referencia/reconocer-por-confirmar.md, con
+ * `node scripts/recognize-list.ts`); al confirmarlos con una foto propia, se cambia seenIn a 'foto'.
+ */
+export const recognizeText = (id: string, card?: PlaceCard): string | undefined => {
+  const d = descriptions[id]
+  return d?.recognize && d.seenIn === 'foto' && placePhoto(id, card) ? d.recognize : undefined
+}
+
 /** Descripción corta (qué es y cómo reconocerlo), de src/data/descriptions.ts; si no hay, la del lugar. */
 export const placeDescription = (id: string, card?: PlaceCard): { about: string; recognize?: string } | undefined => {
   const d = descriptions[id]
-  if (d) return { about: d.about, recognize: d.recognize }
+  if (d) return { about: d.about, recognize: recognizeText(id, card) }
   return card?.description ? { about: card.description } : undefined
 }
 

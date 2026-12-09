@@ -1,7 +1,6 @@
-import { descriptions } from '../../data/descriptions.ts'
 import type { Landmark, LandmarkCategory } from '../../data/types.ts'
 import { blockSentence } from '../describe.ts'
-import { placePhoto, PHOTO_IN_DOUBT } from '../placePhotos.ts'
+import { placePhoto, PHOTO_IN_DOUBT, recognizeText } from '../placePhotos.ts'
 import { capitalize, landmarkBlock, placeInPhrase, quizPerspective } from './facts.ts'
 import { pick, sample, shuffle } from './random.ts'
 import type { Generator, QuizContext } from './types.ts'
@@ -45,7 +44,7 @@ const lowerFirst = (s: string) => s[0].toLowerCase() + s.slice(1)
 
 /** "Es la Catedral de Trujillo. Fíjate en esto: fachada amarilla…" */
 function explain(ctx: QuizContext, l: Landmark, withBlock: boolean): string {
-  const recognize = descriptions[l.id]?.recognize
+  const recognize = recognizeText(l.id, l)
   return [
     `Es ${placeInPhrase(l.name)}.`,
     recognize ? `Fíjate en esto: ${lowerFirst(recognize)}` : '',
