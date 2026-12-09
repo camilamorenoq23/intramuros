@@ -106,5 +106,6 @@ export function overviewView(
   // En el celular, el consejo flota sobre el mapa sin achicarlo (Ajustes 2, Paso 2): el encuadre no lo
   // cuenta; los nombres que quedarían debajo se corren o van al borde.
   const fitChrome = wide ? chrome : { ...chrome, tip: false }
-  return fitWithPortals(model, rotationDeg, W, H, pad, reservedFor(wide, W, H, sheetHeight, fitChrome), entry ? [entry.to] : [])
+  // La portada de la perspectiva lleva su nombre aunque sea secundaria.
+  return fitWithPortals(model, rotationDeg, W, H, pad, reservedFor(wide, W, H, sheetHeight, fitChrome), entry ? [entry.to] : [], true, undefined, entry ? new Set([entry.id]) : undefined)
 }

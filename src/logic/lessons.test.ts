@@ -210,7 +210,7 @@ describe('Lo que enseñan, comparado con los datos', () => {
     expect(checked).toBeGreaterThan(40)
     // El ejemplo del texto (lado de Moche).
     const text = plain('portadas')
-    expect(text).toContain('D. de Almagro sale (Calle Túpac Yupanqui), Orbegoso entra (Calle Huayna Cápac), Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela)')
+    expect(text).toContain('D. de Almagro sale (Av. Túpac Yupanqui), Orbegoso entra (Av. Huayna Cápac), Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela)')
     const atMoche = (id: string) => portalType({ intersectionId: `espana-${id}-izquierda`, continuationOf: id }, data.segments)
     expect(['d-de-almagro', 'orbegoso', 'gamarra', 'junin'].map(atMoche)).toEqual(['salida', 'entrada', 'salida', 'entrada'])
   })

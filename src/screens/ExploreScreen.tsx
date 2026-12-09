@@ -247,6 +247,14 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
     flyTo(panBy(live, shift, 0))
   }
 
+  /**
+   * En el celular el consejo flota sobre el mapa: se cierra solo con la primera interacción
+   * (tocar, arrastrar o elegir una perspectiva). Pulido final de la Fase 4.
+   */
+  const firstTouch = () => {
+    if (!wide && tip) settings.closeTip()
+  }
+
   const select = (target: MapTarget | null, travel: boolean) => {
     setSelection(target)
     if (target?.kind === 'street' && ghost) setRevealed((r) => new Set(r).add(target.id))
@@ -276,6 +284,7 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
 
   const choosePerspective = (id: PerspectiveId) => {
     settings.setPerspective(id)
+    firstTouch()
     const rot = perspectiveRotation(id, model, settings.freeRotation)
     if (id.startsWith('entry:')) {
       // Ya se entendió la idea del consejo: no hace falta mostrarlo más.
@@ -293,6 +302,7 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
 
   const onCommit = (next: MapView, info: { rotated: boolean }) => {
     setView(next)
+    firstTouch()
     if (info.rotated) settings.setFreeRotation(normalizeDeg(next.rotationDeg))
   }
 
@@ -329,11 +339,16 @@ function ExploreScreen({ initial, onBack }: ExploreScreenProps) {
           <MapCanvas
             model={model} streets={data.streets} view={view} limits={limits} layers={layers}
             ghost={ghost} revealed={revealed} selection={selection} reserved={reserved} free={free}
+            pinnedPortal={settings.perspective.startsWith('entry:') ? settings.perspective.slice(6) : undefined}
             apiRef={canvas}
             onCommit={onCommit}
-            onTap={(t) => select(t, false)}
+            onTap={(t) => {
+              firstTouch()
+              select(t, false)
+            }}
             onReveal={(id) => setRevealed((r) => new Set(r).add(id))}
             onDoubleTap={(at) => {
+              firstTouch()
               const live = canvas.current?.getLive() ?? view
               flyTo(clampView(zoomAt(live, at, 2), limits!))
             }}

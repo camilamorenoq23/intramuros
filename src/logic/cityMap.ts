@@ -136,6 +136,8 @@ export interface EntryShape {
 /** Portada: además, si es entrada, salida, doble o peatonal (ver portalType.ts). */
 export interface PortalShape extends EntryShape {
   type: PortalType
+  /** Principal (nombre siempre) o secundaria (nombre al acercar). */
+  rank: 'major' | 'minor'
 }
 
 /** Acceso a la Av. España (no es portada): dónde la toca y hacia dónde se aleja. */
@@ -347,6 +349,7 @@ export function buildCityMap(data: CityMapInput): CityMapModel {
     from: node.get(e.intersectionId)!,
     to: toPlan({ lat: e.outerLat, lon: e.outerLon }),
     type: portalType(e, data.segments),
+    rank: e.rank,
   }))
 
   const accesses: AccessShape[] = (data.accesses ?? []).map((a) => ({

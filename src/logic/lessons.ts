@@ -79,7 +79,7 @@ const PORTAL_STREETS = ['pizarro', 'd-de-almagro', 'orbegoso', 'junin', 'san-mar
 /** Las 14 portadas (lección 7: todas con nombre; los accesos, atenuados). */
 const PORTALS = [
   'av-larco', 'av-mansiche', 'av-vera-enriquez', 'av-miraflores', 'av-el-ejercito', 'av-peru', 'jr-union', 'jr-atahualpa',
-  'jr-francisco-de-zela', 'av-pedro-muniz', 'calle-tupac-yupanqui', 'calle-huayna-capac', 'calle-salaverry', 'calle-agricultura',
+  'jr-francisco-de-zela', 'av-pedro-muniz', 'av-tupac-yupanqui', 'av-huayna-capac', 'jr-salaverry', 'av-agricultura',
 ]
 const street = (id: string): MapTarget => ({ kind: 'street', id })
 
@@ -221,9 +221,9 @@ export const LESSONS: Lesson[] = [
     summary: 'Por qué portadas entran los autos, por cuáles salen y la regla que las ordena.',
     paragraphs: [
       'Cada **portada** sigue de frente como una calle del centro. Si esa calle se aleja de la Av. España, la portada es una **entrada**: los autos entran (señal verde, la flecha apunta al centro). Si la calle va hacia la Av. España, es una **salida**: los autos salen (señal roja); a pie sí se entra.',
-      '**Entradas:** Av. Larco (al Pizarro, en auto solo hasta Orbegoso), Av. El Ejército (a Independencia), Av. Perú (a Bolívar), Jr. Francisco de Zela (a Junín), Calle Huayna Cápac (a Orbegoso), Calle Salaverry (a D. de Almagro) y Calle Agricultura (a Colón). La Av. Vera Enríquez (a Junín) es de **doble sentido**: entras en auto, pero solo hasta Zepita.',
-      '**Salidas:** Calle Túpac Yupanqui (D. de Almagro), Av. Mansiche (Orbegoso), Av. Miraflores (San Martín), Jr. Unión (Ayacucho), Jr. Atahualpa (Gamarra) y Av. Pedro Muñiz (Bolognesi).',
-      '**La regla:** como los sentidos se turnan, en cada lado del óvalo las calles que llegan a la Av. España también se turnan: una entra y la siguiente sale. Del lado de Moche, por ejemplo: D. de Almagro sale (Calle Túpac Yupanqui), Orbegoso entra (Calle Huayna Cápac), Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela).',
+      '**Entradas:** Av. Larco (al Pizarro, en auto solo hasta Orbegoso), Av. El Ejército (a Independencia), Av. Perú (a Bolívar), Jr. Francisco de Zela (a Junín), Av. Huayna Cápac (a Orbegoso), Jr. Salaverry (a D. de Almagro) y Av. Agricultura (a Colón). La Av. Vera Enríquez (a Junín) es de **doble sentido**: entras en auto, pero solo hasta Zepita.',
+      '**Salidas:** Av. Túpac Yupanqui (D. de Almagro), Av. Mansiche (Orbegoso), Av. Miraflores (San Martín), Jr. Unión (Ayacucho), Jr. Atahualpa (Gamarra) y Av. Pedro Muñiz (Bolognesi).',
+      '**La regla:** como los sentidos se turnan, en cada lado del óvalo las calles que llegan a la Av. España también se turnan: una entra y la siguiente sale. Del lado de Moche, por ejemplo: D. de Almagro sale (Av. Túpac Yupanqui), Orbegoso entra (Av. Huayna Cápac), Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela).',
     ],
     map: {
       highlights: [],

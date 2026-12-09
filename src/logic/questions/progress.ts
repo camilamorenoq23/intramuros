@@ -63,6 +63,21 @@ export function migrateProgress(saved: unknown, fromVersion: number): ProgressDa
   return { version: 2, attempts, lessons }
 }
 
+/**
+ * ¿Cuenta como COMPLETADA? (Fase 4, pulido final.) Con 2 de 3 aciertos o más (dos tercios).
+ * Con menos, la lección queda "para repasar", pero no traba: se puede seguir con la siguiente.
+ */
+export function lessonPassed(correct: number, total: number): boolean {
+  return total > 0 && correct * 3 >= total * 2
+}
+
+/** Estado de una lección en el camino de Aprender. */
+export type LessonState = 'done' | 'review' | 'untried'
+export function lessonState(record: LessonRecordV2 | undefined): LessonState {
+  if (!record) return 'untried'
+  return lessonPassed(record.bestCorrect, record.total) ? 'done' : 'review'
+}
+
 /** Anota una lección terminada: guarda la fecha y el mejor resultado. */
 export function recordLesson(lessons: Record<string, LessonRecordV2>, lessonId: string, correct: number, total: number, now = new Date()): Record<string, LessonRecordV2> {
   const at = now.toISOString()

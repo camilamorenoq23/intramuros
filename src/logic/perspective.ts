@@ -27,8 +27,16 @@ export function parsePerspective(value: string | undefined): PerspectiveId | und
   if (!value) return undefined
   if (value === 'north' || value === 'norte' || value === 'free') return value === 'norte' ? 'north' : value
   if (['classic', 'image', 'clasica', 'imagen'].includes(value)) return 'north'
-  if (value.startsWith('entry:')) return value as PerspectiveId
-  return `entry:${value}`
+  const id = value.startsWith('entry:') ? value.slice(6) : value
+  return `entry:${RENAMED_ENTRIES[id] ?? id}`
+}
+
+/** Ids viejos de portadas que cambiaron de nombre (enlaces y preferencias guardadas siguen sirviendo). */
+const RENAMED_ENTRIES: Record<string, string> = {
+  'calle-tupac-yupanqui': 'av-tupac-yupanqui',
+  'calle-huayna-capac': 'av-huayna-capac',
+  'calle-salaverry': 'jr-salaverry',
+  'calle-agricultura': 'av-agricultura',
 }
 
 /** Ángulo en [0, 360). */
@@ -166,7 +174,7 @@ export function entryLandmarkPicks(data: ExploreData, model: CityMapModel): Map<
         })
         .filter((c) => c.side === side)
         // Primero los que no se usaron en otra entrada; entre ellos, el más conocido y el más cercano.
-        // Si todos ya se usaron (pasa con la Calle Agricultura, en Colón), el más cercano a la entrada.
+        // Si todos ya se usaron (pasa con la Av. Agricultura, en Colón), el más cercano a la entrada.
         .sort((a, b) =>
           Number(used.has(a.l.id)) - Number(used.has(b.l.id)) ||
           (used.has(a.l.id) ? a.s - b.s : fame(b.l) - fame(a.l) || a.s - b.s))

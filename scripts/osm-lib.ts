@@ -66,10 +66,10 @@ export const ENTRY_PATTERNS: Record<string, RegExp> = {
   'jr-atahualpa': /^jiron atahualpa$/,
   'jr-francisco-de-zela': /^jiron francisco de zela$/,
   'av-pedro-muniz': /pedro muniz$/,
-  'calle-tupac-yupanqui': /tupac yupanqui$/,
-  'calle-huayna-capac': /huayna capac$/,
-  'calle-salaverry': /^calle salaverry$/,
-  'calle-agricultura': /^calle agricultura$/,
+  'av-tupac-yupanqui': /tupac yupanqui$/,
+  'av-huayna-capac': /huayna capac$/,
+  'jr-salaverry': /^calle salaverry$/,
+  'av-agricultura': /^calle agricultura$/,
 }
 export const matchName = (name: string | undefined, patterns: Record<string, RegExp>) => {
   if (!name) return null

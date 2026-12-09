@@ -5,7 +5,7 @@ import { ALL_PLACES_SCALE, buildCityMap, pointInPolygon, type Pt } from '../logi
 import { freeFor, overviewView, reservedFor, sheetSnaps, type ExploreChrome } from '../logic/exploreLayout.ts'
 import { toScreen, type MapView } from '../logic/mapView.ts'
 import { perspectiveRotation, type PerspectiveId } from '../logic/perspective.ts'
-import { accessesOf, accessNamesVisible, portalSignAt, portalSignRadius, portalsOf } from '../logic/portals.ts'
+import { accessesOf, minorNamesVisible, NEAR_STEPS, portalSignAt, portalSignOffset, portalSignRadius, portalsOf } from '../logic/portals.ts'
 import { quizMapView, quizReserved } from '../logic/quizMap.ts'
 import { boxesOverlap, rectToBox, type Box, type ScreenRect } from '../logic/screenBox.ts'
 import { layoutOverlay } from './mapOverlay.tsx'
@@ -28,7 +28,8 @@ const PERSPECTIVES: PerspectiveId[] = [
 ]
 const rotationOf = (p: PerspectiveId) => perspectiveRotation(p, model, FREE_ROTATION)
 const PORTALS = data.entries.map((e) => e.id).sort()
-const WITH_ACCESSES = [...PORTALS, ...data.accesses.map((a) => a.id)].sort()
+/** Las portadas principales: llevan nombre siempre (Fase 4, pulido final). */
+const MAJOR = data.entries.filter((e) => e.rank === 'major').map((e) => e.id).sort()
 
 /** Lo que dibuja la capa, aplanado (para buscar los nombres de las entradas). */
 function elements(node: ReactNode, out: ReactElement[] = []): ReactElement[] {
@@ -63,24 +64,28 @@ interface Case {
   view: MapView
   free: ScreenRect
   reserved: ScreenRect[]
-  /** ¿Tienen que verse todas con su nombre junto a la marca (sin letreros del borde)? */
-  all8Labels: boolean
+  /**
+   * ¿Tienen que verse con su nombre junto a la marca (sin letreros del borde) todas las que lo
+   * llevan? (Con el mapa completo: las principales, la de la perspectiva y las del foco.)
+   */
+  allLabels: boolean
   /** ¿El mapa muestra los accesos a la Av. España? (Explorar sí; las preguntas no.) */
   accesses: boolean
-  /**
-   * ¿Tienen que estar los nombres de TODOS los accesos? (En 390 y 1280 px, sí. En un celular
-   * chico, un acceso puede ir sin nombre o sin marca si no cabe sin achicar mucho el óvalo.)
-   */
-  allAccesses?: boolean
   /** Portadas que importan (preguntas y lecciones): solo ellas llevan nombre. */
   focus?: Set<string>
-  /** Cuántos letreros en el borde se permiten (si no tienen que estar todos los nombres). */
-  maxChips?: number
+  /** Portada que lleva su nombre sí o sí (la de la perspectiva). */
+  pinned?: string
+  /**
+   * Cuántos nombres pueden faltar (en una franja angosta o un celular chico, dos portadas muy
+   * juntas no siempre caben pegadas a su marca: una se oculta hasta acercar).
+   */
+  maxMissing?: number
 }
 
-function check({ name, view, free, reserved, all8Labels, accesses, allAccesses = true, focus, maxChips }: Case) {
+function check({ name, view, free, reserved, allLabels, accesses, focus, pinned, maxMissing = 0 }: Case) {
+  const portalPinned = pinned ? new Set([pinned]) : undefined
   const layout = layoutOverlay(model, view, {
-    streets: data.streets, reserved, free, names: true, arrows: true, places: true, ghost: false, revealed: new Set(), accesses, portalFocus: focus,
+    streets: data.streets, reserved, free, names: true, arrows: true, places: true, ghost: false, revealed: new Set(), accesses, portalFocus: focus, portalPinned,
   })
   const S = (p: Pt) => toScreen(view, p)
   const oval = model.ovalExtent.map(S)
@@ -96,47 +101,51 @@ function check({ name, view, free, reserved, all8Labels, accesses, allAccesses =
 
   const seen = [...labels.map((l) => l.entryId), ...chips.map((c) => c.entryId)].sort()
   expect(new Set(seen).size, `${name}: una entrada aparece dos veces`).toBe(seen.length)
-  if (all8Labels) {
-    const expected = focus ? [...focus].sort() : accesses && allAccesses ? WITH_ACCESSES : PORTALS
+  const minor = minorNamesVisible(model, view)
+  if (allLabels) {
+    // (Un acceso de la perspectiva cuya marca no se dibuja con el óvalo completo, por estar
+    // pegada a una portada, tampoco lleva nombre: aparece al acercar.)
+    const expected = [...new Set([...(focus ?? MAJOR), ...(pinned && marks.has(pinned) ? [pinned] : [])])].sort()
     const got = labels.map((l) => l.entryId).filter((id) => expected.includes(id)).sort()
-    expect(got, `${name}: faltan los nombres de ${expected.filter((id) => !got.includes(id)).join(', ')} · letreros: ${chips.map((c) => c.entryId).join(', ')}`).toEqual(expected)
+    const missing = expected.filter((id) => !got.includes(id))
+    expect(missing.length, `${name}: faltan los nombres de ${missing.join(', ')}`).toBeLessThanOrEqual(maxMissing)
+    if (pinned && marks.has(pinned)) expect(got, `${name}: falta el nombre de la perspectiva`).toContain(pinned)
     expect(chips, `${name}: no debe haber letreros en el borde`).toEqual([])
-  } else {
-    if (maxChips !== undefined) expect(chips.length, `${name}: demasiados letreros en el borde (${chips.map((c) => c.entryId).join(', ')})`).toBeLessThanOrEqual(maxChips)
-    // Toda portada que se ve tiene su nombre (o, si no cupo, su letrero en el borde)…
-    // …salvo que esté pegada al borde de la pantalla (o a un control flotante, como el consejo)
-    // y su nombre se saldría (al acercarse, el óvalo llena la pantalla y no queda lugar afuera
-    // para un letrero).
-    const toBox = (p: { x: number; y: number }, r: ScreenRect) =>
-      Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.width), Math.max(r.y - p.y, 0, p.y - r.y - r.height))
-    const accessNames = accessNamesVisible(model, view)
-    for (const [id, m] of marks) {
-      if (seen.includes(id) || (focus && !focus.has(id))) continue
-      // En el celular, con el óvalo completo, los accesos van sin nombre (aparece al acercar).
-      if (m.kind === 'access' && !accessNames) continue
-      const edge = Math.min(
-        m.at.x - free.x, free.x + free.width - m.at.x, m.at.y - free.y, free.y + free.height - m.at.y,
-        ...reserved.map((r) => toBox(m.at, r)),
-      )
-      expect(edge, `${name}: ${id} se ve sin nombre lejos del borde`).toBeLessThan(130)
-    }
   }
-
-  // En el celular, con el óvalo completo: ningún acceso lleva nombre (Ajustes 2, Paso 1).
-  if (!accessNamesVisible(model, view)) expect(labels.filter((l) => l.kind === 'access'), `${name}: accesos con nombre`).toEqual([])
+  // Jerarquía (pulido final): con el óvalo completo, las secundarias y los accesos van sin nombre
+  // (salvo la de la perspectiva o las del foco).
+  if (!minor && !focus) {
+    const extra = labels.map((l) => l.entryId).filter((id) => !MAJOR.includes(id) && id !== pinned)
+    expect(extra, `${name}: secundarias con nombre con el óvalo completo`).toEqual([])
+  }
+  // Cada nombre va PEGADO a su marca: la línea de su avenida lo cruza, y empieza a lo sumo unos
+  // pasos más allá de la Av. España y de la señal.
+  for (const l of labels) {
+    const m = marks.get(l.entryId)
+    if (!m) continue
+    const p = portals.get(l.entryId)!
+    const tip = S({ x: p.at.x + p.dir.x, y: p.at.y + p.dir.y })
+    const len = Math.hypot(tip.x - m.at.x, tip.y - m.at.y) || 1
+    const d = { x: (tip.x - m.at.x) / len, y: (tip.y - m.at.y) / len }
+    const rel = { x: l.box.cx - m.at.x, y: l.box.cy - m.at.y }
+    const along = Math.abs(d.x) * l.box.hw + Math.abs(d.y) * l.box.hh
+    const across = Math.abs(d.y) * l.box.hw + Math.abs(d.x) * l.box.hh
+    expect(Math.abs(rel.x * -d.y + rel.y * d.x), `${name}: la avenida de ${l.entryId} no cruza su nombre`).toBeLessThan(across)
+    const away = rel.x * d.x + rel.y * d.y - along
+    expect(away, `${name}: el nombre de ${l.entryId} queda detrás de su marca`).toBeGreaterThan(0)
+    // Si se acercara unos pasos más a su marca, chocaría con el óvalo o con su propia marca y señal.
+    const back = (NEAR_STEPS + 1) * 5 + 1
+    const closer: Box = { ...l.box, cx: l.box.cx - d.x * back, cy: l.box.cy - d.y * back }
+    const markEnd = m.kind === 'access' ? m.r * 1.42 : portalSignOffset(m.r) + portalSignRadius(m.r) * 1.42
+    const touches = corners(closer).some((q) => pointInPolygon(q, oval)) || away - back < markEnd + 2
+    expect(touches, `${name}: el nombre de ${l.entryId} queda lejos de su marca (a ${away.toFixed(0)} px)`).toBe(true)
+  }
 
   // ── Lado correcto ──
   for (const l of labels) {
     const m = marks.get(l.entryId)
     expect(m, `${name}: el nombre de ${l.entryId} está sin su marca`).toBeDefined()
-    const p = portals.get(l.entryId)!
-    const dir = { x: S({ x: p.at.x + p.dir.x, y: p.at.y + p.dir.y }).x - m!.at.x, y: S({ x: p.at.x + p.dir.x, y: p.at.y + p.dir.y }).y - m!.at.y }
-    const toLabel = { x: l.box.cx - m!.at.x, y: l.box.cy - m!.at.y }
-    // El nombre está en la línea de su avenida, hacia afuera (el de un acceso puede correrse
-    // un poco hacia un costado si la línea está ocupada)…
-    const maxOff = l.kind === 'access' ? 36 : 3
-    expect(angleBetween(toLabel, dir), `${name}: el nombre de ${l.entryId} no sigue su avenida hacia afuera`).toBeLessThan(maxOff)
-    // …y del mismo lado del óvalo que su portada.
+    // (Que siga su avenida hacia afuera ya se revisó arriba.) El nombre queda del mismo lado del óvalo que su portada.
     const out = { x: m!.at.x - ovalCenter.x, y: m!.at.y - ovalCenter.y }
     expect(out.x * (l.box.cx - ovalCenter.x) + out.y * (l.box.cy - ovalCenter.y), `${name}: ${l.entryId} del otro lado`).toBeGreaterThan(0)
   }
@@ -182,30 +191,30 @@ function check({ name, view, free, reserved, all8Labels, accesses, allAccesses =
 }
 
 // ── Explorar ───────────────────────────────────────────────────────
-const EXPLORE: { name: string; W: number; H: number; wide: boolean; sheetIndex: number; allAccesses: boolean; maxChips?: number; chrome?: ExploreChrome }[] = [
-  // En el celular, con el óvalo completo, solo las portadas llevan nombre: los accesos, al acercar
-  // (Ajustes 2, Paso 1). Con 14 portadas, si se entra por una avenida (el encuadre incluye su tramo
-  // de afuera), hasta 2 nombres pueden ir como letrero en el borde, en su dirección real.
-  { name: 'celular 390, panel cerrado', W: 390, H: 790, wide: false, sheetIndex: 0, allAccesses: false, maxChips: 2 },
+const EXPLORE: { name: string; W: number; H: number; wide: boolean; sheetIndex: number; chrome?: ExploreChrome; maxMissing?: number }[] = [
+  // Con el óvalo completo llevan nombre las portadas principales y la de la perspectiva; las
+  // secundarias y los accesos, al acercar (Fase 4, pulido final).
+  { name: 'celular 390, panel cerrado', W: 390, H: 790, wide: false, sheetIndex: 0 },
   // Primera visita: el consejo de la perspectiva está a la vista (Ajustes, Paso 2).
-  { name: 'celular 390, con el consejo', W: 390, H: 790, wide: false, sheetIndex: 0, allAccesses: false, maxChips: 2, chrome: { tip: true } },
+  { name: 'celular 390, con el consejo', W: 390, H: 790, wide: false, sheetIndex: 0, chrome: { tip: true } },
   // (Con el panel a medio abrir el mapa es una franja.)
-  { name: 'celular 390, panel a la mitad', W: 390, H: 790, wide: false, sheetIndex: 1, allAccesses: false, maxChips: 3 },
-  { name: 'celular chico 360', W: 360, H: 590, wide: false, sheetIndex: 0, allAccesses: false, maxChips: 3 },
-  { name: 'compu 1280', W: 1280, H: 750, wide: true, sheetIndex: 0, allAccesses: true },
-  // (Con el consejo abierto, un acceso pegado a una portada puede quedar sin nombre hasta acercar.)
-  { name: 'compu 1280, con el consejo', W: 1280, H: 750, wide: true, sheetIndex: 0, allAccesses: false, chrome: { tip: true } },
-  { name: 'compu 1280, panel plegado', W: 1280, H: 750, wide: true, sheetIndex: 0, allAccesses: true, chrome: { collapsed: true } },
+  // (En la franja y en el celular chico, con algunas perspectivas, una principal muy pegada a la
+  // de la perspectiva se oculta hasta acercar: "si no cabe, se oculta antes de alejarse".)
+  { name: 'celular 390, panel a la mitad', W: 390, H: 790, wide: false, sheetIndex: 1, maxMissing: 2 },
+  { name: 'celular chico 360', W: 360, H: 590, wide: false, sheetIndex: 0, maxMissing: 1 },
+  { name: 'compu 1280', W: 1280, H: 750, wide: true, sheetIndex: 0 },
+  { name: 'compu 1280, con el consejo', W: 1280, H: 750, wide: true, sheetIndex: 0, chrome: { tip: true } },
+  { name: 'compu 1280, panel plegado', W: 1280, H: 750, wide: true, sheetIndex: 0, chrome: { collapsed: true } },
 ]
 
 describe('Portadas en Explorar (mapa completo)', () => {
   for (const sc of EXPLORE) {
-    it(`${sc.name}: todas las portadas y los accesos con su nombre, en todas las perspectivas`, () => {
+    it(`${sc.name}: las principales (y la de la perspectiva) con su nombre, en todas las perspectivas`, () => {
       const sheet = sc.wide ? 0 : sheetSnaps(sc.H)[sc.sheetIndex]
       for (const p of PERSPECTIVES) {
         const view = overviewView(model, sc.wide, sc.W, sc.H, rotationOf(p), sc.sheetIndex, p, sc.chrome)
-        const maxChips = sc.maxChips ?? 0
-        check({ name: `${sc.name} · ${p}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet, sc.chrome?.collapsed), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet, sc.chrome), all8Labels: !maxChips, accesses: true, allAccesses: sc.allAccesses, maxChips })
+        const pinned = p.startsWith('entry:') ? p.slice(6) : undefined
+        check({ name: `${sc.name} · ${p}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet, sc.chrome?.collapsed), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet, sc.chrome), allLabels: true, accesses: true, pinned, maxMissing: sc.maxMissing })
       }
     })
   }
@@ -223,7 +232,7 @@ describe('Portadas en Explorar con zoom: los letreros del borde van en la direcc
           for (const zoom of [1.6, 2.2]) {
             const at = model.landmarks.find((l) => l.id === id)!.at
             const view: MapView = { ...base, center: at, scale: Math.min(base.scale * zoom, ALL_PLACES_SCALE * 0.99) }
-            check({ name: `${sc.name} · ${p} · ${id} ×${zoom}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet, sc.chrome?.collapsed), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet, sc.chrome), all8Labels: false, accesses: true })
+            check({ name: `${sc.name} · ${p} · ${id} ×${zoom}`, view, free: freeFor(sc.wide, sc.W, sc.H, sheet, sc.chrome?.collapsed), reserved: reservedFor(sc.wide, sc.W, sc.H, sheet, sc.chrome), allLabels: false, accesses: true })
           }
         }
       }
@@ -246,7 +255,7 @@ describe('Portadas en los mapas de las preguntas', () => {
         // Importa la portada de la perspectiva; con "Norte arriba", dos portadas cualquiera.
         const focus = new Set(p.startsWith('entry:') && PORTALS.includes(p.slice(6)) ? [p.slice(6)] : ['av-larco', 'av-mansiche'])
         const view = quizMapView(model, rotationOf(p), sc.W, sc.H, false, focus)
-        check({ name: `${sc.name} · ${p}`, view, free: { x: 0, y: 0, width: sc.W, height: sc.H }, reserved: quizReserved(sc.W, sc.H), all8Labels: true, accesses: false, focus })
+        check({ name: `${sc.name} · ${p}`, view, free: { x: 0, y: 0, width: sc.W, height: sc.H }, reserved: quizReserved(sc.W, sc.H), allLabels: true, accesses: false, focus })
         // Las marcas de TODAS las portadas se ven (atenuadas las que no importan).
         const layout = layoutOverlay(model, view, { streets: data.streets, reserved: quizReserved(sc.W, sc.H), free: { x: 0, y: 0, width: sc.W, height: sc.H }, names: true, arrows: true, places: true, ghost: false, revealed: new Set(), accesses: false, portalFocus: focus })
         expect(layout.portalMarks.map((m) => m.entryId).sort(), `${sc.name} · ${p}`).toEqual(PORTALS)

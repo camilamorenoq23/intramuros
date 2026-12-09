@@ -48,12 +48,12 @@ function streetMid(id: string): Pt {
 }
 /**
  * Hacia dónde crece cada eje, medido en el mapa real (sin números de orden): las
- * verticales se suceden de la esquina de la Calle Túpac Yupanqui (lado de Moche) a la de la Av. Mansiche; las
+ * verticales se suceden de la esquina de la Av. Túpac Yupanqui (lado de Moche) a la de la Av. Mansiche; las
  * horizontales, de la esquina de la Av. Larco a la Plazuela El Recreo.
  */
 const entryCorner = (id: string) => cornerPt(data.entries.find((e) => e.id === id)!.intersectionId)
 const AXIS_LINE = {
-  vertical: [entryCorner('calle-tupac-yupanqui'), entryCorner('av-mansiche')],
+  vertical: [entryCorner('av-tupac-yupanqui'), entryCorner('av-mansiche')],
   horizontal: [entryCorner('av-larco'), model.landmarks.find((l) => l.id === 'plazuela-el-recreo')!.at],
 }
 const along = (axis: 'horizontal' | 'vertical', p: Pt) => {

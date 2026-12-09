@@ -14,9 +14,12 @@ const info = (id: string) => accessInfo(id, data, model)!
 describe('Accesos a la Av. España: datos (de OpenStreetMap)', () => {
   it('las 14 portadas (las de la tabla de referencia/portadas-tabla.md)', () => {
     expect(data.entries.map((e) => e.id).sort()).toEqual([
+      'av-agricultura', 'av-el-ejercito', 'av-huayna-capac', 'av-larco', 'av-mansiche', 'av-miraflores', 'av-pedro-muniz',
+      'av-peru', 'av-tupac-yupanqui', 'av-vera-enriquez', 'jr-atahualpa', 'jr-francisco-de-zela', 'jr-salaverry', 'jr-union',
+    ])
+    // Jerarquía de nombres (pulido final): 7 principales, 7 secundarias.
+    expect(data.entries.filter((e) => e.rank === 'major').map((e) => e.id).sort()).toEqual([
       'av-el-ejercito', 'av-larco', 'av-mansiche', 'av-miraflores', 'av-pedro-muniz', 'av-peru', 'av-vera-enriquez',
-      'calle-agricultura', 'calle-huayna-capac', 'calle-salaverry', 'calle-tupac-yupanqui',
-      'jr-atahualpa', 'jr-francisco-de-zela', 'jr-union',
     ])
   })
 

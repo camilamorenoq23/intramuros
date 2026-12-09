@@ -64,6 +64,8 @@ interface MapCanvasProps {
   onlyNames?: ReadonlySet<string>
   /** Portadas que se resaltan (las demás se atenúan): las que menciona la pregunta. */
   portalFocus?: ReadonlySet<string>
+  /** Portada que lleva su nombre sí o sí (la de la perspectiva elegida). */
+  pinnedPortal?: string
   /** ¿Se dibujan los accesos a la Av. España? (Por defecto, sí.) */
   accesses?: boolean
   /** Más cosas resaltadas además de la selección (las respuestas de las preguntas). */
@@ -96,6 +98,12 @@ function MapCanvas(props: MapCanvasProps) {
   })
 
   const zoomedIn = view.scale >= 0.9
+  // La portada (o el acceso) elegida y la de la perspectiva llevan su nombre aunque sean secundarias.
+  const selectedPortal = selection?.kind === 'entry' || selection?.kind === 'access' ? selection.id : undefined
+  const pinned = useMemo(
+    () => new Set([selectedPortal, props.pinnedPortal].filter((id): id is string => !!id)),
+    [selectedPortal, props.pinnedPortal],
+  )
 
   // ── Capa de arriba, calculada para la cámara asentada ──────────
   const overlay = useMemo(
@@ -107,10 +115,11 @@ function MapCanvas(props: MapCanvasProps) {
         selectedCorner: selection?.kind === 'corner' ? model.corners.find((c) => c.id === selection.id)?.at : undefined,
         onlyNames: props.onlyNames,
         portalFocus: props.portalFocus,
+        portalPinned: pinned,
         accesses: props.accesses !== false,
         references: layers.references,
       }),
-    [model, view, streets, reserved, free, ghost, revealed, layers.names, layers.arrows, layers.places, selection, props.onlyNames, props.portalFocus, props.accesses, layers.references],
+    [model, view, streets, reserved, free, ghost, revealed, layers.names, layers.arrows, layers.places, selection, props.onlyNames, props.portalFocus, pinned, props.accesses, layers.references],
   )
   const referenceText = useMemo(
     () => (layers.references ? referenceLabels(model, view, overlay.keepClear, zoomedIn, overlay.occupiedBoxes) : null),

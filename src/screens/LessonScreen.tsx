@@ -7,7 +7,7 @@ import QuizMap from '../components/quiz/QuizMap.tsx'
 import { WIDE_SCREEN, useMediaQuery } from '../components/useMediaQuery.ts'
 import { appModel, quizCtx } from '../logic/appModel.ts'
 import { boldParts, LESSONS, lessonQuestions, type Lesson } from '../logic/lessons.ts'
-import { makeAttempt, useProgress } from '../logic/questions/progress.ts'
+import { lessonPassed, lessonState, makeAttempt, useProgress, type LessonRecordV2, type LessonState } from '../logic/questions/progress.ts'
 import { useSettings } from '../logic/settingsStore.ts'
 import type { Question } from '../logic/questions/types.ts'
 
@@ -92,7 +92,9 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
         <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
           <LessonSteps current={lesson.number} done={done} />
           <section className="rounded-card border border-line bg-surface p-5 text-ink">
-            <p className="text-sm font-bold text-almagre">Lección {lesson.number} de {LESSONS.length} terminada</p>
+            <p className="text-sm font-bold text-almagre">
+              Lección {lesson.number} de {LESSONS.length}: {lessonPassed(correct, questions.length) ? 'completada' : 'para repasar'}
+            </p>
             <h2 className="title-display mt-1 text-[24px]">{lesson.title}</h2>
             <p className="mt-3 text-lg">
               Acertaste <b>{correct} de {questions.length}</b> preguntas.
@@ -108,7 +110,9 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
             <p className="mt-3 text-muted">
               {correct === questions.length
                 ? '¡Muy bien! Ya puedes pasar a la siguiente.'
-                : 'Puedes repetir la lección para afianzarla: las preguntas cambian cada vez.'}
+                : lessonPassed(correct, questions.length)
+                  ? 'Puedes repetir la lección para afianzarla: las preguntas cambian cada vez.'
+                  : 'Queda para repasar: se completa con 2 de 3 aciertos. Puedes repetirla ahora (las preguntas cambian) o seguir con la siguiente y volver después.'}
             </p>
           </section>
           <div className="flex flex-col gap-2">
@@ -194,14 +198,17 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
   )
 }
 
-/** Barra de las 7 lecciones: la actual en almagre, las terminadas en ocre. */
-export function LessonSteps({ current, done, className = '' }: { current: number; done: Record<string, unknown>; className?: string }) {
+const STATE_NOTE: Record<LessonState, string> = { done: ' (completada)', review: ' (para repasar)', untried: '' }
+const STATE_BAR: Record<LessonState, string> = { done: 'bg-ochre', review: 'bg-ochre-soft', untried: 'bg-line-soft' }
+
+/** Barra de las 7 lecciones: la actual en almagre, las completadas en ocre, las para repasar en ocre claro. */
+export function LessonSteps({ current, done, className = '' }: { current: number; done: Record<string, LessonRecordV2 | undefined>; className?: string }) {
   return (
     <ol className={`flex items-center gap-1.5 ${className}`} aria-label={`Lección ${current} de ${LESSONS.length}`}>
       {LESSONS.map((l) => (
         <li
-          key={l.id} title={`${l.number}. ${l.title}${done[l.id] ? ' (terminada)' : ''}`}
-          className={`h-2 flex-1 rounded-full ${l.number === current ? 'bg-almagre' : done[l.id] ? 'bg-ochre' : 'bg-line-soft'}`}
+          key={l.id} title={`${l.number}. ${l.title}${STATE_NOTE[lessonState(done[l.id])]}`}
+          className={`h-2 flex-1 rounded-full ${l.number === current ? 'bg-almagre' : STATE_BAR[lessonState(done[l.id])]}`}
         />
       ))}
     </ol>

@@ -63,8 +63,8 @@ describe('Lugares que entran a las preguntas', () => {
     }
   })
 
-  it('el museo lleva su nombre de OSM: "Museo de Juguete" (y se encuentra también como "del Juguete")', () => {
-    expect(data.landmarks.find((l) => l.id === 'museo-del-juguete')!.name).toBe('Museo de Juguete')
+  it('el museo se llama "Museo del Juguete" (en OSM figura "de Juguete": se busca igual)', () => {
+    expect(data.landmarks.find((l) => l.id === 'museo-del-juguete')!.name).toBe('Museo del Juguete')
   })
 
   it('cada lugar ubicado con OSM dice de qué elemento sale y cae dentro del óvalo', () => {

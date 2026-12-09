@@ -187,9 +187,9 @@ describe('Izquierda y derecha', () => {
         seen.set(name, e.id)
       }
     }
-    // Calle Agricultura (a Colón): todos los lugares de la manzana Junín–Colón de su derecha ya
+    // Av. Agricultura (a Colón): todos los lugares de la manzana Junín–Colón de su derecha ya
     // los usan otras portadas; se nombra el más cercano a la entrada.
-    expect(repeated).toEqual(['calle-agricultura: Museo de Juguete'])
+    expect(repeated).toEqual(['av-agricultura: Museo del Juguete'])
   })
 
   it('dice si se puede seguir de frente en auto', () => {
@@ -206,10 +206,10 @@ describe('Izquierda y derecha', () => {
       'jr-francisco-de-zela': 'yes', // Junín va hacia el lado de Mansiche desde el Jr. Francisco de Zela
       'av-pedro-muniz': 'no', // Bolognesi va hacia el lado de Mansiche: termina en la Av. Pedro Muñiz
       // Portadas confirmadas por Camila en el terreno (Ajustes 2, Paso 1).
-      'calle-tupac-yupanqui': 'no', // D. de Almagro termina en la Calle Túpac Yupanqui
-      'calle-huayna-capac': 'yes', // Orbegoso va hacia el lado de Mansiche desde la Calle Huayna Cápac
-      'calle-salaverry': 'yes', // D. de Almagro va hacia el lado de Moche desde la Calle Salaverry
-      'calle-agricultura': 'yes', // Colón va hacia el lado de Moche desde la Calle Agricultura
+      'av-tupac-yupanqui': 'no', // D. de Almagro termina en la Av. Túpac Yupanqui
+      'av-huayna-capac': 'yes', // Orbegoso va hacia el lado de Mansiche desde la Av. Huayna Cápac
+      'jr-salaverry': 'yes', // D. de Almagro va hacia el lado de Moche desde la Jr. Salaverry
+      'av-agricultura': 'yes', // Colón va hacia el lado de Moche desde la Av. Agricultura
     })
   })
 

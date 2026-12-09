@@ -195,6 +195,11 @@ export interface EntryPoint {
   id: string
   name: string
   kind: 'avenue' | 'jiron' | 'calle'
+  /**
+   * Jerarquía de su nombre en el mapa (Fase 4, pulido final): las PRINCIPALES llevan nombre
+   * siempre; las SECUNDARIAS muestran solo su marca y su nombre aparece al acercar.
+   */
+  rank: 'major' | 'minor'
   /** Esquina del anillo donde nace. */
   intersectionId: string
   side: ImageSide

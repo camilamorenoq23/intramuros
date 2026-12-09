@@ -6,7 +6,7 @@ import { readableAngle, toScreen, type MapView } from '../logic/mapView.ts'
 import { glyphFor } from './glyphs.ts'
 import { GlyphIcon } from './mapIcons.tsx'
 import type { PortalType } from '../logic/portalType.ts'
-import { accessMarkRadius, accessNamesVisible, markBox, portalSignAt, portalSignRadius, placePortal, portalsOf, portalMarkRadius, visibleAccesses, type PortalSpot } from '../logic/portals.ts'
+import { accessMarkRadius, markBox, nameRule, portalSignAt, portalSignRadius, placePortal, portalsOf, portalMarkRadius, visibleAccesses, type PortalSpot } from '../logic/portals.ts'
 import { boxesOverlap, boxPoints, rectToBox, type Box, type ScreenRect } from '../logic/screenBox.ts'
 import { MAP_FONT as FONT, MAP_STYLE } from './mapStyle.ts'
 
@@ -37,6 +37,8 @@ export interface OverlayOptions {
   onlyNames?: ReadonlySet<string>
   /** Si viene, estas portadas se resaltan y las demás se atenúan (mapas de las preguntas). */
   portalFocus?: ReadonlySet<string>
+  /** Portadas o accesos que llevan nombre sí o sí (el elegido, la portada de la perspectiva). */
+  portalPinned?: ReadonlySet<string>
   /** ¿Se dibujan los accesos a la Av. España? (Sí en Explorar y Aprende; no en las preguntas.) */
   accesses?: boolean
   /** ¿Se ven los puntos de referencia? (Sus marcas de baluarte ocupan su lugar antes que los nombres.) */
@@ -282,17 +284,18 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
   })
   const needChip: { id: string; name: string; at: Pt }[] = []
   // Con un foco (lecciones y preguntas), solo las portadas y accesos del foco llevan nombre;
-  // las demás se ven atenuadas y sin nombre (Fase 4, Ajustes).
-  const named = (id: string) => !focus || focus.has(id)
-  marks.forEach((m, i) => {
-    if (!named(m.p.id)) return
+  // las demás se ven atenuadas y sin nombre (Fase 4, Ajustes). Sin foco, las principales llevan
+  // nombre siempre; las secundarias y los accesos, al acercar (pulido final; ver nameRule).
+  const named = nameRule(model, view, focus, o.portalPinned)
+  const namePortal = (m: (typeof marks)[number], i: number) => {
+    if (!named(m.p)) return
     if (!shown[i]) {
       // Fuera de la pantalla: con el mapa alejado, un letrero en el borde, en su dirección real.
       // (Acercado no se ponen, para no llenar de letreros la calle que estás mirando.)
       if (view.scale < ALL_PLACES_SCALE) needChip.push({ id: m.p.id, name: m.p.name, at: m.at })
       return
     }
-    // El nombre se aleja por la avenida hasta no chocar; si no cabe, prueba el nombre corto.
+    // El nombre va pegado a su marca, en la línea de la avenida; si no cabe, prueba el nombre corto.
     const avoid = [...hard.list(), ...allMarkBoxes, ...accessBoxes]
     const shortName = m.p.name.replace(/^(Av\.|Jr\.|Calle)\s*/, '')
     let spot: PortalSpot | null = null
@@ -303,11 +306,8 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
         break
       }
     }
-    if (!spot) {
-      // Se ve la marca, pero su nombre no cabe: letrero en el borde, en su misma dirección.
-      needChip.push({ id: m.p.id, name: m.p.name, at: m.at })
-      return
-    }
+    // Se ve la marca, pero su nombre no cabe junto a ella: se oculta (no se aleja). Aparece al acercar.
+    if (!spot) return
     for (const occ of [occupied, textsOnly, hard]) occ.add(spot.label)
     entryBoxes.push({ entryId: spot.id, box: spot.label, kind: 'portal' })
     const dim = focus && !focus.has(spot.id)
@@ -327,13 +327,12 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
         ))}
       </text>,
     )
-  })
+  }
   // ── Accesos a la Av. España: marca chica y nombre más chico; ceden el lugar a las portadas ──
   // (Si su nombre no cabe, no se escribe: los accesos no llevan letreros en el borde.)
-  // En el celular, con el óvalo completo, los accesos van sin nombre (aparece al acercar).
-  const accessNames = accessNamesVisible(model, view)
-  accessMarks.forEach((m, i) => {
-    if (!accessShown[i] || !named(m.p.id) || !accessNames) return
+  // Con el óvalo completo, los accesos van sin nombre (aparece al acercar).
+  const nameAccess = (m: (typeof accessMarks)[number], i: number) => {
+    if (!accessShown[i] || !named(m.p)) return
     const avoid = [...hard.list(), ...allMarkBoxes, ...accessBoxes]
     const shortName = m.p.name.replace(/^(Av\.|Jr\.|Calle)\s*/, '')
     let spot: PortalSpot | null = null
@@ -363,7 +362,16 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
         ))}
       </text>,
     )
-  })
+  }
+  // La portada fijada (la elegida o la de la perspectiva) se nombra primero; después las
+  // portadas y al final los accesos, que se acomodan alrededor.
+  const pinnedFirst = (id: string) => (o.portalPinned?.has(id) ? 0 : 1)
+  ;[
+    ...marks.map((m, i) => ({ id: m.p.id, run: () => namePortal(m, i) })),
+    ...accessMarks.map((m, i) => ({ id: m.p.id, run: () => nameAccess(m, i) })),
+  ]
+    .sort((a, b) => pinnedFirst(a.id) - pinnedFirst(b.id))
+    .forEach((x) => x.run())
   marks.forEach((m, i) => {
     if (!shown[i]) return
     const dim = focus && !focus.has(m.p.id)

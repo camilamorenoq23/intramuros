@@ -2,7 +2,7 @@ import { LessonThumb } from '../components/LessonThumb.tsx'
 import { TopBar } from '../components/identity/IdentityParts.tsx'
 import { appModel } from '../logic/appModel.ts'
 import { LESSONS, lessonMinutes } from '../logic/lessons.ts'
-import { useProgress } from '../logic/questions/progress.ts'
+import { lessonState, useProgress } from '../logic/questions/progress.ts'
 
 // Lista de lecciones de "Aprender" (Ajustes 2, Paso 5): un camino a lo largo de la muralla,
 // con estaciones numeradas unidas por una línea. Cada estación tiene una miniatura de su mapa,
@@ -21,9 +21,11 @@ const STATION = 44
 
 function LearnMenuScreen({ onOpen, onBack }: LearnMenuScreenProps) {
   const lessons = useProgress((s) => s.lessons)
-  const finished = LESSONS.filter((l) => lessons[l.id]).length
+  // Completada: con 2 de 3 o más. Con menos: "Para repasar" (no traba; "Continuar" sigue a la siguiente).
+  const finished = LESSONS.filter((l) => lessonState(lessons[l.id]) === 'done').length
   const nextUp = LESSONS.find((l) => !lessons[l.id])
-  const firstVisit = finished === 0
+  const toReview = LESSONS.find((l) => lessonState(lessons[l.id]) === 'review')
+  const firstVisit = LESSONS.every((l) => !lessons[l.id])
   const lower = (t: string) => t[0].toLowerCase() + t.slice(1)
 
   return (
@@ -34,17 +36,19 @@ function LearnMenuScreen({ onOpen, onBack }: LearnMenuScreenProps) {
           {LESSONS.length} lecciones cortas, una tras otra. Cada una tiene un mapa, una explicación y 3 preguntas.
         </p>
         <p className="mt-1 text-sm text-muted">
-          {firstVisit ? 'Empieza por la primera.' : `Terminaste ${finished} de ${LESSONS.length}.`} Tu avance se guarda en este navegador.
+          {firstVisit ? 'Empieza por la primera.' : `Completaste ${finished} de ${LESSONS.length}.`} Una lección queda completada con 2 de 3 aciertos o más. Tu avance se guarda en este navegador.
         </p>
 
         <button
-          type="button" onClick={() => onOpen((nextUp ?? LESSONS[0]).number)}
+          type="button" onClick={() => onOpen((nextUp ?? toReview ?? LESSONS[0]).number)}
           className="btn-wall mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-btn px-4 text-left font-bold"
         >
           <span className="flex-1">
             {nextUp
               ? `${firstVisit ? 'Empezar' : 'Continuar'}: lección ${nextUp.number}, ${lower(nextUp.title)}`
-              : `Terminaste las ${LESSONS.length}. Repasar desde la lección 1`}
+              : toReview
+                ? `Repasar: lección ${toReview.number}, ${lower(toReview.title)}`
+                : `Completaste las ${LESSONS.length}. Repasar desde la lección 1`}
           </span>
           <span aria-hidden="true" className="text-xl">→</span>
         </button>
@@ -52,7 +56,8 @@ function LearnMenuScreen({ onOpen, onBack }: LearnMenuScreenProps) {
         <ol className="mt-6" aria-label="Camino de las lecciones">
           {LESSONS.map((l, i) => {
             const record = lessons[l.id]
-            const state = record ? 'done' : nextUp?.id === l.id ? 'next' : 'pending'
+            const tried = lessonState(record)
+            const state = tried !== 'untried' ? tried : nextUp?.id === l.id ? 'next' : 'pending'
             const last = i === LESSONS.length - 1
             return (
               <li key={l.id} className="relative grid grid-cols-[52px_minmax(0,1fr)] gap-2 pb-3">
@@ -68,6 +73,7 @@ function LearnMenuScreen({ onOpen, onBack }: LearnMenuScreenProps) {
                   aria-hidden="true"
                   className={`relative z-10 mt-2.5 flex items-center justify-center rounded-full text-lg font-bold ${
                     state === 'done' ? 'bg-ochre text-ink'
+                    : state === 'review' ? 'border-2 border-ochre bg-ochre-soft text-ink'
                     : state === 'next' ? 'bg-wall text-on-wall ring-4 ring-ochre/50'
                     : 'border-2 border-line-strong bg-surface text-muted'
                   }`}
@@ -93,6 +99,11 @@ function LearnMenuScreen({ onOpen, onBack }: LearnMenuScreenProps) {
                       {state === 'done' && (
                         <span className="rounded-btn bg-ochre-soft px-2 py-0.5 text-ink">
                           Completada · {record!.bestCorrect}/{record!.total}
+                        </span>
+                      )}
+                      {state === 'review' && (
+                        <span className="rounded-btn border border-ochre px-2 py-0.5 text-ink">
+                          Para repasar · {record!.bestCorrect}/{record!.total}
                         </span>
                       )}
                       {state === 'next' && <span className="rounded-btn bg-wall px-2 py-0.5 text-on-wall">{firstVisit ? 'Empieza aquí' : 'Siguiente'}</span>}

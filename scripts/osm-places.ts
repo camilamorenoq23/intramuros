@@ -136,7 +136,8 @@ const PLACES: PlaceSpec[] = [
   { id: 'palacio-iturregui', name: 'Palacio Iturregui', category: 'casona', osm: 'relation/20001853' },
   { id: 'casa-de-la-emancipacion', name: 'Casa de la Emancipación', category: 'casona', osm: 'relation/7551382' },
   { id: 'casa-ganoza-chopitea', name: 'Casa Ganoza Chopitea', category: 'casona', osm: 'way/468947769' },
-  { id: 'museo-del-juguete', name: 'Museo de Juguete', category: 'museum', aliases: ['Museo del Juguete'], osm: 'way/1424155150' },
+  // Pulido final de la Fase 4: en OSM figura "Museo de Juguete"; el nombre correcto es "del Juguete".
+  { id: 'museo-del-juguete', name: 'Museo del Juguete', category: 'museum', aliases: ['Museo de Juguete'], osm: 'way/1424155150' },
   // Cultura y deporte
   { id: 'teatro-municipal', name: 'Teatro Municipal', category: 'culture', osm: 'way/111289587' },
   { id: 'teatro-san-juan', name: 'Teatro San Juan', category: 'culture', osm: 'way/1472768257' },
@@ -173,7 +174,8 @@ const REFERENCES: ReferenceSpec[] = [
   { id: 'coliseo-gran-chimu', name: 'Coliseo Gran Chimú', kind: 'building', osm: 'way/111220695' },
   { id: 'piscina-olimpica', name: 'Piscina Olímpica', kind: 'building', osm: 'way/249067862' },
   {
-    id: 'universidad-nacional-de-trujillo', name: 'UNT', kind: 'building', aliases: ['Universidad Nacional de Trujillo', 'Ciudad Universitaria'],
+    // Pulido final de la Fase 4: el nombre completo (la sigla queda para el buscador).
+    id: 'universidad-nacional-de-trujillo', name: 'Universidad Nacional de Trujillo', kind: 'building', aliases: ['UNT', 'Ciudad Universitaria'],
     osm: 'way/111289083', note: 'Campus de la Universidad Nacional de Trujillo (en OSM no tiene nombre, sí su enlace a Wikidata).',
   },
   {
