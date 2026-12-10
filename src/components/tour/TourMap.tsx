@@ -31,7 +31,11 @@ interface TourMapProps {
   reserved?: ScreenRect[]
 }
 
-function TourMap({ model, tour, leg, run, reserved = [] }: TourMapProps) {
+// Lista vacía FIJA (no `= []` en los parámetros): una lista nueva en cada dibujo hacía que el mapa
+// recalculara sus nombres, avisara por onNameBoxes y se volviera a dibujar, en bucle.
+const NO_RESERVED: ScreenRect[] = []
+
+function TourMap({ model, tour, leg, run, reserved = NO_RESERVED }: TourMapProps) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<MapCanvasApi>(null)
   const [view, setView] = useState<MapView | null>(null)

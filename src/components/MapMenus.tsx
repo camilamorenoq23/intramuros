@@ -29,7 +29,9 @@ interface PerspectiveMenuProps {
   onClose: () => void
 }
 
-export function PerspectiveMenu({ value, entries, segments, accesses = [], onPick, onClose }: PerspectiveMenuProps) {
+const NO_ACCESSES: { id: string; name: string }[] = []
+
+export function PerspectiveMenu({ value, entries, segments, accesses = NO_ACCESSES, onPick, onClose }: PerspectiveMenuProps) {
   // Portadas en dos grupos: por dónde entran los autos (las de doble sentido también) y por dónde salen.
   const typed = entries.map((e) => ({ e, type: portalType(e, segments) }))
   const ins = typed.filter((x) => x.type === 'entrada' || x.type === 'doble')
