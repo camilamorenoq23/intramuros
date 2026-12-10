@@ -15,6 +15,7 @@
 import { writeFileSync } from 'node:fs'
 import type { Intersection } from '../src/data/types.ts'
 import { quizCtx as ctx } from '../src/logic/appModel.ts'
+import { ringCornerSide } from '../src/logic/accesses.ts'
 import { cornerName } from '../src/logic/explore.ts'
 import { AXIS_ENDS, DIRECTION_SIDE, interiorCorners, landmarkCorners, placeInPhrase, RING, SIDE_NAME, streetById, towardSide } from '../src/logic/questions/facts.ts'
 import { placePhoto } from '../src/logic/placePhotos.ts'
@@ -37,37 +38,68 @@ function plazaClue(c: Intersection, axis: Axis) {
   const n = o < lo ? lo - o : o > hi ? o - hi : 0
   const side = o < lo ? lowSide : highSide
   const text = n === 0
-    ? `Mi calle que va del lado de ${axis === 'horizontal' ? 'Moche al de Mansiche' : 'Larco al de El Recreo'} pasa junto a la Plaza de Armas.`
+    ? `Mi calle que va del lado de ${axis === 'horizontal' ? 'Atahualpa al de Mansiche' : 'Larco al de El Recreo'} pasa junto a la Plaza de Armas.`
     : `Desde la Plaza de Armas, estoy ${n === 1 ? '1 cuadra' : `${n} cuadras`} ${towardSide(side)}.`
-  return { family: axis === 'horizontal' ? 'plaza (Larco–El Recreo)' : 'plaza (Moche–Mansiche)', key: `plaza:${axis}:${n}:${n ? side : ''}`, text }
+  return { family: axis === 'horizontal' ? 'plaza (Larco–El Recreo)' : 'plaza (Atahualpa–Mansiche)', key: `plaza:${axis}:${n}:${n ? side : ''}`, text }
 }
 
 // ── Pista 2: hacia dónde van los autos en cada una de sus dos calles (en esa esquina) ──
-function flowAt(c: Intersection, streetId: string): string {
-  const s = streetById(ctx, streetId)
-  if (s.direction === 'up' || s.direction === 'down' || s.direction === 'left' || s.direction === 'right') return `va ${towardSide(DIRECTION_SIDE[s.direction])}`
-  const touching = ctx.data.segments.filter((x) => x.streetId === streetId && (x.from === c.id || x.to === c.id))
-  if (touching.every((x) => x.flow === 'pedestrian')) return 'es peatonal'
-  if (touching.every((x) => x.flow === 'twoway')) return 'es de doble sentido'
-  // Calle con tramos distintos: se usa la cuadra de un solo sentido que llega a la esquina.
-  const one = touching.find((x) => x.flow === 'oneway')
-  if (!one) return 'cambia de sentido'
-  const other = byId.get(one.from === c.id ? one.to : one.from)!
+// Cada calle se mira cuadra por cuadra (la de cada lado de la esquina). Si sigue igual de los dos
+// lados, se dice en corto ("va hacia el lado de Mansiche", "es de doble sentido"). Si CAMBIA de sentido
+// justo en la esquina, se describe cada cuadra: "la cuadra del lado de Larco es de doble sentido y la
+// del lado de El Recreo va hacia El Recreo" (Fase 7, Paso B: ejemplos pedidos con cambio de sentido).
+type Half = { side: string; kind: 'twoway' | 'pedestrian' | 'away' | 'toward' }
+function halves(c: Intersection, streetId: string): Half[] {
   const cross = (k: Intersection) => k.streets.map((id) => streetById(ctx, id)).find((x) => x.id !== streetId && x.axis !== 'ring')
-  const [a, b] = one.from === c.id ? [c, other] : [other, c]
-  const [ca, cb] = [cross(a), cross(b)]
-  if (!ca || !cb) return 'cambia de sentido'
-  const [low, high] = AXIS_ENDS[ca.axis as Axis]
-  return `va ${towardSide(cb.order > ca.order ? high : low)}`
+  const here = cross(c)
+  return ctx.data.segments.filter((x) => x.streetId === streetId && (x.from === c.id || x.to === c.id)).map((x) => {
+    const other = byId.get(x.from === c.id ? x.to : x.from)!
+    const o = cross(other)
+    const axis = (here ?? o)!.axis as Axis
+    const [low, high] = AXIS_ENDS[axis]
+    // El lado hacia el que queda esa cuadra (si la otra punta es la Av. España, el lado de esa esquina).
+    const side = here && o ? (o.order > here.order ? high : low) : (ringCornerSide(other.id) ?? low)
+    const kind = x.flow === 'twoway' ? 'twoway' : x.flow === 'pedestrian' ? 'pedestrian' : x.from === c.id ? 'away' : 'toward'
+    return { side, kind } as Half
+  }).sort((a, b) => a.side.localeCompare(b.side))
+}
+function flowAt(c: Intersection, streetId: string): { short: string | null; long: string; key: string } {
+  const h = halves(c, streetId)
+  const kinds = h.map((x) => x.kind)
+  const key = h.map((x) => `${x.side}:${x.kind}`).join(',')
+  if (kinds.every((k) => k === 'twoway')) return { short: 'es de doble sentido', long: 'es de doble sentido', key: 'twoway' }
+  if (kinds.every((k) => k === 'pedestrian')) return { short: 'es peatonal', long: 'es peatonal', key: 'pedestrian' }
+  // Sigue de frente: llega por un lado y sale por el otro (o la calle termina ahí).
+  const away = h.find((x) => x.kind === 'away')
+  // La calle termina en la esquina (Zepita en Bolognesi): los autos llegan y tienen que doblar.
+  if (h.length === 1 && kinds[0] === 'toward') return { short: 'termina ahí', long: 'termina ahí', key: `fin:${h[0].side}` }
+  const straight = h.length === 1 || (kinds.includes('away') && kinds.includes('toward'))
+  if (straight && away) return { short: `va ${towardSide(away.side as never)}`, long: `va ${towardSide(away.side as never)}`, key: `va:${away.side}` }
+  const name = (side: string) => SIDE_NAME[side as keyof typeof SIDE_NAME]
+  const part = (x: Half, first: boolean) => {
+    const what = first ? `la cuadra del lado de ${name(x.side)}` : `la del lado de ${name(x.side)}`
+    if (x.kind === 'twoway') return `${what} es de doble sentido`
+    if (x.kind === 'pedestrian') return `${what} es peatonal`
+    return x.kind === 'away' ? `${what} va hacia ${name(x.side)}` : `${what} llega a mi esquina`
+  }
+  let long: string
+  if (kinds.every((k) => k === 'toward')) long = 'cambia de sentido: sus dos cuadras llegan a mi esquina'
+  else if (kinds.every((k) => k === 'away')) long = 'cambia de sentido: sus dos cuadras salen de mi esquina'
+  else long = `cambia de sentido: ${part(h[0], true)} y ${part(h[1], false)}`
+  return { short: null, long, key: `cambio:${key}` }
 }
 function trafficClue(c: Intersection): Clue[] {
-  const parts = c.streets.map((id) => flowAt(c, id)).sort()
-  // Si una calle cambia de sentido justo ahí, la pista sería confusa: no se usa.
-  if (parts.includes('cambia de sentido')) return []
-  const text = parts[0] === parts[1]
-    ? `En mi esquina, las dos calles ${parts[0].replace(/^va /, 'van ').replace(/^es /, 'son ').replace('peatonal', 'peatonales')}.`
-    : `En mi esquina, una calle ${parts[0]} y la otra ${parts[0].startsWith('va ') && parts[1].startsWith('va ') ? parts[1].replace(/^va /, '') : parts[1]}.`
-  return [{ family: 'transito', key: `transito:${parts.join('|')}`, text }]
+  const parts = c.streets.map((id) => flowAt(c, id)).sort((a, b) => (a.short === null ? 1 : 0) - (b.short === null ? 1 : 0) || a.key.localeCompare(b.key))
+  const [a, b] = parts
+  const key = `transito:${parts.map((x) => x.key).sort().join('|')}`
+  let text: string
+  if (a.short && b.short) {
+    text = a.short === b.short
+      ? `En mi esquina, las dos calles ${a.short.replace(/^va /, 'van ').replace(/^es /, 'son ').replace('peatonal', 'peatonales')}.`
+      : `En mi esquina, una calle ${a.short} y la otra ${a.short.startsWith('va ') && b.short.startsWith('va ') ? b.short.replace(/^va /, '') : b.short}.`
+  } else if (a.short) text = `En mi esquina, una calle ${a.short}; la otra ${b.long}.`
+  else text = `En mi esquina, una calle ${a.long}; la otra ${b.long}.`
+  return [{ family: 'transito', key, text, change: !(a.short && b.short) }]
 }
 
 // ── Pista 3: qué lugar se ve desde la esquina ──
@@ -97,7 +129,7 @@ const ringClue = (c: Intersection) => {
   return { family: 'muralla', key: `muralla:${n}`, text: `Estoy a ${n === 1 ? '1 cuadra' : `${n} cuadras`} de la Av. España.` }
 }
 
-type Clue = { family: string; key: string; text: string }
+type Clue = { family: string; key: string; text: string; change?: boolean }
 const pool = (c: Intersection): Clue[] => [plazaClue(c, 'horizontal'), plazaClue(c, 'vertical'), ...trafficClue(c), ...seenClues(c), ringClue(c)]
 const holds = (clue: Clue, c: Intersection) => pool(c).some((x) => x.key === clue.key)
 const left = (clues: Clue[]) => CORNERS.filter((c) => clues.every((k) => holds(k, c)))
@@ -131,12 +163,12 @@ for (const s of [...solved].sort((a, b) => b.clues.length - a.clues.length || b.
   if (examples.some((e) => streetsOf(e.corner).some((x) => streetsOf(s.corner).includes(x)))) continue
   examples.push(s)
 }
-const prefer = ['plaza (Larco–El Recreo)', 'plaza (Moche–Mansiche)', 'transito', 'se-ve', 'muralla']
+const prefer = ['plaza (Larco–El Recreo)', 'plaza (Atahualpa–Mansiche)', 'transito', 'se-ve', 'muralla']
 
 // Las 3 pistas de ejemplo del pedido: ¿cuántas esquinas deja cada una, y juntas?
 const sample = [
   { key: 'plaza:horizontal:2:bottom', text: 'Estoy a 2 cuadras de la Plaza, hacia el lado de El Recreo.' },
-  { key: 'transito:va hacia el lado de Larco|va hacia el lado de Mansiche', text: 'En mi esquina, una calle va hacia Mansiche y la otra hacia Larco.' },
+  { key: 'transito:va:right|va:top', text: 'En mi esquina, una calle va hacia Mansiche y la otra hacia Larco.' },
   { key: 'se-ve:iglesia-san-francisco', text: 'Desde mi esquina se ve la Iglesia San Francisco.' },
 ].map((k) => ({ ...k, family: k.key.split(':')[0] }))
 const requested = {
@@ -166,3 +198,68 @@ console.log(`${out.solved} de ${out.corners} esquinas con 2 o 3 pistas sin nombr
 for (const e of out.examples) console.log(`- ${e.name}: ${e.clues.join(' | ')}  → quedan ${e.left.join(' → ')} (única: ${e.unique})`)
 console.log('Pistas del pedido:', JSON.stringify(requested))
 console.log('Sin solución con 3 pistas:', out.unsolved.join(', ') || 'ninguna')
+// ── Fase 7, Paso B: 10 ejemplos más, por nivel (sección 4 de la auditoría) ──
+// Fácil: Plaza + lo que se ve (íconos a la vista). Medio: se suma el tránsito. Difícil: las 4
+// familias, sin íconos. Incluye las esquinas donde una calle cambia de sentido o termina.
+const LEVELS = {
+  'fácil': ['plaza (Larco–El Recreo)', 'plaza (Atahualpa–Mansiche)', 'se-ve'],
+  'medio': ['plaza (Larco–El Recreo)', 'plaza (Atahualpa–Mansiche)', 'se-ve', 'transito'],
+  'difícil': ['plaza (Larco–El Recreo)', 'plaza (Atahualpa–Mansiche)', 'se-ve', 'transito', 'muralla'],
+} as const
+type Level = keyof typeof LEVELS
+function solveAt(c: Intersection, level: Level, must?: (k: Clue) => boolean): Clue[] | null {
+  const p = pool(c).filter((k) => (LEVELS[level] as readonly string[]).includes(k.family))
+  const pairs = p.flatMap((a, i) => p.slice(i + 1).map((b) => [a, b]))
+  const triples = p.flatMap((a, i) => p.slice(i + 1).flatMap((b, j) => p.slice(i + j + 2).map((d) => [a, b, d])))
+  const ok = (k: Clue[]) => unique(k, c) && (!must || k.some(must))
+  const needed = triples.filter((k) => ok(k) && ![[k[0], k[1]], [k[0], k[2]], [k[1], k[2]]].some((two) => left(two).length === 1))
+  const options = needed.length ? needed : pairs.filter(ok)
+  if (!options.length) return null
+  // En difícil se prefiere que use la Av. España o el tránsito; en medio, el tránsito.
+  const score = (k: Clue[]) => (level !== 'fácil' && k.some((x) => x.family === 'transito') ? 2 : 0) + (level === 'difícil' && k.some((x) => x.family === 'muralla') ? 1 : 0)
+  const best = options.sort((a, b) => score(b) - score(a) || Math.max(...b.map((x) => left([x]).length)) - Math.max(...a.map((x) => left([x]).length)))[0]
+  return [...best].sort((a, b) => left([b]).length - left([a]).length)
+}
+const FIRST_FIVE = ['Bolívar × A. Ugarte', 'Ayacucho × Bolognesi', 'Zepita × Orbegoso', 'Pizarro × Colón', 'Independencia × D. de Almagro']
+const special = (c: Intersection) => (trafficClue(c)[0]?.change ? 'cambia' : /termina/.test(trafficClue(c)[0]?.text ?? '') ? 'termina' : null)
+const chosen: { c: Intersection; level: Level; clues: Clue[] }[] = []
+const taken = (c: Intersection) => FIRST_FIVE.includes(cornerName(c.id, ctx.data)) || chosen.some((x) => x.c.id === c.id)
+// 1) Las esquinas donde una calle cambia de sentido o termina (con la pista de tránsito puesta).
+const plan: Level[] = ['medio', 'difícil', 'medio', 'difícil']
+// Su pista de tránsito es tan particular que sola ya alcanza: va AL FINAL, después de dos pistas
+// que achican (de familias distintas, permitidas en ese nivel).
+for (const c of CORNERS.filter((k) => special(k))) {
+  const traffic = trafficClue(c)[0]
+  const tryLevel = (level: Level) => {
+    const others = pool(c).filter((k) => k.family !== 'transito' && (LEVELS[level] as readonly string[]).includes(k.family))
+    const pairs = others.flatMap((a, i) => others.slice(i + 1).map((b) => [a, b])).filter((k) => k[0].family !== k[1].family && left(k).length > 1)
+    return pairs.sort((a, b) => left(a).length - left(b).length)[0]
+  }
+  let level = plan[chosen.length % plan.length]
+  let pair = tryLevel(level)
+  if (!pair) [level, pair] = ['difícil', tryLevel('difícil')]
+  if (!pair) continue
+  const clues = [...pair].sort((a, b) => left([b]).length - left([a]).length).concat(traffic)
+  chosen.push({ c, level, clues })
+}
+// 2) El resto, repartido: fácil, medio y difícil, sin repetir calles si se puede.
+const want: Level[] = ['fácil', 'fácil', 'fácil', 'medio', 'difícil', 'medio']
+for (const level of want) {
+  const shares = (c: Intersection) => chosen.filter((x) => x.c.streets.some((s) => c.streets.includes(s))).length
+  const cands = CORNERS.filter((c) => !taken(c)).map((c) => ({ c, clues: solveAt(c, level) })).filter((x) => x.clues && x.clues.length === 3)
+  const pick = cands.sort((a, b) => shares(a.c) - shares(b.c) || (level === 'fácil' ? 0 : Number(!!b.clues!.find((k) => k.family === 'transito')) - Number(!!a.clues!.find((k) => k.family === 'transito'))))[0]
+  if (pick) chosen.push({ c: pick.c, level, clues: pick.clues! })
+}
+const more = chosen.slice(0, 10).map((x) => ({
+  name: cornerName(x.c.id, ctx.data),
+  level: x.level,
+  special: special(x.c),
+  clues: x.clues.map((k) => ({ text: k.text, family: k.family, left: left([k]).length })),
+  steps: x.clues.map((_, i) => left(x.clues.slice(0, i + 1)).length),
+  unique: left(x.clues).length === 1,
+  answer: left(x.clues).map((k) => cornerName(k.id, ctx.data)),
+  namesItsStreets: leaks(x.clues, x.c),
+}))
+writeFileSync(new URL('../referencia/donde-estoy-10-ejemplos.json', import.meta.url), JSON.stringify(more, null, 2))
+console.log('\n10 ejemplos más:')
+for (const e of more) console.log(`- [${e.level}${e.special ? ', ' + e.special : ''}] ${e.name}: ${e.clues.map((k) => `${k.text} (${k.left})`).join(' | ')} → ${e.steps.join(' → ')} · única: ${e.unique} (${e.answer.join()}) · nombra sus calles: ${e.namesItsStreets}`)

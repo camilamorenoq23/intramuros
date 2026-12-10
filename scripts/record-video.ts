@@ -20,7 +20,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { quizCtx } from '../src/logic/appModel.ts'
-import { LESSONS, lessonQuestions } from '../src/logic/lessons.ts'
+import { LESSONS } from '../src/logic/lessons.ts'
+import { lessonQuestions } from '../src/logic/lessonQuestions.ts'
 import { buildSession } from '../src/logic/questions/engine.ts'
 import type { Question } from '../src/logic/questions/types.ts'
 import { buildTour, tourQuestion, tourSeed } from '../src/logic/tour.ts'
@@ -28,7 +29,8 @@ import { buildTour, tourQuestion, tourSeed } from '../src/logic/tour.ts'
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 const WHICH = (process.argv[2] ?? 'A,B,C,D,E').split(',')
 const BASE = process.argv[3] ?? 'http://localhost:5173'
-const OUT = resolve('referencia/video')
+// Carpeta de salida: referencia/video, o la que se pida con OUT (por ejemplo, OUT=referencia/video/v2).
+const OUT = resolve(process.env.OUT ?? 'referencia/video')
 const PORT = 9341
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
