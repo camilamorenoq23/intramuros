@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import * as data from '../../data/index.ts'
+// Sin los accesos de solo Explorar (la Av. Moche): ver EXPLORE_ONLY_ACCESSES.
+import { guidedData as data, guidedPerspective } from '../../logic/appModel.ts'
 import type { CityMapModel, Pt } from '../../logic/cityMap.ts'
 import type { MapTarget } from '../../logic/explore.ts'
 import { answerText } from '../../logic/questions/answers.ts'
@@ -89,14 +90,14 @@ function QuestionView({ q, ctx, model, current, total, onAnswered, onNext, onExi
   // elegida en Explorar, salvo que la pregunta dependa de una entrada (Brújula, Escalera difícil),
   // y la persona puede girarlo; si lo gira, aparece "Volver a la vista de la pregunta".
   const [home] = useState<PerspectiveId>(() =>
-    lesson && !spec?.fixedView ? useSettings.getState().perspective : (spec?.perspective ?? 'north'),
+    lesson && !spec?.fixedView ? guidedPerspective(useSettings.getState().perspective) : (spec?.perspective ?? 'north'),
   )
   const [perspective, setPerspective] = useState<PerspectiveId>(home)
   const freeRotation = useSettings((s) => s.freeRotation)
   const highlights = checked ? q.reveal : spec?.highlight ? [spec.highlight] : []
   const entryName = perspective.startsWith('entry:') ? data.entries.find((e) => `entry:${e.id}` === perspective)?.name : undefined
   // Portadas que menciona la pregunta (la de la perspectiva y las que se nombran en el texto, por
-  // ejemplo "más cercana al lado de Moche" o "hacia el lado de Mansiche"): se resaltan en el mapa
+  // ejemplo "más cercana al lado de Atahualpa" o "hacia el lado de Mansiche"): se resaltan en el mapa
   // con su nombre. Las demás se ven atenuadas y sin nombre. Al comprobar, cuenta también la explicación.
   const texts = [q.prompt, q.hint ?? '', checked ? q.explanation : '', ...(q.clues?.slice(0, checked ? q.clues.length : cluesShown) ?? [])].join(' ')
   const focusEntries = [...data.entries, ...data.accesses]

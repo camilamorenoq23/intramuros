@@ -5,7 +5,7 @@ import { Mark } from '../components/quiz/Mark.tsx'
 import QuestionView, { type QuestionResult } from '../components/quiz/QuestionView.tsx'
 import QuizMap from '../components/quiz/QuizMap.tsx'
 import { WIDE_SCREEN, useMediaQuery } from '../components/useMediaQuery.ts'
-import { appModel, quizCtx } from '../logic/appModel.ts'
+import { appModel, guidedPerspective, quizCtx } from '../logic/appModel.ts'
 import { boldParts, LESSONS, type Lesson } from '../logic/lessons.ts'
 import { lessonQuestions } from '../logic/lessonQuestions.ts'
 import { lessonPassed, lessonState, makeAttempt, useProgress, type LessonRecordV2, type LessonState } from '../logic/questions/progress.ts'
@@ -47,7 +47,7 @@ function LessonScreen({ lesson, onExit, onOpen, onPractice }: LessonScreenProps)
   const [sheet, setSheet] = useState(1)
   // El mapa empieza con la perspectiva elegida en Explorar (o "Norte arriba") y se puede girar
   // (Ajustes 2, Paso 3). Lo que elijas aquí también queda como tu última perspectiva.
-  const perspective = useSettings((s) => s.perspective)
+  const perspective = guidedPerspective(useSettings((s) => s.perspective))
   const freeRotation = useSettings((s) => s.freeRotation)
   const setPerspective = useSettings((s) => s.setPerspective)
   /** Repetir la lección: otras 3 preguntas del mismo tema. */

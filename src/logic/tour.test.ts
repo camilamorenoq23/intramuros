@@ -21,7 +21,7 @@ const tours: Tour[] = CASES.map((known) => buildTour(quizCtx, known))
 
 /** El lado del óvalo hacia el que caminas, desde "hacia el lado de X". */
 const TOWARD: Record<string, 'top' | 'bottom' | 'left' | 'right'> = {
-  'hacia el lado de Larco': 'top', 'hacia el lado de El Recreo': 'bottom', 'hacia el lado de Moche': 'left', 'hacia el lado de Mansiche': 'right',
+  'hacia el lado de Larco': 'top', 'hacia el lado de El Recreo': 'bottom', 'hacia el lado de Atahualpa': 'left', 'hacia el lado de Mansiche': 'right',
 }
 const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' } as const
 
@@ -132,7 +132,7 @@ describe('Recorrido guiado: los tramos', () => {
   })
 
   it('izquierda y derecha coinciden con la regla del orden de las calles (prueba independiente)', () => {
-    // Al caminar hacia Larco, el lado de Moche (calles de número menor) queda a la izquierda, etc.
+    // Al caminar hacia Larco, el lado de Atahualpa (calles de número menor) queda a la izquierda, etc.
     let checked = 0
     for (const t of tours) for (const leg of t.legs) leg.runs.forEach((run, i) => {
       const toward = TOWARD[run.toward]

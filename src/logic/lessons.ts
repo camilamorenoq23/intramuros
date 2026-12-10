@@ -108,9 +108,9 @@ export const LESSONS: Lesson[] = [
     id: 'horizontales',
     number: 2,
     title: 'Las calles horizontales, en orden',
-    summary: 'Las 8 calles que van del lado de Moche al lado de Mansiche.',
+    summary: 'Las 8 calles que van del lado de Atahualpa al lado de Mansiche.',
     paragraphs: [
-      'Las calles que van del lado de Moche al lado de Mansiche son 8. Desde el lado de Larco hacia el lado de El Recreo: **A. Ugarte, Bolognesi, D. de Almagro, Orbegoso, Gamarra, Junín, Colón y Estete**.',
+      'Las calles que van del lado de Atahualpa al lado de Mansiche son 8. Desde el lado de Larco hacia el lado de El Recreo: **A. Ugarte, Bolognesi, D. de Almagro, Orbegoso, Gamarra, Junín, Colón y Estete**.',
       'Para recordarlas: **«Andrea Baila, Diego Observa, Gaby Juega, Carlos Escucha»**. Cada palabra empieza con la letra de una calle: A, B, D, O, G, J, C, E.',
     ],
     map: {
@@ -129,7 +129,7 @@ export const LESSONS: Lesson[] = [
     title: 'Las calles verticales, en orden',
     summary: 'Las 7 calles que van del lado de Larco al lado de El Recreo.',
     paragraphs: [
-      'Las calles que van del lado de Larco al lado de El Recreo son 7. Desde el lado de Moche hacia el lado de Mansiche: **Grau, Ayacucho, Bolívar, Pizarro, Independencia, San Martín y Zepita**.',
+      'Las calles que van del lado de Larco al lado de El Recreo son 7. Desde el lado de Atahualpa hacia el lado de Mansiche: **Grau, Ayacucho, Bolívar, Pizarro, Independencia, San Martín y Zepita**.',
       'Para recordarlas: **«Gloria Ama Buñuelos, Pan Integral Sin Zanahoria»**. El **Pizarro** queda justo al medio, con 3 calles a cada lado.',
     ],
     map: {
@@ -149,7 +149,7 @@ export const LESSONS: Lesson[] = [
     summary: 'Una calle va, la siguiente vuelve: cómo saber el sentido de cada una.',
     paragraphs: [
       'Dentro del óvalo, cada calle va en un solo sentido, y se turnan: una va, la siguiente vuelve. Mira cómo avanzan las flechas en el mapa.',
-      'En la frase de las horizontales, **los nombres** (Andrea, Diego, Gaby, Carlos) van **hacia el lado de Moche**, y **los verbos** (Baila, Observa, Juega, Escucha) van **hacia el lado de Mansiche**.',
+      'En la frase de las horizontales, **los nombres** (Andrea, Diego, Gaby, Carlos) van **hacia el lado de Atahualpa**, y **los verbos** (Baila, Observa, Juega, Escucha) van **hacia el lado de Mansiche**.',
       'En la frase de las verticales, las palabras 1.ª, 3.ª, 5.ª y 7.ª (**Gloria, Buñuelos, Integral, Zanahoria**) van **hacia el lado de Larco**, y las otras (Ama, Pan, Sin) van **hacia el lado de El Recreo**.',
     ],
     map: {
@@ -221,7 +221,7 @@ export const LESSONS: Lesson[] = [
       'Cada **portada** sigue de frente como una calle del centro. Si esa calle se aleja de la Av. España, la portada es una **entrada**: los autos entran (señal verde, la flecha apunta al centro). Si la calle va hacia la Av. España, es una **salida**: los autos salen (señal roja); a pie sí se entra.',
       '**Entradas:** Av. Larco (al Pizarro, en auto solo hasta Orbegoso), Av. El Ejército (a Independencia), Av. Perú (a Bolívar), Jr. Francisco de Zela (a Junín), Av. Huayna Cápac (a Orbegoso), Jr. Salaverry (a D. de Almagro) y Av. Agricultura (a Colón). La Av. Vera Enríquez (a Junín) es de **doble sentido**: entras en auto, pero solo hasta Zepita.',
       '**Salidas:** Av. Túpac Yupanqui (D. de Almagro), Av. Mansiche (Orbegoso), Av. Miraflores (San Martín), Jr. Unión (Ayacucho), Jr. Atahualpa (Gamarra) y Av. Pedro Muñiz (Bolognesi).',
-      '**La regla:** como los sentidos se turnan, en cada lado del óvalo las calles que llegan a la Av. España también se turnan: una entra y la siguiente sale. Del lado de Moche, por ejemplo: D. de Almagro sale (Av. Túpac Yupanqui), Orbegoso entra (Av. Huayna Cápac), Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela).',
+      '**La regla:** como los sentidos se turnan, en cada lado del óvalo las calles que llegan a la Av. España también se turnan: una entra y la siguiente sale. Del lado de Atahualpa, por ejemplo: D. de Almagro sale (Av. Túpac Yupanqui), Orbegoso entra (Av. Huayna Cápac), Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela).',
     ],
     map: {
       highlights: [],

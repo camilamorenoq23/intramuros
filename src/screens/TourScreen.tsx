@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import * as data from '../data/index.ts'
 import type { ImageSide } from '../data/types.ts'
 import { TopBar } from '../components/identity/IdentityParts.tsx'
 import { SideColumn, SplitSheet } from '../components/PanelParts.tsx'
@@ -8,7 +7,7 @@ import QuizMap from '../components/quiz/QuizMap.tsx'
 import { GUARDIAN_NAME, Guardian, SpeechBubble, type GuardianPose } from '../components/tour/Guardian.tsx'
 import TourMap from '../components/tour/TourMap.tsx'
 import { WIDE_SCREEN, useMediaQuery } from '../components/useMediaQuery.ts'
-import { appModel, quizCtx } from '../logic/appModel.ts'
+import { appModel, guidedData as data, quizCtx } from '../logic/appModel.ts'
 import { lessonByNumber } from '../logic/lessons.ts'
 import { photoFrame, placePhoto } from '../logic/placePhotos.ts'
 import { makeAttempt, useProgress } from '../logic/questions/progress.ts'
@@ -171,7 +170,7 @@ function Dots({ current, total, label }: { current: number; total: number; label
 const FACES: { side: ImageSide; name: string; entry: string; text: string }[] = [
   { side: 'top', name: 'Larco', entry: 'av-larco', text: 'La Av. España rodea el centro, por donde iba la antigua muralla. Tiene 4 lados; empezamos por el lado de Larco.' },
   { side: 'bottom', name: 'El Recreo', entry: 'av-peru', text: 'Del otro extremo del óvalo está el lado de El Recreo.' },
-  { side: 'left', name: 'Moche', entry: 'av-huayna-capac', text: 'Entre esos dos, de un costado, está el lado de Moche.' },
+  { side: 'left', name: 'Atahualpa', entry: 'jr-atahualpa', text: 'Entre esos dos, de un costado, está el lado de Atahualpa.' },
   { side: 'right', name: 'Mansiche', entry: 'av-mansiche', text: 'Y del otro costado, el lado de Mansiche. Estos 4 nombres no cambian aunque gires el mapa: así te voy a guiar.' },
 ]
 

@@ -17,7 +17,7 @@ export interface AccessData {
 
 /** Lado del óvalo de cada esquina del anillo, según cómo termina su id. */
 const SIDE_OF_SUFFIX: Record<string, ImageSide> = { arriba: 'top', abajo: 'bottom', izquierda: 'left', derecha: 'right' }
-const SIDE_NAME: Record<ImageSide, string> = { top: 'Larco', bottom: 'El Recreo', left: 'Moche', right: 'Mansiche' }
+const SIDE_NAME: Record<ImageSide, string> = { top: 'Larco', bottom: 'El Recreo', left: 'Atahualpa', right: 'Mansiche' }
 export const ringCornerSide = (cornerId: string): ImageSide | undefined => SIDE_OF_SUFFIX[cornerId.split('-').at(-1) ?? '']
 
 /** Distancia redondeada para leer: "a unos 30 m". */

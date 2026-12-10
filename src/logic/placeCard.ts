@@ -145,7 +145,7 @@ export function entranceSide(ctx: QuizContext, placeId: string): { side: BlockSi
   return door ? { side: door.side, number: door.number, source: door.source as 'osm' | 'confirmada' } : null
 }
 
-/** "entre Ayacucho y D. de Almagro": las dos calles que cruzan ese lado, en su orden (de Larco a El Recreo o de Moche a Mansiche). */
+/** "entre Ayacucho y D. de Almagro": las dos calles que cruzan ese lado, en su orden (de Larco a El Recreo o de Atahualpa a Mansiche). */
 function betweenText(ctx: QuizContext, side: BlockSide): string | null {
   const [a, b] = side.corners.map((c) => crossStreet(ctx, c, side.streetId)).sort((x, y) => (x?.order ?? 0) - (y?.order ?? 0))
   return a && b ? `entre ${a.name} ${andBefore(b.name)} ${b.name}` : null

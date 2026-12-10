@@ -122,8 +122,8 @@ export function screenSide(rotationDeg: number, origin: Pt, p: Pt): Side {
 
 // ── Izquierda y derecha al entrar, SOLO con los datos ───────────────
 // El número de orden de las calles crece del lado de Larco hacia el de El Recreo
-// (horizontales) y del lado de Moche hacia el de Mansiche (verticales). Si entras
-// por el lado de El Recreo o el de Moche, los números menores te quedan a la
+// (horizontales) y del lado de Atahualpa hacia el de Mansiche (verticales). Si entras
+// por el lado de El Recreo o el de Atahualpa, los números menores te quedan a la
 // izquierda; si entras por Larco o Mansiche, a la derecha. Así no depende de la
 // dirección de la avenida de afuera (la Av. Moche, por ejemplo, llega en diagonal).
 

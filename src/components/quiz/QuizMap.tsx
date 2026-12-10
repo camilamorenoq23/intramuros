@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import * as data from '../../data/index.ts'
+// Sin los accesos de solo Explorar (la Av. Moche): ver EXPLORE_ONLY_ACCESSES.
+import { guidedData as data } from '../../logic/appModel.ts'
 import type { CityMapModel, Pt } from '../../logic/cityMap.ts'
 import type { MapTarget } from '../../logic/explore.ts'
 import { pickBlock, pickCorner, pickStreet } from '../../logic/hitTest.ts'

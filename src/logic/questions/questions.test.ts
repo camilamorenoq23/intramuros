@@ -50,7 +50,7 @@ function streetMid(id: string): Pt {
 }
 /**
  * Hacia dónde crece cada eje, medido en el mapa real (sin números de orden): las
- * verticales se suceden de la esquina de la Av. Túpac Yupanqui (lado de Moche) a la de la Av. Mansiche; las
+ * verticales se suceden de la esquina de la Av. Túpac Yupanqui (lado de Atahualpa) a la de la Av. Mansiche; las
  * horizontales, de la esquina de la Av. Larco a la Plazuela El Recreo.
  */
 const entryCorner = (id: string) => cornerPt(data.entries.find((e) => e.id === id)!.intersectionId)
@@ -83,7 +83,7 @@ function blocksBetween(streetId: string, from: string, to: string): { seg: Segme
 }
 /**
  * Izquierda y derecha SOLO con los datos (sin geometría): si entras por el lado de El
- * Recreo (Perú, Unión…) o por el de Moche, los números de orden menores te quedan a la
+ * Recreo (Perú, Unión…) o por el de Atahualpa, los números de orden menores te quedan a la
  * izquierda; por el de Larco o el de Mansiche, a la derecha.
  */
 const LEFT_IS_LOWER = { bottom: true, left: true, top: false, right: false } as const
@@ -115,10 +115,10 @@ function check(q: Question): void {
         const sign = LEFT_IS_LOWER[e.side] ? 1 : -1
         expect([...ids].sort((a, b) => sign * (street(a).order - street(b).order))).toEqual(body.answer)
       } else {
-        // Del lado de Larco al de El Recreo, o del de Moche al de Mansiche: con posiciones reales.
+        // Del lado de Larco al de El Recreo, o del de Atahualpa al de Mansiche: con posiciones reales.
         const axis = p.axis as 'horizontal' | 'vertical'
         expect([...ids].sort((a, b) => along(axis, streetMid(a)) - along(axis, streetMid(b)))).toEqual(body.answer)
-        expect(q.prompt).toMatch(axis === 'vertical' ? /lado de Moche.*Av\. Mansiche/ : /Av\. Larco.*El Recreo/)
+        expect(q.prompt).toMatch(axis === 'vertical' ? /lado de Atahualpa.*Av\. Mansiche/ : /Av\. Larco.*El Recreo/)
       }
       expect(ids).not.toEqual(body.answer) // vienen desordenadas
       return
@@ -537,7 +537,7 @@ describe('Pistas del Detective', () => {
   })
 
   it('los sentidos se dicen con los lados del óvalo', () => {
-    const SIDE = { up: 'Larco', down: 'El Recreo', left: 'Moche', right: 'Mansiche' }
+    const SIDE = { up: 'Larco', down: 'El Recreo', left: 'Atahualpa', right: 'Mansiche' }
     for (const d of DIFFICULTIES) {
       for (const q of many('detective', d)) {
         for (const c of detectiveClues(ctx, q.params.corner as string, q.clues!)) {

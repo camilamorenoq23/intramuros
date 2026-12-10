@@ -106,13 +106,13 @@ describe('Lo que enseñan, comparado con los datos', () => {
     const positions = streets.map((s) => text.indexOf(s.name))
     expect(positions.every((p) => p >= 0)).toBe(true)
     expect([...positions].sort((a, b) => a - b)).toEqual(positions)
-    expect(SIDE_NAME.left).toBe('Moche') // las verticales se ordenan desde el lado de Moche
+    expect(SIDE_NAME.left).toBe('Atahualpa') // las verticales se ordenan desde el lado de Atahualpa
     const words = 'Gloria Ama Buñuelos Pan Integral Sin Zanahoria'.split(' ')
     expect(words.map((w) => w[0])).toEqual(streets.map((s) => s.name[0]))
     expect(streets[3].id).toBe('pizarro')
   })
 
-  it('Lección 4: los nombres van hacia Moche y los verbos hacia Mansiche; en las verticales, 1.ª, 3.ª, 5.ª y 7.ª hacia Larco', () => {
+  it('Lección 4: los nombres van hacia Atahualpa y los verbos hacia Mansiche; en las verticales, 1.ª, 3.ª, 5.ª y 7.ª hacia Larco', () => {
     const side = (id: string) => {
       const s = data.streets.find((x) => x.id === id)!
       // El Pizarro cambia (para autos va hacia El Recreo y después es peatonal): se mira su parte con autos.
@@ -125,7 +125,7 @@ describe('Lo que enseñan, comparado con los datos', () => {
     }
     const h = axis('horizontal').map((s) => side(s.id))
     expect(h).toEqual(['left', 'right', 'left', 'right', 'left', 'right', 'left', 'right'])
-    expect(SIDE_NAME.left).toBe('Moche')
+    expect(SIDE_NAME.left).toBe('Atahualpa')
     expect(SIDE_NAME.right).toBe('Mansiche')
     const v = axis('vertical').map((s) => side(s.id))
     expect(v).toEqual(['top', 'bottom', 'top', 'bottom', 'top', 'bottom', 'top'])
@@ -195,7 +195,7 @@ describe('Lo que enseñan, comparado con los datos', () => {
 
   it('Lección 7: la regla se cumple: en cada lado del óvalo, las entradas y las salidas se turnan', () => {
     const ring = data.intersections.filter((i) => i.streets.includes('av-espana'))
-    // Las 4 puntas: cada calle llega a la Av. España por un lado (Moche, Mansiche, Larco o El Recreo).
+    // Las 4 puntas: cada calle llega a la Av. España por un lado (Atahualpa, Mansiche, Larco o El Recreo).
     const sides = [['horizontal', 'izquierda'], ['horizontal', 'derecha'], ['vertical', 'arriba'], ['vertical', 'abajo']] as const
     let checked = 0
     for (const [ax, end] of sides) {
@@ -211,11 +211,11 @@ describe('Lo que enseñan, comparado con los datos', () => {
       }
     }
     expect(checked).toBeGreaterThan(40)
-    // El ejemplo del texto (lado de Moche).
+    // El ejemplo del texto (lado de Atahualpa).
     const text = plain('portadas')
     expect(text).toContain('D. de Almagro sale (Av. Túpac Yupanqui), Orbegoso entra (Av. Huayna Cápac), Gamarra sale (Jr. Atahualpa) y Junín entra (Jr. Francisco de Zela)')
-    const atMoche = (id: string) => portalType({ intersectionId: `espana-${id}-izquierda`, continuationOf: id }, data.segments)
-    expect(['d-de-almagro', 'orbegoso', 'gamarra', 'junin'].map(atMoche)).toEqual(['salida', 'entrada', 'salida', 'entrada'])
+    const atAtahualpa = (id: string) => portalType({ intersectionId: `espana-${id}-izquierda`, continuationOf: id }, data.segments)
+    expect(['d-de-almagro', 'orbegoso', 'gamarra', 'junin'].map(atAtahualpa)).toEqual(['salida', 'entrada', 'salida', 'entrada'])
   })
 })
 

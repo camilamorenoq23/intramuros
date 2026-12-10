@@ -45,7 +45,7 @@ export const locate: Generator = (ctx, rng, difficulty) => {
   }
 }
 
-/** Dónde queda una calle entre sus paralelas: "entre Ayacucho y Pizarro" o "la más cercana al lado de Moche". */
+/** Dónde queda una calle entre sus paralelas: "entre Ayacucho y Pizarro" o "la más cercana al lado de Atahualpa". */
 function streetWhere(ctx: QuizContext, street: Street): string {
   const axis = street.axis as 'horizontal' | 'vertical'
   const all = streetsOfAxis(ctx, axis)

@@ -34,21 +34,21 @@ export function inPhrase(name: string): string {
 // Para sentidos y orden se nombran los lados del óvalo.
 
 /** Nombre de cada lado del óvalo: "el lado de Larco", "el lado de El Recreo"… */
-export const SIDE_NAME: Record<ImageSide, string> = { top: 'Larco', bottom: 'El Recreo', left: 'Moche', right: 'Mansiche' }
+export const SIDE_NAME: Record<ImageSide, string> = { top: 'Larco', bottom: 'El Recreo', left: 'Atahualpa', right: 'Mansiche' }
 
 /** Cómo se nombra lo que está "más cerca" de cada lado: "la Av. Larco", "El Recreo"… */
-export const SIDE_PLACE: Record<ImageSide, string> = { top: 'la Av. Larco', bottom: 'El Recreo', left: 'el lado de Moche', right: 'la Av. Mansiche' }
-// La Av. Moche es un ACCESO (llega en T, no sigue de frente): por eso ese lado se nombra
-// "el lado de Moche", sin la avenida (Fase 6, cierre).
-/** "a la Av. Larco", "al lado de Moche". */
+export const SIDE_PLACE: Record<ImageSide, string> = { top: 'la Av. Larco', bottom: 'El Recreo', left: 'el lado de Atahualpa', right: 'la Av. Mansiche' }
+// Ese lado se llama "el lado de Atahualpa" (decisión de Camila, Fase 7, Paso A): por el Jr. Atahualpa,
+// una de sus portadas. La Av. Moche es solo un acceso y se ve únicamente en Explorar.
+/** "a la Av. Larco", "al lado de Atahualpa". */
 export const nearTo = (side: ImageSide) => `a ${SIDE_PLACE[side]}`.replace(/^a el /, 'al ')
-/** "de la Av. Larco", "del lado de Moche". */
+/** "de la Av. Larco", "del lado de Atahualpa". */
 export const nearOf = (side: ImageSide) => `de ${SIDE_PLACE[side]}`.replace(/^de el /, 'del ')
 
 /**
  * Entre qué lados se ORDENAN las calles de un eje: [lado de los números de orden menores,
  * lado de los mayores]. Las horizontales se suceden de Larco a El Recreo; las verticales,
- * de Moche a Mansiche.
+ * de Atahualpa a Mansiche.
  */
 export const AXIS_ENDS: Record<'horizontal' | 'vertical', [ImageSide, ImageSide]> = { horizontal: ['top', 'bottom'], vertical: ['left', 'right'] }
 
@@ -72,7 +72,7 @@ export function quizPerspective(ctx: QuizContext, rng: Rng, across?: 'horizontal
 export const LEFT_HINT = (street: string) =>
   `"A tu izquierda" es del lado izquierdo de la calle por la que avanzas (${street}), mirando hacia el centro.`
 
-/** Calles de un eje ordenadas por su número de orden (de Larco a El Recreo, o de Moche a Mansiche). */
+/** Calles de un eje ordenadas por su número de orden (de Larco a El Recreo, o de Atahualpa a Mansiche). */
 export function streetsOfAxis(ctx: QuizContext, axis: 'horizontal' | 'vertical'): Street[] {
   return ctx.data.streets.filter((s) => s.axis === axis).sort((a, b) => a.order - b.order)
 }
@@ -165,7 +165,7 @@ export function entryFrame(ctx: QuizContext, entryId: string): EntryFrame {
 
 /**
  * De qué lado de una calle queda la manzana de un lugar, solo con los datos:
- * "lower" = del lado de las calles con número de orden menor (hacia Larco o hacia Moche),
+ * "lower" = del lado de las calles con número de orden menor (hacia Larco o hacia Atahualpa),
  * "higher" = del otro lado. null si su manzana no deja claro el lado.
  */
 export function blockSide(ctx: QuizContext, landmarkId: string, streetId: string): 'lower' | 'higher' | null {

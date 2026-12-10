@@ -202,14 +202,14 @@ describe('Izquierda y derecha', () => {
       'av-el-ejercito': 'yes', // Independencia sube desde la Av. El Ejército
       'av-peru': 'yes', // Bolívar sube desde la Av. Perú
       'jr-union': 'no', // Ayacucho baja hacia el Jr. Unión
-      'jr-atahualpa': 'no', // Gamarra va hacia el lado de Moche: termina en el Jr. Atahualpa
+      'jr-atahualpa': 'no', // Gamarra va hacia el lado de Atahualpa: termina en el Jr. Atahualpa
       'jr-francisco-de-zela': 'yes', // Junín va hacia el lado de Mansiche desde el Jr. Francisco de Zela
       'av-pedro-muniz': 'no', // Bolognesi va hacia el lado de Mansiche: termina en la Av. Pedro Muñiz
       // Portadas confirmadas por Camila en el terreno (Ajustes 2, Paso 1).
       'av-tupac-yupanqui': 'no', // D. de Almagro termina en la Av. Túpac Yupanqui
       'av-huayna-capac': 'yes', // Orbegoso va hacia el lado de Mansiche desde la Av. Huayna Cápac
-      'jr-salaverry': 'yes', // D. de Almagro va hacia el lado de Moche desde la Jr. Salaverry
-      'av-agricultura': 'yes', // Colón va hacia el lado de Moche desde la Av. Agricultura
+      'jr-salaverry': 'yes', // D. de Almagro va hacia el lado de Atahualpa desde la Jr. Salaverry
+      'av-agricultura': 'yes', // Colón va hacia el lado de Atahualpa desde la Av. Agricultura
     })
   })
 
