@@ -275,3 +275,27 @@ describe('Portadas en los mapas de las preguntas', () => {
     }
   })
 })
+
+// Claves repetidas entre hermanos (React avisa "two children with the same key"). Pasó con las
+// flechas: la calzada "gamarra-2" y la cuadra "gamarra-2" daban las dos `flecha-gamarra-2`.
+describe('claves únicas en la capa de arriba', () => {
+  function repeatedKeys(node: ReactNode, out: string[] = []): string[] {
+    const kids = (Array.isArray(node) ? node : [node]).flat(Infinity as 1) as ReactNode[]
+    const keys = kids.filter(isValidElement).map((e) => e.key).filter((k): k is string => k !== null)
+    out.push(...keys.filter((k, i) => keys.indexOf(k) !== i))
+    for (const e of kids.filter(isValidElement)) repeatedKeys((e.props as { children?: ReactNode }).children, out)
+    return out
+  }
+  const gamarra = model.streets.find((s) => s.segmentId === 'gamarra-1')!
+  const mid = gamarra.points[Math.floor(gamarra.points.length / 2)]
+  it('ni de lejos ni de cerca, en ningún giro, dos elementos hermanos comparten clave', () => {
+    for (const rotationDeg of [0, 45, 135, 270])
+      for (const scale of [0.5, 1, 2, 4, 7]) {
+        const view: MapView = { rotationDeg, center: mid, scale, width: 800, height: 700 }
+        const layout = layoutOverlay(model, view, {
+          streets: data.streets, reserved: [], free: { x: 0, y: 0, width: 800, height: 700 }, names: true, arrows: true, places: true, ghost: false, revealed: new Set(), accesses: true,
+        })
+        expect(repeatedKeys(layout.content), `giro ${rotationDeg}°, escala ${scale}`).toEqual([])
+      }
+  })
+})

@@ -582,7 +582,8 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
       const middleOf = (pts: Pt[]) => pointAt(pts, lengthOf(pts) / 2).p
       const separated =
         own.length >= 2 && dist(middleOf(own[0].points.map(S)), middleOf(own[1].points.map(S))) > arrowSize * 2.2
-      if (separated) own.forEach((c) => tryArrow(`flecha-${c.id}`, c.points.map(S), [0.5, 0.4, 0.6]))
+      // Prefijo propio: una calzada ("gamarra-2") puede llamarse igual que una cuadra ("gamarra-2").
+      if (separated) own.forEach((c) => tryArrow(`flecha-calzada-${c.id}`, c.points.map(S), [0.5, 0.4, 0.6]))
       else {
         const pts = seg.points.map(S)
         if (lengthOf(pts) >= minArrowLength) tryArrow(`flecha-${segId}`, pts, [0.5, 0.35, 0.65], true)
@@ -594,7 +595,7 @@ export function layoutOverlay(model: CityMapModel, view: MapView, o: OverlayOpti
         const pts = c.points.map(S)
         const len = lengthOf(pts)
         const step = Math.max(width, height) * 0.35
-        for (let s = step / 2, i = 0; s < len; s += step, i++) tryArrow(`flecha-${c.id}-${i}`, pts, [s / len], false, false)
+        for (let s = step / 2, i = 0; s < len; s += step, i++) tryArrow(`flecha-calzada-${c.id}-${i}`, pts, [s / len], false, false)
       }
     }
   }
