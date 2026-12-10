@@ -1,6 +1,7 @@
 import type { Pt } from './cityMap.ts'
 import { imageDirection } from './graph.ts'
-import { generateMatching, type LessonQuestion } from './lessons.ts'
+import type { LessonQuestion } from './lessons.ts'
+import { generateMatching } from './lessonQuestions.ts'
 import { blockSides, PLAZA_ID, tourDoors, walkSearch, type Door, type WalkStart, type WalkStep } from './placeCard.ts'
 import { normalizeDeg, sideOf, type Side } from './perspective.ts'
 import { placePhoto } from './placePhotos.ts'

@@ -5,14 +5,18 @@ import { QUESTION_TYPES, type QuestionType } from './logic/questions/types.ts'
 import { LESSONS, lessonByNumber } from './logic/lessons.ts'
 import { parsePerspective } from './logic/perspective.ts'
 import { useProgress } from './logic/questions/progress.ts'
-import ExploreScreen, { type ExploreInitial } from './screens/ExploreScreen.tsx'
+import type { ExploreInitial } from './screens/ExploreScreen.tsx'
 import HomeScreen from './screens/HomeScreen.tsx'
-import LearnMenuScreen from './screens/LearnMenuScreen.tsx'
-import LessonScreen from './screens/LessonScreen.tsx'
-import PracticeMenuScreen from './screens/PracticeMenuScreen.tsx'
-import QuizScreen from './screens/QuizScreen.tsx'
-import TourScreen from './screens/TourScreen.tsx'
-import VerifyScreen from './screens/VerifyScreen.tsx'
+
+// Carga diferida (Fase 7, Paso A): la portada llega sola, sin el código de las demás pantallas.
+// Cada pantalla se baja la primera vez que se abre (Explorar, Aprender, Practicar, Recorrido...).
+const ExploreScreen = lazy(() => import('./screens/ExploreScreen.tsx'))
+const LearnMenuScreen = lazy(() => import('./screens/LearnMenuScreen.tsx'))
+const LessonScreen = lazy(() => import('./screens/LessonScreen.tsx'))
+const PracticeMenuScreen = lazy(() => import('./screens/PracticeMenuScreen.tsx'))
+const QuizScreen = lazy(() => import('./screens/QuizScreen.tsx'))
+const TourScreen = lazy(() => import('./screens/TourScreen.tsx'))
+const VerifyScreen = lazy(() => import('./screens/VerifyScreen.tsx'))
 
 // Galería interna de fichas (Fase 5, Paso B): SOLO en desarrollo (npm run dev). En la versión
 // publicada esta línea queda en null y la pantalla ni siquiera se incluye.
@@ -86,7 +90,18 @@ function readRoute(): Route {
   return { screen: 'home' }
 }
 
+/** Mientras baja una pantalla: el fondo de la app, sin nada que salte. */
+const Loading = () => <div className="min-h-dvh bg-ground" aria-busy="true" />
+
 function App() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Screens />
+    </Suspense>
+  )
+}
+
+function Screens() {
   const [route, setRoute] = useState<Route>(readRoute)
   // Dos selectores simples (números): así la portada solo se vuelve a dibujar si cambian.
   const lessonsDone = useProgress((s) => LESSONS.filter((l) => s.lessons[l.id]).length)
@@ -131,9 +146,9 @@ function App() {
   }
   if (route.screen === 'verify') return <VerifyScreen onBack={() => go('')} />
   if (route.screen === 'review' && ReviewCardsScreen) {
-    return <Suspense fallback={null}><ReviewCardsScreen id={route.id} onGo={(id) => go(`revisar-fichas/${id}`)} /></Suspense>
+    return <ReviewCardsScreen id={route.id} onGo={(id) => go(`revisar-fichas/${id}`)} />
   }
-  if (route.screen === 'guardian' && GuardianGalleryScreen) return <Suspense fallback={null}><GuardianGalleryScreen /></Suspense>
+  if (route.screen === 'guardian' && GuardianGalleryScreen) return <GuardianGalleryScreen />
   if (route.screen === 'tour') {
     return (
       <TourScreen

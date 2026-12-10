@@ -1,7 +1,5 @@
 import type { MapTarget } from './explore.ts'
-import { generate, GENERATORS } from './questions/engine.ts'
-import { createRng } from './questions/random.ts'
-import type { Difficulty, Question, QuestionType, QuizContext, Rng } from './questions/types.ts'
+import type { Difficulty, Question, QuestionType, QuizContext } from './questions/types.ts'
 
 // "Aprender" (Fase 4, Paso 4): 8 lecciones cortas, una tras otra (la 8, de la Fase 5: las fotos).
 // Cada lección tiene:
@@ -266,37 +264,6 @@ export const lessonByNumber = (n: number): Lesson | undefined => LESSONS.find((l
 export function lessonMinutes(lesson: Lesson): number {
   const words = lesson.paragraphs.join(' ').split(/\s+/).filter(Boolean).length
   return Math.max(1, Math.round(words / 150 + lesson.questions.length * 0.5))
-}
-
-// ── Filtro por tema ─────────────────────────────────────────────────
-
-/**
- * Una pregunta de un tipo y dificultad que cumpla el filtro de la lección. Se sortea una y
- * otra vez hasta que alguna sirva (hasta 3000 intentos: algunos temas son poco frecuentes,
- * como "una cuadra de doble sentido").
- */
-export function generateMatching(ctx: QuizContext, rng: Rng, spec: LessonQuestion, avoid: Set<string> = new Set()): Question | null {
-  if (!spec.accept) return generate(ctx, rng, spec.type, spec.difficulty, avoid)
-  for (let tries = 0; tries < 3000; tries++) {
-    const q = GENERATORS[spec.type](ctx, rng, spec.difficulty)
-    if (q && !avoid.has(q.id) && spec.accept(q, ctx)) return q
-  }
-  return null
-}
-
-/** Las 3 preguntas de una lección (la misma semilla da las mismas preguntas). */
-export function lessonQuestions(ctx: QuizContext, lesson: Lesson, seed: number): Question[] {
-  const rng = createRng(seed)
-  const used = new Set<string>()
-  const out: Question[] = []
-  for (const spec of lesson.questions) {
-    const q = generateMatching(ctx, rng, spec, used)
-    if (q) {
-      used.add(q.id)
-      out.push(q)
-    }
-  }
-  return out
 }
 
 /** Divide un párrafo en trozos normales y en negrita ("**así**"). */
